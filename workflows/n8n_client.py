@@ -1,7 +1,11 @@
 import requests
+import logging
 
 # YOUR N8N CLOUD WEBHOOK
 WEBHOOK_URL = "https://mukilz.app.n8n.cloud/webhook-test/research-trigger"
+DEFAULT_TIMEOUT_SECONDS = 30
+
+logger = logging.getLogger("orion.n8n")
 
 
 def send_to_n8n(plan: str):
@@ -10,33 +14,53 @@ def send_to_n8n(plan: str):
     Returns workflow response or error message.
     """
 
-    payload = {
-        "plan": plan
-    }
+    payload = {"plan": plan}
 
     try:
         response = requests.post(
             WEBHOOK_URL,
             json=payload,
-            timeout=30  # 30 second timeout
+            timeout=DEFAULT_TIMEOUT_SECONDS,
         )
 
-        print("n8n Status:", response.status_code)
-        print("n8n Response:", response.text)
+        response.raise_for_status()
 
-        return response.text
+        try:
+            data = response.json()
+            message = data.get("message") or data.get("status") or str(data)
+        except ValueError:
+            message = response.text
+
+        logger.info(f"n8n Status: {response.status_code}")
+        logger.info(f"n8n Response: {message}")
+
+        if not message:
+            return "n8n workflow completed with empty response"
+
+        return str(message)
+
+    except requests.exceptions.HTTPError as exc:
+        status = exc.response.status_code if exc.response is not None else "unknown"
+        error_msg = f"Error: n8n webhook returned HTTP {status}"
+        logger.warning(error_msg)
+        return error_msg
 
     except requests.exceptions.Timeout:
-        error_msg = "Error: n8n webhook request timed out (30s)"
-        print(error_msg)
+        error_msg = f"Error: n8n webhook request timed out ({DEFAULT_TIMEOUT_SECONDS}s)"
+        logger.warning(error_msg)
         return error_msg
-    
+
     except requests.exceptions.ConnectionError:
         error_msg = f"Error: Could not connect to n8n webhook at {WEBHOOK_URL}"
-        print(error_msg)
+        logger.warning(error_msg)
         return error_msg
-    
+
+    except requests.exceptions.RequestException as exc:
+        error_msg = f"Error: n8n request failed: {str(exc)}"
+        logger.warning(error_msg)
+        return error_msg
+
     except Exception as e:
         error_msg = f"Error sending to n8n: {str(e)}"
-        print(error_msg)
+        logger.warning(error_msg)
         return error_msg

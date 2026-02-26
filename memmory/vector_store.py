@@ -1,221 +1,182 @@
-"""
-ORION COGNITIVE MEMORY SYSTEM
-================================================
-Memory Types:
-1. Working Memory  (short reasoning buffer)
-2. Episodic Memory (experiment history)
-3. Semantic Memory (knowledge abstraction)
-4. Vector Memory   (persistent retrieval)
-5. Curiosity Engine (auto research exploration)
-================================================
-"""
-
-import os
-import json
-import time
+import hashlib
+import importlib
 import logging
-import threading
-import numpy as np
-import faiss
-from sentence_transformers import SentenceTransformer
+import os
+import time
+from typing import Any, Dict, List
+
+def _safe_load_dotenv() -> None:
+	try:
+		dotenv_module = importlib.import_module("dotenv")
+		dotenv_module.load_dotenv()
+	except Exception:
+		pass
 
 
-# ============================================================
-# CONFIG
-# ============================================================
+_safe_load_dotenv()
 logger = logging.getLogger("orion.memory")
 
-BASE_PATH = "memory/"
-FAISS_PATH = BASE_PATH + "faiss.index"
-VECTOR_META = BASE_PATH + "vector_meta.json"
-EPISODIC_PATH = BASE_PATH + "episodic.json"
-SEMANTIC_PATH = BASE_PATH + "semantic.json"
 
-DIM = 384
-TOP_K = 3
-WORKING_MEMORY_LIMIT = 5
-
-os.makedirs(BASE_PATH, exist_ok=True)
+try:
+	pinecone_module = importlib.import_module("pinecone")
+	Pinecone = getattr(pinecone_module, "Pinecone", None)
+	ServerlessSpec = getattr(pinecone_module, "ServerlessSpec", None)
+except Exception:
+	Pinecone = None
+	ServerlessSpec = None
 
 
-# ============================================================
-# MODEL
-# ============================================================
-model = SentenceTransformer("all-MiniLM-L6-v2")
-lock = threading.Lock()
+_PINECONE_API_KEY = os.getenv("PINECONE_API_KEY", "").strip()
+_PINECONE_INDEX_NAME = os.getenv("PINECONE_INDEX_NAME", "orion-research-memory").strip()
+_PINECONE_NAMESPACE = os.getenv("PINECONE_NAMESPACE", "default").strip()
+_PINECONE_DIMENSION = int(os.getenv("PINECONE_DIMENSION", "384"))
+_PINECONE_METRIC = os.getenv("PINECONE_METRIC", "cosine").strip()
+_PINECONE_CLOUD = os.getenv("PINECONE_CLOUD", "aws").strip()
+_PINECONE_REGION = os.getenv("PINECONE_REGION", "us-east-1").strip()
+
+_client = None
+_index = None
+_disabled_reason = ""
 
 
-def embed(text):
-    return np.array(model.encode([text])).astype("float32")
+def _embed_text(text: str, dimension: int = _PINECONE_DIMENSION) -> List[float]:
+	"""
+	Lightweight deterministic embedding used for Pinecone storage/query.
+	"""
+	if not text:
+		text = "empty"
+
+	values = [0.0] * dimension
+	tokens = text.lower().split()
+	for token in tokens:
+		digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+		index = int(digest[:8], 16) % dimension
+		sign = 1.0 if (int(digest[8:10], 16) % 2 == 0) else -1.0
+		values[index] += sign
+
+	norm = sum(v * v for v in values) ** 0.5
+	if norm == 0:
+		return values
+
+	return [v / norm for v in values]
 
 
-# ============================================================
-# VECTOR MEMORY (LONG TERM)
-# ============================================================
-if os.path.exists(FAISS_PATH):
-    index = faiss.read_index(FAISS_PATH)
-else:
-    index = faiss.IndexFlatL2(DIM)
+def _get_index():
+	global _client, _index, _disabled_reason
 
-vector_store = json.load(open(VECTOR_META)) if os.path.exists(VECTOR_META) else []
+	if _index is not None:
+		return _index
+	if _disabled_reason:
+		return None
 
+	if Pinecone is None:
+		_disabled_reason = "pinecone package is not installed"
+		logger.warning("Memory fallback active: %s", _disabled_reason)
+		return None
 
-def persist_vector():
-    faiss.write_index(index, FAISS_PATH)
-    json.dump(vector_store, open(VECTOR_META, "w"), indent=2)
+	if not _PINECONE_API_KEY:
+		_disabled_reason = "PINECONE_API_KEY is not configured"
+		logger.warning("Memory fallback active: %s", _disabled_reason)
+		return None
 
+	try:
+		_client = Pinecone(api_key=_PINECONE_API_KEY)
 
-def store_vector(topic, content):
-    with lock:
-        emb = embed(content)
-        index.add(emb)
+		existing = _client.list_indexes().names()
+		if _PINECONE_INDEX_NAME not in existing:
+			if ServerlessSpec is None:
+				_disabled_reason = "ServerlessSpec unavailable in Pinecone SDK"
+				logger.warning("Memory fallback active: %s", _disabled_reason)
+				return None
 
-        vector_store.append({
-            "topic": topic,
-            "content": content,
-            "timestamp": time.time(),
-            "access": 0
-        })
+			_client.create_index(
+				name=_PINECONE_INDEX_NAME,
+				dimension=_PINECONE_DIMENSION,
+				metric=_PINECONE_METRIC,
+				spec=ServerlessSpec(cloud=_PINECONE_CLOUD, region=_PINECONE_REGION),
+			)
+			logger.info("Created Pinecone index: %s", _PINECONE_INDEX_NAME)
 
-        persist_vector()
+		_index = _client.Index(_PINECONE_INDEX_NAME)
+		logger.info("Pinecone memory enabled with index: %s", _PINECONE_INDEX_NAME)
+		return _index
 
-
-def retrieve_vector(query, k=TOP_K):
-
-    if len(vector_store) == 0:
-        return []
-
-    emb = embed(query)
-    _, ids = index.search(emb, k)
-
-    results = []
-    for i in ids[0]:
-        if i < len(vector_store):
-            vector_store[i]["access"] += 1
-            results.append(vector_store[i]["content"])
-
-    persist_vector()
-    return results
+	except Exception as exc:
+		_disabled_reason = str(exc)
+		logger.warning("Memory fallback active: %s", _disabled_reason)
+		return None
 
 
-# ============================================================
-# WORKING MEMORY (AGENT THINKING BUFFER)
-# ============================================================
-working_memory = []
+def store_research_cycle(topic: str, report: str, plan: str, evaluation: Any):
+	"""
+	Persist one research cycle to Pinecone when available.
+	"""
+	index = _get_index()
+	if index is None:
+		return False
+
+	try:
+		text_blob = f"topic: {topic}\n\nplan:\n{plan}\n\nreport:\n{report}"
+		vector = _embed_text(text_blob)
+
+		vector_id = f"cycle-{int(time.time())}-{hashlib.md5(topic.encode('utf-8')).hexdigest()[:8]}"
+		metadata: Dict[str, Any] = {
+			"topic": topic[:4000],
+			"plan": str(plan)[:4000],
+			"report": str(report)[:4000],
+			"evaluation": str(evaluation)[:4000],
+			"stored_at": int(time.time()),
+		}
+
+		index.upsert(
+			vectors=[
+				{
+					"id": vector_id,
+					"values": vector,
+					"metadata": metadata,
+				}
+			],
+			namespace=_PINECONE_NAMESPACE,
+		)
+		return True
+	except Exception as exc:
+		logger.warning("Memory store failed: %s", exc)
+		return False
 
 
-def update_working_memory(item):
-    working_memory.append({
-        "content": item,
-        "time": time.time()
-    })
+def retrieve_context(topic: str, top_k: int = 3) -> str:
+	"""
+	Retrieve related historical context from Pinecone when available.
+	"""
+	index = _get_index()
+	if index is None:
+		return ""
 
-    if len(working_memory) > WORKING_MEMORY_LIMIT:
-        working_memory.pop(0)
+	try:
+		query_vector = _embed_text(topic)
+		result = index.query(
+			vector=query_vector,
+			top_k=top_k,
+			include_metadata=True,
+			namespace=_PINECONE_NAMESPACE,
+		)
 
+		matches = getattr(result, "matches", None) or []
+		if not matches:
+			return ""
 
-def get_working_memory():
-    return [w["content"] for w in working_memory]
+		chunks = []
+		for match in matches:
+			metadata = getattr(match, "metadata", {}) or {}
+			old_topic = metadata.get("topic", "")
+			old_plan = metadata.get("plan", "")
+			old_eval = metadata.get("evaluation", "")
+			if old_topic or old_plan or old_eval:
+				chunks.append(
+					f"Topic: {old_topic}\nPlan: {old_plan}\nEvaluation: {old_eval}"
+				)
 
-
-# ============================================================
-# EPISODIC MEMORY (EXPERIMENT HISTORY)
-# ============================================================
-episodic_memory = json.load(open(EPISODIC_PATH)) if os.path.exists(EPISODIC_PATH) else []
-
-
-def store_episode(topic, plan, evaluation):
-    episodic_memory.append({
-        "topic": topic,
-        "plan": plan,
-        "evaluation": evaluation,
-        "timestamp": time.time()
-    })
-
-    json.dump(episodic_memory, open(EPISODIC_PATH, "w"), indent=2)
-
-
-def retrieve_episodes(topic):
-    return [
-        e for e in episodic_memory
-        if topic.lower() in e["topic"].lower()
-    ]
-
-
-# ============================================================
-# SEMANTIC MEMORY (KNOWLEDGE ABSTRACTION)
-# ============================================================
-semantic_memory = json.load(open(SEMANTIC_PATH)) if os.path.exists(SEMANTIC_PATH) else []
-
-
-def update_semantic_memory(topic, summary):
-    semantic_memory.append({
-        "topic": topic,
-        "knowledge": summary,
-        "time": time.time()
-    })
-
-    json.dump(semantic_memory, open(SEMANTIC_PATH, "w"), indent=2)
-
-
-def retrieve_semantic(topic):
-    return [
-        s["knowledge"]
-        for s in semantic_memory
-        if topic.lower() in s["topic"].lower()
-    ]
-
-
-# ============================================================
-# CURIOSITY MODULE (AUTO RESEARCH DISCOVERY)
-# ============================================================
-def curiosity_engine(topic):
-    """
-    Generates exploratory research directions
-    based on past semantic knowledge.
-    """
-
-    related = retrieve_semantic(topic)
-
-    suggestions = []
-
-    for r in related:
-        suggestions.append(
-            f"Explore extension of: {r[:120]}"
-        )
-
-    if not suggestions:
-        suggestions.append(
-            f"Investigate unexplored variations of {topic}"
-        )
-
-    return suggestions
-
-
-# ============================================================
-# MASTER MEMORY INTERFACE
-# ============================================================
-def store_research_cycle(topic, report, plan, evaluation):
-    """
-    Called by coordinator after pipeline completion.
-    """
-
-    store_vector(topic, report)
-    store_episode(topic, plan, evaluation)
-    update_semantic_memory(topic, report[:500])
-
-    logger.info("Research cycle stored across cognitive memory.")
-
-
-def retrieve_context(topic):
-    """
-    Unified memory retrieval for agents.
-    """
-
-    vectors = retrieve_vector(topic)
-    semantic = retrieve_semantic(topic)
-    working = get_working_memory()
-
-    return "\n\n".join(
-        working + semantic + vectors
-    )
+		return "\n\n".join(chunks).strip()
+	except Exception as exc:
+		logger.warning("Memory retrieval failed: %s", exc)
+		return ""

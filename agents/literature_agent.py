@@ -1,34 +1,14 @@
 import requests
 import feedparser
-import google.generativeai as genai
+from gemini_client import ask_gemini
 
 
-# =====================================================
-# GEMINI CONFIGURATION (BEST FOR LITERATURE AGENTS)
-# =====================================================
-
-
-MODEL_NAME = "gemini-3-flash-preview"   # best speed + reasoning balance
-
-generation_config = {
-    "temperature": 0.15,        # LOW = minimal hallucination
-    "top_p": 0.8,
+GENERATION_CONFIG = {
+    "temperature": 0.08,
+    "top_p": 0.7,
     "top_k": 40,
-    "max_output_tokens": 1800,
+    "max_output_tokens": 1300,
 }
-
-safety_settings = [
-    {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_NONE"},
-    {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_NONE"},
-    {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_NONE"},
-    {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_NONE"},
-]
-
-model = genai.GenerativeModel(
-    MODEL_NAME,
-    generation_config=generation_config,
-    safety_settings=safety_settings
-)
 
 
 # =====================================================
@@ -76,56 +56,54 @@ Abstract:
     # -----------------------------
     prompt = f"""
 ROLE:
-You are a scientific literature analysis agent.
+You are a professional literature synthesis agent.
 
 OBJECTIVE:
-Analyze ONLY the provided abstracts and produce a grounded
-literature review suitable for academic research planning.
+Produce a clear, non-hallucinated, concise review based only on the provided abstracts.
 
-CRITICAL RULES:
-- Do NOT introduce external knowledge.
-- Do NOT fabricate datasets, results, or performance numbers.
-- If information is missing → write "Not specified".
-- Prefer conservative interpretation over speculation.
-- Derive insights ONLY from given text.
+STRICT RULES:
+- Use only the supplied literature data.
+- No external facts, no fabricated numbers, no invented methods.
+- If a detail is missing, write "Not specified".
+- Keep each section concise and professional.
+- Do not add extra sections beyond the required format.
 
-Research Topic:
+RESEARCH TOPIC:
 {topic}
 
-Literature Data:
+LITERATURE DATA:
 ====================
 {context}
 ====================
 
-OUTPUT FORMAT (STRICT):
+OUTPUT FORMAT (EXACT):
 
-1. Paper-wise Analysis
-Paper 1:
-- Methodology:
-- Key Contribution:
-- Limitation:
+1) Paper-wise Analysis
+For each paper:
+- Methodology: <one line>
+- Key Contribution: <one line>
+- Limitation: <one line>
 
-(repeat for all papers)
-
-2. Common Research Directions
+2) Common Research Directions (max 3 bullets)
 - ...
 
-3. Shared Technical Limitations
+3) Shared Technical Limitations (max 3 bullets)
 - ...
 
-4. Identified Research Gap
-(derived ONLY from limitations)
+4) Evidence-based Gap Signals (exactly 2 bullets)
+- ...
+- ...
 
-5. Future Research Opportunities
-(conceptual and realistic)
+5) Immediate Research Opportunities (exactly 2 bullets)
+- ...
+- ...
 """
 
     # -----------------------------
     # 4. Gemini Call (with retry)
     # -----------------------------
     try:
-        response = model.generate_content(prompt)
-        return response.text
+        return ask_gemini(prompt=prompt, generation_config=GENERATION_CONFIG)
 
     except Exception as e:
         return f"Literature Agent Error: {e}"

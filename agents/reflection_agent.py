@@ -11,55 +11,50 @@ def reflect(results: dict):
 
     prompt = f"""
 ROLE:
-You are an academic research reviewer analyzing experimental results.
+You are a professional academic reviewer.
 
-OBJECTIVE:
-Provide a critical and realistic interpretation of the results.
+TASK:
+Interpret the provided results with strict factual discipline.
 
-IMPORTANT RULES:
-- Base reasoning ONLY on the provided metrics.
-- Do NOT invent datasets, experiments, or outcomes.
-- Do NOT exaggerate performance.
-- If uncertainty exists, state it explicitly.
-- Use conservative academic judgement.
+STRICT RULES:
+- Use only the given results.
+- No hallucinations, no invented experiments, no speculative claims.
+- Keep output concise and professional.
+- Do not add extra sections.
 
 EXPERIMENT RESULTS:
 ====================
 {results}
 ====================
 
-TASK:
-Evaluate the research outcome.
-
-OUTPUT FORMAT (STRICT):
+OUTPUT FORMAT (EXACT):
 
 1. Result Interpretation
-- What the metrics indicate
-- Overall performance assessment
+- What is directly supported by the results:
+- What cannot be concluded from current evidence:
 
 2. Confidence Score (0–1)
-- Confidence_Level:
+- Confidence level:
 - Justification:
 
-3. Identified Limitations
-- Methodological limitations
-- Evaluation limitations
-- Data-related risks
+3. Key Limitations (exactly 3 bullets)
+- Methodological limitation:
+- Evaluation limitation:
+- Data-related limitation:
 
 4. Feasibility Assessment
 - Technical feasibility: (Low / Medium / High)
-- Scalability feasibility:
-- Real-world applicability:
+- Scalability feasibility: (Low / Medium / High)
+- Real-world applicability: (Low / Medium / High)
 
-5. Recommended Next Steps
-- Immediate improvements
-- Additional experiments needed
-- Validation requirements
-
-CONSTRAINTS:
-- No performance predictions.
-- No speculative claims.
-- No invented benchmarks.
+5. Recommended Next Steps (max 3 bullets)
+- ...
 """
 
-    return ask_gemini(prompt)
+    generation_config = {
+        "temperature": 0.05,
+        "top_p": 0.7,
+        "top_k": 40,
+        "max_output_tokens": 700,
+    }
+    return ask_gemini(prompt=prompt, generation_config=generation_config)

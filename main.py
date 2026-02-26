@@ -1,6 +1,7 @@
 import asyncio
 import sys
 import logging
+import argparse
 
 # Configure logging
 logging.basicConfig(
@@ -13,6 +14,15 @@ logger = logging.getLogger("orion")
 def run():
     """Main entry point with error handling."""
     try:
+        parser = argparse.ArgumentParser(description="Run ORION research pipeline")
+        parser.add_argument("--topic", type=str, default="", help="Research topic")
+        parser.add_argument(
+            "--no-n8n",
+            action="store_true",
+            help="Disable n8n workflow execution stage",
+        )
+        args = parser.parse_args()
+
         # Delay import to avoid hanging on transformers at module load
         from agents.coordinator_agent import run_research_pipeline
         
@@ -20,12 +30,16 @@ def run():
         logger.info("ORION RESEARCH PIPELINE")
         logger.info("=" * 70)
         
-        try:
-            topic = input("Enter research topic: ").strip()
-        except EOFError:
-            # If stdin is closed, use default
-            logger.warning("No input available, using default topic")
-            topic = "machine learning optimization"
+        topic = (args.topic or "").strip()
+        if not topic:
+            try:
+                topic = input("Enter research topic: ").strip()
+            except EOFError:
+                logger.warning("No input available, using default topic")
+                topic = "machine learning optimization"
+            except KeyboardInterrupt:
+                logger.warning("Input interrupted by user")
+                return 1
         
         if not topic:
             logger.error("Error: Topic cannot be empty")
@@ -35,7 +49,9 @@ def run():
         logger.info("Running ORION pipeline...\n")
 
         try:
-            final_report = asyncio.run(run_research_pipeline(topic))
+            final_report = asyncio.run(
+                run_research_pipeline(topic, use_n8n=not args.no_n8n)
+            )
 
             print("\n========== FINAL REPORT ==========\n")
             print(final_report)

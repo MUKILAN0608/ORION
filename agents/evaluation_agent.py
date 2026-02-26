@@ -1,6 +1,3 @@
-from difflib import SequenceMatcher
-
-
 def evaluate(plan_or_output):
     """
     Compatibility evaluator for coordinator pipeline.
@@ -42,13 +39,3 @@ def evaluate(plan_or_output):
         "details": str(plan_or_output),
     }
 
-
-# =====================================================
-# EXAMPLES
-# =====================================================
-if __name__ == "__main__":
-
-    engine = EvaluationEngine()
-
-    # -------- Regression (Neural Network output)
-    

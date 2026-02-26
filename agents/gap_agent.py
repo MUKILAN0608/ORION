@@ -90,28 +90,48 @@ def find_gap(summary: str):
     Extract a concise research gap from the literature summary.
     """
     prompt = f"""
-You are a strict research gap extraction agent.
+ROLE:
+You are a professional research-gap identification agent.
 
-Task:
-Read the following literature summary and return ONLY the most actionable,
-non-speculative research gap.
+TASK:
+Extract clear and actionable research gaps strictly from the literature summary.
 
-Rules:
-- No fabricated claims.
-- No metrics or performance predictions.
-- Keep output to 3-6 lines.
+STRICT RULES:
+- No hallucinations, no fabricated datasets, no invented evidence.
+- Use only statements grounded in the provided summary.
+- Keep wording precise, formal, and concise.
+- Return exactly 2 or 3 gaps (not more).
+- Do not add sections beyond the requested template.
 
-Literature Summary:
+LITERATURE SUMMARY:
 ====================
 {summary}
 ====================
+
+OUTPUT FORMAT (EXACT):
+
+Gap 1:
+- Statement: <one sentence>
+- Evidence from summary: <one sentence>
+- Why unresolved: <one sentence>
+
+Gap 2:
+- Statement: <one sentence>
+- Evidence from summary: <one sentence>
+- Why unresolved: <one sentence>
+
+[Optional only if strongly supported]
+Gap 3:
+- Statement: <one sentence>
+- Evidence from summary: <one sentence>
+- Why unresolved: <one sentence>
 """
 
     generation_config = {
-        "temperature": 0.1,
-        "top_p": 0.8,
+        "temperature": 0.05,
+        "top_p": 0.7,
         "top_k": 40,
-        "max_output_tokens": 600,
+        "max_output_tokens": 700,
     }
     return ask_gemini(prompt=prompt, generation_config=generation_config)
 

@@ -8,55 +8,46 @@ def understand_goal(topic: str) -> str:
     """
 
     prompt = f"""
-You are a STRICT research planning assistant.
+ROLE:
+You are a professional research planning assistant.
 
-Your task is to transform a given research topic into structured
-research objectives WITHOUT inventing facts, datasets, results,
-technologies, or achievements.
+TASK:
+Transform the topic into a clear, conservative research objective brief.
 
-==================== RULES ====================
-- Do NOT assume real-world results or statistics.
-- Do NOT fabricate datasets, benchmarks, or systems.
-- Do NOT claim performance improvements.
-- Stay conceptual and methodological only.
-- Base reasoning ONLY on the provided topic.
-- If something is unclear, explicitly state assumptions.
-- Prefer conservative interpretation over creativity.
-================================================
+STRICT RULES:
+- No hallucinations, no fabricated facts, no invented datasets, no fake benchmarks.
+- No performance claims or speculative outcomes.
+- Use only information inferable from the topic text.
+- Keep wording formal, concise, and unambiguous.
+- Output only the required sections; do not add extra sections.
 
-Topic:
-\"\"\"{topic}\"\"\"
+TOPIC:
+{topic}
 
-Produce the output EXACTLY in the following format.
+OUTPUT FORMAT (EXACT):
 
 Research Domain:
-<General academic or technical field only>
+<one line>
 
 Core Problem:
-<A logically inferred problem statement>
+<one to two lines>
 
-Research Objectives:
-- <Objective 1>
-- <Objective 2>
-- <Objective 3>
+Research Objectives (exactly 3 bullets):
+- <objective 1>
+- <objective 2>
+- <objective 3>
 
 Assumptions:
-<Write "None" if no assumptions are required>
+<"None" or short statement>
 
 Expected Outcome:
-<Conceptual outcome only — no metrics or claims>
-
-Constraints:
-- No numerical claims
-- No citations
-- No invented benchmarks
-- No speculative achievements
+<conceptual only, one to two lines>
 """
 
     generation_config = {
-        "temperature": 0.1,      # lower = more deterministic
-        "top_p": 0.7,
-        "max_output_tokens": 600
+        "temperature": 0.05,
+        "top_p": 0.6,
+        "max_output_tokens": 420
     }
 
     response = ask_gemini(

@@ -7,8 +7,14 @@ Verifies all dependencies and n8n connectivity before running the pipeline
 import sys
 import json
 import logging
-import requests
+import os
+import importlib
 from pathlib import Path
+
+try:
+    requests = importlib.import_module("requests")
+except Exception:
+    requests = None
 
 logging.basicConfig(
     level=logging.INFO,
@@ -80,6 +86,10 @@ def check_n8n_webhook():
     
     webhook_url = "https://mukilz.app.n8n.cloud/webhook-test/research-trigger"
     logger.info(f"Webhook URL: {webhook_url}")
+
+    if requests is None:
+        logger.warning("⚠ requests package not installed; skipping webhook connectivity check")
+        return True
     
     try:
         # Send a test request with timeout
@@ -95,16 +105,37 @@ def check_n8n_webhook():
         logger.warning("⚠ Webhook is slow to respond (timeout)")
         logger.warning("  The pipeline will still work but execution may be delayed")
         return True  # Not critical
-    
+
     except requests.exceptions.ConnectionError:
         logger.warning("⚠ Cannot connect to N8N webhook")
         logger.warning("  Make sure N8N instance is running at the configured URL")
         logger.warning("  The pipeline can continue without webhook execution")
         return True  # Not critical
-    
+
     except Exception as e:
         logger.warning(f"⚠ Webhook check failed: {e}")
         return True  # Not critical
+
+
+def check_pinecone_memory():
+    """Check optional Pinecone memory configuration."""
+    logger.info("\n5. Checking Pinecone Memory (Optional)")
+    logger.info("-" * 70)
+
+    try:
+        importlib.import_module("pinecone")
+        logger.info("✓ pinecone package is installed")
+    except Exception:
+        logger.warning("⚠ pinecone package not installed (memory fallback will be used)")
+        return True
+
+    pinecone_key = os.getenv("PINECONE_API_KEY", "").strip()
+    if not pinecone_key:
+        logger.warning("⚠ PINECONE_API_KEY not set (memory fallback will be used)")
+        return True
+
+    logger.info("✓ PINECONE_API_KEY detected")
+    return True
 
 
 def check_python_version():
@@ -134,6 +165,7 @@ def main():
         ("Environment Config", check_env_file),
         ("Python Modules", check_imports),
         ("N8N Webhook", check_n8n_webhook),
+        ("Pinecone Memory", check_pinecone_memory),
     ]
     
     results = []

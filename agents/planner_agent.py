@@ -2,141 +2,104 @@ from gemini_client import ask_gemini
 
 
 # =====================================================
-# GEMINI CONFIG — RESEARCH PLANNING MODE
-# =====================================================
-
-
-
-# =====================================================
 # EXPERIMENT PLANNER AGENT
 # =====================================================
 
 def create_plan(gap: str):
     """
-    Converts an approved research gap into a
-    rigorous experimental research plan.
+    Converts approved research gaps into a rigorous experimental plan.
     """
 
     prompt = f"""
 ROLE:
-You are a senior research scientist designing experiments
-after a research gap has already been validated.
+You are a professional research methodology planner.
 
-IMPORTANT:
-- The research gap is assumed valid.
-- DO NOT evaluate novelty.
-- DO NOT redefine the problem.
-- Focus ONLY on execution planning.
+TASK:
+Create a clear, executable, publication-grade plan from the provided validated research gaps.
 
-RESEARCH GAP:
+STRICT RULES:
+- No hallucinations or fabricated resources.
+- No performance claims or predicted numerical gains.
+- No extra sections beyond the required output format.
+- Keep language concise, formal, and reviewer-ready.
+
+DATASET POLICY (MANDATORY):
+- Include datasets only if they are publicly available on the internet.
+- If public availability is uncertain from evidence, write: "Not confirmed publicly available".
+- Do not invent dataset names.
+
+RESEARCH GAPS:
 ====================
 {gap}
 ====================
 
-OBJECTIVE:
-Produce a realistic, publication-quality experimental plan.
+OUTPUT FORMAT (EXACT):
 
-RULES:
-- No fabricated datasets or benchmarks.
-- No accuracy or performance predictions.
-- Prefer reproducible and feasible designs.
-- Use academically accepted methodology.
-
-OUTPUT FORMAT (STRICT):
-
---------------------------------------------------
 1. Research Hypothesis
---------------------------------------------------
-- Main hypothesis
-- Supporting hypotheses
+- Main hypothesis: <one sentence>
+- Supporting hypotheses: <max 2 bullets>
 
---------------------------------------------------
 2. Problem Formulation
---------------------------------------------------
-- Task definition
-- Inputs
-- Outputs
-- Learning objective
+- Task definition:
+- Inputs:
+- Outputs:
+- Learning objective:
 
---------------------------------------------------
 3. Dataset Strategy
---------------------------------------------------
-- Dataset type required
-- Possible public datasets
-- Data preprocessing steps
+- Dataset type required:
+- Public internet datasets (max 3):
+  - <name + one-line reason> OR "Not confirmed publicly available"
+- Data preprocessing steps (max 3 bullets):
 
---------------------------------------------------
 4. Model Strategy
---------------------------------------------------
-- Minimum two baseline models
-- Proposed approach
-- Key experimental variable
+- Baseline models (exactly 2):
+- Proposed approach:
+- Key experimental variable:
 
---------------------------------------------------
 5. Evaluation Protocol
---------------------------------------------------
-Metrics:
-- Primary metrics
-- Secondary metrics
+- Primary metrics (max 2):
+- Secondary metrics (max 2):
+- Validation strategy:
+- Statistical comparison method:
 
-Validation:
-- Data split strategy
-- Statistical comparison approach
-
---------------------------------------------------
 6. Ablation Study Plan
---------------------------------------------------
-- Component ablation
-- Sensitivity analysis
-- Error case analysis
+- Component ablation:
+- Sensitivity analysis:
+- Error-case analysis:
 
---------------------------------------------------
 7. Experimental Workflow
---------------------------------------------------
-Step 1: Data collection
-Step 2: Baseline implementation
-Step 3: Proposed method design
-Step 4: Training
-Step 5: Evaluation
-Step 6: Result analysis
+- Step 1:
+- Step 2:
+- Step 3:
+- Step 4:
+- Step 5:
+- Step 6:
 
---------------------------------------------------
-8. Risk & Mitigation
---------------------------------------------------
-- Technical risks
-- Data risks
-- Experimental risks
-- Mitigation plans
+8. Risk and Mitigation
+- Technical risk + mitigation:
+- Data risk + mitigation:
+- Experimental risk + mitigation:
 
---------------------------------------------------
 9. Reproducibility Plan
---------------------------------------------------
-- Environment setup
-- Random seed control
-- Version tracking
-- Reporting protocol
+- Environment setup:
+- Seed control:
+- Version tracking:
+- Reporting protocol:
 
---------------------------------------------------
 10. Expected Scientific Contribution
---------------------------------------------------
-(Conceptual contributions only) 
-
-Design experiments that would satisfy a top-tier conference reviewer.
+- Contribution 1:
+- Contribution 2:
 """
 
     generation_config = {
-        "temperature": 0.25,
-        "top_p": 0.9,
+        "temperature": 0.08,
+        "top_p": 0.75,
         "top_k": 40,
-        "max_output_tokens": 2000,
+        "max_output_tokens": 1500,
     }
     return ask_gemini(prompt=prompt, generation_config=generation_config)
 
 
-# =====================================================
-# Example
-# =====================================================
-
 if __name__ == "__main__":
-    gap_text = "Paste validated research gap here"
+    gap_text = "Paste validated research gaps here"
     print(create_plan(gap_text))
