@@ -29,8 +29,8 @@ def test_imports():
         from agents.reflection_agent import reflect
         print("  ✓ reflection_agent")
         
-        from workflows.n8n_client import send_to_n8n
-        print("  ✓ n8n_client")
+        from orion_strict_mode import strict_mode_block
+        print("  ✓ strict_mode_policy")
         
         from report.report_generator import generate_report
         print("  ✓ report_generator")

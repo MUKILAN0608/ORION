@@ -1,5 +1,6 @@
 import os
 import importlib
+import warnings
 from typing import Any, Dict, Optional
 
 genai = None
@@ -14,6 +15,13 @@ def _safe_load_dotenv() -> None:
 
 
 _safe_load_dotenv()
+
+warnings.filterwarnings(
+	"ignore",
+	message=r"All support for the `google\.generativeai` package has ended.*",
+	category=FutureWarning,
+)
+warnings.simplefilter("ignore", FutureWarning)
 
 _DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
 _MODEL_CANDIDATES = [

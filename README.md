@@ -10,9 +10,32 @@ ORION is an agentic AI framework for autonomous research workflows. It combines 
 - Optional n8n workflow execution stage with safe fallback and timeout handling
 - Centralized Gemini client for consistent generation config and model fallback handling
 - Pinecone-backed memory layer for research-cycle persistence and context retrieval
+- **Auto-Consistency Release Gate:** built-in 10-rule validator ensures every strict-mode report passes journal-submission-ready quality checks automatically (dataset unification, symbol consistency, canonical metrics, reproducibility fields, claim calibration, domain purity, etc.)
 - Structured final report generation across all pipeline stages
 - Runtime hardening in `main.py` (`--no-n8n`, safer input handling, clear error traces)
 - Health check, integration test, smoke checks, and demo/simulation modes
+
+### Auto-Consistency Engine
+
+Every strict-mode report is automatically validated and repaired through a **deterministic 10-rule release gate** before output:
+
+1. Dataset consistency (unified resolution statements)
+2. Symbol/notation unification (L_mem, tau, PSH)
+3. Canonical metric definitions (PSH equation)
+4. Deterministic baseline rules (E_b formulation)
+5. Complete reproducibility fields (source, span, resolution, policy, split, testing)
+6. Temporal logic validation (horizon/resolution alignment)
+7. Claim calibration (journal-neutral tone)
+8. Domain purity (no cross-domain contamination)
+9. Contiguity & non-monotonicity (explicit PSH behavior statements)
+10. Mathematical sanity (all symbols defined, equations closed)
+
+**Documentation:**
+- [Full Engine Documentation](AUTO_CONSISTENCY_ENGINE_DOCS.md)
+- [Implementation Summary](AUTO_CONSISTENCY_ENGINE_SUMMARY.md)
+- [Quick Reference](CONSISTENCY_QUICK_REFERENCE.md)
+
+**Usage:** Enabled by default in strict mode (`strict_domain_lock=True`). Reports are automatically repaired through up to 4 cycles with deterministic fallback to guarantee compliance.
 
 ## Full Feature Availability
 
@@ -35,14 +58,18 @@ Pinecone is used as the long-term vector memory backend so ORION can reuse prior
 - Enables context carryover into new literature and planning stages
 - Reduces repeated work when topics are related across sessions
 - Operates as optional infrastructure: pipeline continues if Pinecone is unavailable
+- Uses shared namespace by default (`ORION_MEMORY_SCOPE=shared`) for single-workspace continuity; set `user` for multi-user isolation
 
 ## Current Known Issues
 
 - The project currently uses `google-generativeai`, which shows a deprecation warning; migration to `google.genai` is recommended.
-- If the active shell interpreter is not the project `.venv`, some packages (for example `langgraph`) may appear missing.
+- **Important:** Requires stable `transformers` version (4.30.0-4.56.x). Development versions (e.g., 4.57.0.dev0) cause import errors with `sentence-transformers`.
+- Requires `langgraph` for full multi-agent orchestration; system falls back to linear pipeline if unavailable.
 - n8n webhook endpoint may return non-2xx responses depending on external workflow configuration; pipeline fallback is active.
-- Memory quality currently relies on a lightweight deterministic embedding method, not a semantic embedding model.
+- Memory uses semantic embeddings when a compatible local model is available (`sentence-transformers`), with deterministic fallback for compatibility.
 - `memmory/` directory name is intentionally preserved for compatibility with existing imports.
+- For multi-user deployments, pass `--user-id` per request/session and set `ORION_MEMORY_SCOPE=user`.
+- Auto-consistency engine requires `strict_domain_lock=True` (default) to activate the release gate; set `False` only for debugging raw LLM output.
 
 ## Pipeline Overview
 
@@ -83,8 +110,17 @@ demo.py
 ### 1) Create environment and install dependencies
 
 ```bash
-pip install google-generativeai python-dotenv requests feedparser pinecone
+pip install google-generativeai python-dotenv requests feedparser pinecone sentence-transformers "transformers>=4.30.0,<4.57" langgraph
 ```
+
+### Optional memory isolation settings
+
+```env
+ORION_MEMORY_SCOPE=user
+ORION_USER_ID=local-user
+```
+
+When memory is retrieved, ORION now prioritizes concise historical signals from prior literature summaries and gap dossiers rather than re-injecting full past report content.
 
 ### 2) Configure environment variables
 
@@ -98,7 +134,13 @@ PINECONE_INDEX_NAME=orion-research-memory
 
 ### 3) Configure n8n webhook (optional/custom)
 
-Update `WEBHOOK_URL` in `workflows/n8n_client.py` if you want to use your own n8n endpoint.
+Set `ORION_N8N_WEBHOOK_URL` in `.env` for your n8n endpoint.
+
+Default configured endpoint:
+
+```env
+ORION_N8N_WEBHOOK_URL=http://localhost:5678/webhook-test/research-trigger
+```
 
 ## Run Modes
 
@@ -118,6 +160,36 @@ python main.py --no-n8n
 
 ```bash
 python run_without_n8n.py --topic "your topic"
+```
+
+- HTTP server mode:
+
+```bash
+python orion_server.py --host 127.0.0.1 --port 8000
+```
+
+By default, server mode runs with n8n disabled. To allow n8n calls, start with:
+
+```bash
+python orion_server.py --allow-n8n
+```
+
+- Server health check:
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+- Server research endpoint:
+
+```bash
+curl -X POST http://127.0.0.1:8000/run-research -H "Content-Type: application/json" -d '{"topic":"AI-based urban flood forecasting with meteorological data","strict_domain_lock":true,"use_n8n":false}'
+```
+
+- Public URL example (ngrok):
+
+```bash
+curl -X POST https://cc96-2409-40f4-a9-4d9-9570-5813-a254-bc7f.ngrok-free.app/run-research -H "Content-Type: application/json" -d '{"topic":"AI-based urban flood forecasting with meteorological data","strict_domain_lock":true,"use_n8n":false}'
 ```
 
 - Pinecone roundtrip smoke check:

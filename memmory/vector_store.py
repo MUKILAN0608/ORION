@@ -2,8 +2,9 @@ import hashlib
 import importlib
 import logging
 import os
+import re
 import time
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 def _safe_load_dotenv() -> None:
 	try:
@@ -33,18 +34,107 @@ _PINECONE_DIMENSION = int(os.getenv("PINECONE_DIMENSION", "384"))
 _PINECONE_METRIC = os.getenv("PINECONE_METRIC", "cosine").strip()
 _PINECONE_CLOUD = os.getenv("PINECONE_CLOUD", "aws").strip()
 _PINECONE_REGION = os.getenv("PINECONE_REGION", "us-east-1").strip()
+_MEMORY_SCOPE = os.getenv("ORION_MEMORY_SCOPE", "shared").strip().lower()
+_DEFAULT_USER_ID = os.getenv("ORION_USER_ID", os.getenv("USERNAME", "local-user")).strip()
+_MEMORY_MIN_SIMILARITY = float(os.getenv("ORION_MEMORY_MIN_SIMILARITY", "0.80"))
 
 _client = None
 _index = None
 _disabled_reason = ""
+_embedding_model = None
+_semantic_disabled_reason = ""
+
+
+def _normalize_semantic_error(exc: Exception) -> str:
+	message = str(exc).strip() or exc.__class__.__name__
+	lower = message.lower()
+	if "pretrainedmodel" in lower or "sentence-transformers" in lower or "transformers" in lower:
+		return (
+			f"{message}. Likely dependency mismatch between sentence-transformers and transformers. "
+			"Install pinned dependencies from requirements.txt."
+		)
+	if "no module named" in lower:
+		return f"{message}. Install missing packages from requirements.txt."
+	return message
+
+
+def _sanitize_namespace_token(value: str) -> str:
+	cleaned = re.sub(r"[^a-zA-Z0-9_-]+", "-", (value or "").strip().lower())
+	return cleaned[:64].strip("-") or "local-user"
+
+
+def _resolve_namespace(user_id: Optional[str] = None) -> str:
+	if _MEMORY_SCOPE == "shared":
+		return _PINECONE_NAMESPACE
+
+	resolved_user = _sanitize_namespace_token(user_id or _DEFAULT_USER_ID)
+	return f"user-{resolved_user}"
+
+
+def _compact_text(text: str, max_len: int = 1200) -> str:
+	if not text:
+		return ""
+	value = re.sub(r"\s+", " ", str(text)).strip()
+	if len(value) <= max_len:
+		return value
+	return value[: max_len - 3] + "..."
+
+
+def _resolve_domain_tag(topic: str) -> str:
+	lowered = (topic or "").lower()
+	if any(token in lowered for token in ["air quality", "air pollution", "atmospheric", "pm2.5", "pm10", "aqi", "no2", "o3"]):
+		return "environmental-data-science::atmospheric-forecasting"
+	if any(token in lowered for token in ["flood", "hydrology", "drainage", "runoff"]):
+		return "urban-hydrology::flood-forecasting"
+	return "topic-defined-domain::topic-defined-sub-domain"
+
+
+def _load_semantic_embedding_model():
+	global _embedding_model, _semantic_disabled_reason
+	if _embedding_model is not None:
+		return _embedding_model
+	if _semantic_disabled_reason:
+		return None
+
+	model_name = os.getenv("ORION_EMBEDDING_MODEL", "all-MiniLM-L6-v2").strip() or "all-MiniLM-L6-v2"
+
+	try:
+		sentence_transformers = importlib.import_module("sentence_transformers")
+		SentenceTransformer = getattr(sentence_transformers, "SentenceTransformer", None)
+		if SentenceTransformer is None:
+			_semantic_disabled_reason = "SentenceTransformer class unavailable"
+			logger.warning("Semantic embedding fallback: %s", _semantic_disabled_reason)
+			return None
+
+		_embedding_model = SentenceTransformer(model_name)
+		logger.info("Semantic embedding enabled with model: %s", model_name)
+		return _embedding_model
+	except Exception as exc:
+		_semantic_disabled_reason = _normalize_semantic_error(exc)
+		logger.warning("Semantic embedding unavailable, using deterministic fallback: %s", _semantic_disabled_reason)
+		return None
 
 
 def _embed_text(text: str, dimension: int = _PINECONE_DIMENSION) -> List[float]:
 	"""
-	Lightweight deterministic embedding used for Pinecone storage/query.
+	Semantic-first embedding used for Pinecone storage/query.
+	Falls back to deterministic embedding if semantic model is unavailable.
 	"""
 	if not text:
 		text = "empty"
+
+	semantic_model = _load_semantic_embedding_model()
+	if semantic_model is not None:
+		try:
+			vector = semantic_model.encode([text], normalize_embeddings=True)[0]
+			vector_list = [float(v) for v in vector]
+			if len(vector_list) == dimension:
+				return vector_list
+			if len(vector_list) > dimension:
+				return vector_list[:dimension]
+			return vector_list + [0.0] * (dimension - len(vector_list))
+		except Exception as exc:
+			logger.warning("Semantic embedding failed for text; using deterministic fallback: %s", exc)
 
 	values = [0.0] * dimension
 	tokens = text.lower().split()
@@ -107,7 +197,15 @@ def _get_index():
 		return None
 
 
-def store_research_cycle(topic: str, report: str, plan: str, evaluation: Any):
+def store_research_cycle(
+	topic: str,
+	report: str,
+	plan: str,
+	evaluation: Any,
+	literature_summary: str = "",
+	gap_dossier: str = "",
+	user_id: Optional[str] = None,
+):
 	"""
 	Persist one research cycle to Pinecone when available.
 	"""
@@ -115,16 +213,28 @@ def store_research_cycle(topic: str, report: str, plan: str, evaluation: Any):
 	if index is None:
 		return False
 
+	namespace = _resolve_namespace(user_id)
+
 	try:
-		text_blob = f"topic: {topic}\n\nplan:\n{plan}\n\nreport:\n{report}"
+		domain_tag = _resolve_domain_tag(topic)
+		text_blob = (
+			f"topic: {topic}\n\n"
+			f"literature_summary:\n{literature_summary}\n\n"
+			f"gap_dossier:\n{gap_dossier}\n\n"
+			f"plan:\n{plan}"
+		)
 		vector = _embed_text(text_blob)
 
 		vector_id = f"cycle-{int(time.time())}-{hashlib.md5(topic.encode('utf-8')).hexdigest()[:8]}"
 		metadata: Dict[str, Any] = {
-			"topic": topic[:4000],
-			"plan": str(plan)[:4000],
-			"report": str(report)[:4000],
-			"evaluation": str(evaluation)[:4000],
+			"topic": _compact_text(topic, 1200),
+			"plan": _compact_text(plan, 1800),
+			"literature_summary": _compact_text(literature_summary, 2000),
+			"gap_dossier": _compact_text(gap_dossier, 1600),
+			"evaluation": _compact_text(str(evaluation), 1200),
+			"report": _compact_text(report, 900),
+			"user_id": (user_id or _DEFAULT_USER_ID)[:200],
+			"domain_tag": domain_tag,
 			"stored_at": int(time.time()),
 		}
 
@@ -136,7 +246,7 @@ def store_research_cycle(topic: str, report: str, plan: str, evaluation: Any):
 					"metadata": metadata,
 				}
 			],
-			namespace=_PINECONE_NAMESPACE,
+			namespace=namespace,
 		)
 		return True
 	except Exception as exc:
@@ -144,7 +254,7 @@ def store_research_cycle(topic: str, report: str, plan: str, evaluation: Any):
 		return False
 
 
-def retrieve_context(topic: str, top_k: int = 3) -> str:
+def retrieve_context(topic: str, top_k: int = 3, user_id: Optional[str] = None, domain_tag: Optional[str] = None) -> str:
 	"""
 	Retrieve related historical context from Pinecone when available.
 	"""
@@ -152,14 +262,20 @@ def retrieve_context(topic: str, top_k: int = 3) -> str:
 	if index is None:
 		return ""
 
+	namespace = _resolve_namespace(user_id)
+	resolved_domain_tag = (domain_tag or _resolve_domain_tag(topic)).strip()
+
 	try:
 		query_vector = _embed_text(topic)
-		result = index.query(
-			vector=query_vector,
-			top_k=top_k,
-			include_metadata=True,
-			namespace=_PINECONE_NAMESPACE,
-		)
+		query_kwargs: Dict[str, Any] = {
+			"vector": query_vector,
+			"top_k": top_k,
+			"include_metadata": True,
+			"namespace": namespace,
+		}
+		if resolved_domain_tag:
+			query_kwargs["filter"] = {"domain_tag": {"$eq": resolved_domain_tag}}
+		result = index.query(**query_kwargs)
 
 		matches = getattr(result, "matches", None) or []
 		if not matches:
@@ -167,13 +283,26 @@ def retrieve_context(topic: str, top_k: int = 3) -> str:
 
 		chunks = []
 		for match in matches:
+			score = getattr(match, "score", 0.0) or 0.0
+			if float(score) < _MEMORY_MIN_SIMILARITY:
+				continue
+
 			metadata = getattr(match, "metadata", {}) or {}
-			old_topic = metadata.get("topic", "")
-			old_plan = metadata.get("plan", "")
-			old_eval = metadata.get("evaluation", "")
-			if old_topic or old_plan or old_eval:
+			if resolved_domain_tag and metadata.get("domain_tag") != resolved_domain_tag:
+				continue
+			old_topic = _compact_text(metadata.get("topic", ""), 250)
+			old_literature = _compact_text(metadata.get("literature_summary", ""), 700)
+			old_gap = _compact_text(metadata.get("gap_dossier", ""), 500)
+			old_plan = _compact_text(metadata.get("plan", ""), 450)
+
+			if old_topic or old_literature or old_gap or old_plan:
 				chunks.append(
-					f"Topic: {old_topic}\nPlan: {old_plan}\nEvaluation: {old_eval}"
+					"\n".join([
+						f"Past Topic: {old_topic}",
+						f"Past Literature Signals: {old_literature or 'Not available'}",
+						f"Past Gap Signals: {old_gap or 'Not available'}",
+						f"Prior Solution Direction: {old_plan or 'Not available'}",
+					])
 				)
 
 		return "\n\n".join(chunks).strip()

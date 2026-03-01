@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 ORION Startup & Health Check Script
-Verifies all dependencies and n8n connectivity before running the pipeline
+Verifies all dependencies and strict-mode pipeline readiness before running ORION
 """
 
 import sys
@@ -9,12 +9,8 @@ import json
 import logging
 import os
 import importlib
+from importlib import metadata
 from pathlib import Path
-
-try:
-    requests = importlib.import_module("requests")
-except Exception:
-    requests = None
 
 logging.basicConfig(
     level=logging.INFO,
@@ -62,7 +58,7 @@ def check_imports():
         ("agents.planner_agent", "Planner Agent"),
         ("agents.evaluation_agent", "Evaluation Agent"),
         ("agents.reflection_agent", "Reflection Agent"),
-        ("workflows.n8n_client", "N8N Client"),
+        ("orion_strict_mode", "Strict Mode Policy"),
         ("report.report_generator", "Report Generator"),
         ("gemini_client", "Gemini Client"),
     ]
@@ -79,47 +75,9 @@ def check_imports():
     return all_ok
 
 
-def check_n8n_webhook():
-    """Check if n8n webhook is accessible."""
-    logger.info("\n3. Checking N8N Webhook Connectivity")
-    logger.info("-" * 70)
-    
-    webhook_url = "https://mukilz.app.n8n.cloud/webhook-test/research-trigger"
-    logger.info(f"Webhook URL: {webhook_url}")
-
-    if requests is None:
-        logger.warning("⚠ requests package not installed; skipping webhook connectivity check")
-        return True
-    
-    try:
-        # Send a test request with timeout
-        response = requests.post(
-            webhook_url,
-            json={"test": "connectivity_check"},
-            timeout=5
-        )
-        logger.info(f"✓ Webhook is accessible (HTTP {response.status_code})")
-        return True
-    
-    except requests.exceptions.Timeout:
-        logger.warning("⚠ Webhook is slow to respond (timeout)")
-        logger.warning("  The pipeline will still work but execution may be delayed")
-        return True  # Not critical
-
-    except requests.exceptions.ConnectionError:
-        logger.warning("⚠ Cannot connect to N8N webhook")
-        logger.warning("  Make sure N8N instance is running at the configured URL")
-        logger.warning("  The pipeline can continue without webhook execution")
-        return True  # Not critical
-
-    except Exception as e:
-        logger.warning(f"⚠ Webhook check failed: {e}")
-        return True  # Not critical
-
-
 def check_pinecone_memory():
     """Check optional Pinecone memory configuration."""
-    logger.info("\n5. Checking Pinecone Memory (Optional)")
+    logger.info("\n4. Checking Pinecone Memory (Optional)")
     logger.info("-" * 70)
 
     try:
@@ -138,9 +96,48 @@ def check_pinecone_memory():
     return True
 
 
+def check_runtime_dependency_compatibility():
+    """Validate optional runtime stacks used by ORION fallback-sensitive features."""
+    logger.info("\n5. Checking Runtime Dependency Compatibility")
+    logger.info("-" * 70)
+
+    ok = True
+
+    try:
+        importlib.import_module("langgraph.graph")
+        logger.info("✓ LangGraph import OK")
+    except Exception as e:
+        logger.warning("⚠ LangGraph unavailable (%s). Pipeline will use linear fallback.", e)
+
+    st_ver = None
+    tf_ver = None
+    try:
+        st_ver = metadata.version("sentence-transformers")
+        tf_ver = metadata.version("transformers")
+        logger.info("✓ sentence-transformers=%s | transformers=%s", st_ver, tf_ver)
+    except Exception:
+        logger.warning("⚠ sentence-transformers/transformers not fully installed; semantic embedding may fallback.")
+        return True
+
+    try:
+        sentence_transformers = importlib.import_module("sentence_transformers")
+        SentenceTransformer = getattr(sentence_transformers, "SentenceTransformer", None)
+        if SentenceTransformer is None:
+            logger.warning("⚠ SentenceTransformer class missing; semantic embedding may fallback.")
+            return True
+        _ = SentenceTransformer("all-MiniLM-L6-v2")
+        logger.info("✓ Semantic embedding model load OK (all-MiniLM-L6-v2)")
+    except Exception as e:
+        ok = False
+        logger.error("✗ Semantic embedding stack failed: %s", e)
+        logger.error("  Fix: pip install -r requirements.txt")
+
+    return ok
+
+
 def check_python_version():
     """Verify Python version."""
-    logger.info("\n4. Checking Python Version")
+    logger.info("\n3. Checking Python Version")
     logger.info("-" * 70)
     
     version = sys.version_info
@@ -164,8 +161,8 @@ def main():
         ("Python Version", check_python_version),
         ("Environment Config", check_env_file),
         ("Python Modules", check_imports),
-        ("N8N Webhook", check_n8n_webhook),
         ("Pinecone Memory", check_pinecone_memory),
+        ("Dependency Compatibility", check_runtime_dependency_compatibility),
     ]
     
     results = []
@@ -186,7 +183,7 @@ def main():
     for name, result in results:
         status = "✓" if result else "✗"
         logger.info(f"{status} {name}")
-        if name in ["Python Version", "Environment Config", "Python Modules"] and not result:
+        if name in ["Python Version", "Environment Config", "Python Modules", "Dependency Compatibility"] and not result:
             all_critical_ok = False
     
     logger.info("=" * 70)

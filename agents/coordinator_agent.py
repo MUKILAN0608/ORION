@@ -12,19 +12,19 @@ Features:
 import asyncio
 import importlib
 import logging
+import re
 import time
 from typing import Any, Dict, List, Optional, TypedDict
 
 # ---------------- AGENTS ----------------
 from agents.goal_agent import understand_goal
 from agents.literature_agent import fetch_and_summarize
-from agents.gap_agent import find_gap
+from agents.gap_agent import find_gap, evaluate_novelty
 from agents.planner_agent import create_plan
-from agents.evaluation_agent import evaluate
+from agents.evaluation_agent import evaluate, evaluate_detailed
 from agents.reflection_agent import reflect
 
-from workflows.n8n_client import send_to_n8n
-from report.report_generator import generate_report
+from report.report_generator import generate_report, run_final_research_governor
 
 try:
     langgraph_graph = importlib.import_module("langgraph.graph")
@@ -32,21 +32,23 @@ try:
     START = getattr(langgraph_graph, "START", None)
     END = getattr(langgraph_graph, "END", None)
     LANGGRAPH_AVAILABLE = all([StateGraph, START is not None, END is not None])
-except Exception:
+    _LANGGRAPH_IMPORT_ERROR = ""
+except Exception as langgraph_exc:
     StateGraph = None
     START = None
     END = None
     LANGGRAPH_AVAILABLE = False
+    _LANGGRAPH_IMPORT_ERROR = str(langgraph_exc)
 
 # Optional memory integration (graceful fallback if unavailable)
 try:
     from memmory.vector_store import store_research_cycle, retrieve_context
 except Exception:
     # Fallback implementations if memory module can't load
-    def store_research_cycle(topic, report, plan, evaluation):
+    def store_research_cycle(topic, report, plan, evaluation, literature_summary="", gap_dossier="", user_id=None):
         pass  # No-op for fast testing
     
-    def retrieve_context(topic):
+    def retrieve_context(topic, top_k=3, user_id=None):
         return ""  # Return empty context
 
 
@@ -59,16 +61,19 @@ logging.basicConfig(
 
 class OrionState(TypedDict, total=False):
     topic: str
-    use_n8n: bool
+    user_id: str
+    strict_domain_lock: bool
     goal: str
     past_context: str
     summary: str
+    gap_raw: str
+    novelty_assessment: str
     gap: str
     plan: str
     plan_scores: List[float]
-    workflow_result: str
     evaluation: Any
     reflection: str
+    template_schema: str
     report: str
 
 
@@ -116,10 +121,88 @@ async def run_thread(func, *args):
     return await asyncio.to_thread(func, *args)
 
 
+def _tokenize(text: str):
+    stopwords = {
+        "with", "from", "into", "that", "this", "there", "their", "about",
+        "using", "based", "over", "under", "between", "through", "across",
+        "research", "study", "model", "models", "method", "methods", "system",
+    }
+    tokens = set(re.findall(r"[a-zA-Z]{3,}", (text or "").lower()))
+    return {token for token in tokens if token not in stopwords}
+
+
+def _is_context_relevant(topic: str, context: str) -> bool:
+    topic_tokens = _tokenize(topic)
+    context_tokens = _tokenize(context)
+    if not topic_tokens or not context_tokens:
+        return False
+    overlap = topic_tokens.intersection(context_tokens)
+    overlap_ratio = len(overlap) / max(len(topic_tokens), 1)
+    return len(overlap) >= 1 and overlap_ratio >= 0.35
+
+
+def _domain_alignment_score(topic: str, text: str) -> float:
+    topic_tokens = _tokenize(topic)
+    text_tokens = _tokenize(text)
+    if not topic_tokens or not text_tokens:
+        return 0.0
+
+    overlap = topic_tokens.intersection(text_tokens)
+    overlap_ratio = len(overlap) / len(topic_tokens)
+
+    off_domain_markers = {
+        "mul", "gad", "fraud", "intrusion", "malware", "anomaly", "anomalies",
+        "ecommerce", "recommendation", "sentiment", "dialogue",
+    }
+    off_domain_hits = len(off_domain_markers.intersection(text_tokens))
+    penalty = min(0.4, off_domain_hits * 0.08)
+
+    return max(0.0, min(1.0, overlap_ratio - penalty))
+
+
+def _contains_off_domain_markers(topic: str, text: str) -> bool:
+    topic_tokens = _tokenize(topic)
+    text_tokens = _tokenize(text)
+    suspicious_markers = {
+        "mul", "gad", "deq", "gauss", "elimination", "anomaly", "intrusion",
+        "malware", "fraud", "ecommerce", "recommendation", "sentiment",
+    }
+    present = suspicious_markers.intersection(text_tokens)
+    if not present:
+        return False
+    return not present.issubset(topic_tokens)
+
+
+def _resolve_domain_tag(topic: str) -> str:
+    lowered = (topic or "").lower()
+    if any(token in lowered for token in ["air quality", "air pollution", "atmospheric", "pm2.5", "pm10", "aqi", "no2", "o3"]):
+        return "environmental-data-science::atmospheric-forecasting"
+    if any(token in lowered for token in ["flood", "hydrology", "drainage", "runoff"]):
+        return "urban-hydrology::flood-forecasting"
+    return "topic-defined-domain::topic-defined-sub-domain"
+
+
+def _select_template_schema(topic: str, strict_domain_lock: bool) -> str:
+    """
+    Select and lock exactly one journal template schema per run.
+    """
+    _ = topic
+    if strict_domain_lock:
+        return "orion-journal-v1"
+    return "orion-journal-v1"
+
+
 # ============================================================
 # 🌌 QUANTUM-INSPIRED RESEARCH TREE SEARCH
 # ============================================================
-async def research_tree_search(gap, branches=3):
+async def research_tree_search(
+    gap,
+    goal="",
+    summary="",
+    topic="",
+    branches=4,
+    strict_domain_lock=True,
+):
     """
     Explore multiple research hypotheses in parallel
     and select the best plan.
@@ -127,10 +210,35 @@ async def research_tree_search(gap, branches=3):
 
     logging.info("Running quantum-inspired research tree search...")
 
-    hypotheses = [
-        f"{gap} | hypothesis_variant_{i}"
-        for i in range(branches)
+    strategy_frames = [
+        "causal_robustness_strategy",
+        "data_centric_generalization_strategy",
+        "efficiency_scalability_strategy",
+        "uncertainty_and_reliability_strategy",
+        "cross_domain_transfer_strategy",
     ]
+
+    selected_frames = strategy_frames[: max(1, min(branches, len(strategy_frames)))]
+
+    hypotheses = []
+    for index, frame in enumerate(selected_frames, start=1):
+        hypotheses.append(
+            "\n".join([
+                f"Branch: {index}",
+                f"Strategy Frame: {frame}",
+                "Goal Dossier:",
+                str(goal),
+                "Literature Signals:",
+                str(summary),
+                "Gap Dossier:",
+                str(gap),
+                f"Domain Lock: {topic}",
+                "Instruction: Use only analysis, hypotheses, models, and datasets that fit the Domain Lock.",
+                "Instruction: Reject methods from unrelated domains.",
+                "Instruction: Use clear research language and avoid overly complex terms.",
+                "Instruction: Prioritize unique but testable research direction.",
+            ])
+        )
 
     # Create plans in parallel (superposition)
     plans = await asyncio.gather(*[
@@ -139,10 +247,19 @@ async def research_tree_search(gap, branches=3):
     ])
 
     # Evaluate each plan
-    scores = await asyncio.gather(*[
+    base_scores = await asyncio.gather(*[
         run_thread(evaluate_safe, p)
         for p in plans
     ])
+
+    if strict_domain_lock:
+        alignment_scores = [_domain_alignment_score(topic, plan) for plan in plans]
+        scores = [
+            round((0.75 * float(base) + 0.25 * float(alignment)), 4)
+            for base, alignment in zip(base_scores, alignment_scores)
+        ]
+    else:
+        scores = [float(score) for score in base_scores]
 
     best_index = scores.index(max(scores))
 
@@ -162,7 +279,18 @@ async def node_goal(state: OrionState) -> Dict[str, Any]:
 
 async def node_memory_retrieve(state: OrionState) -> Dict[str, Any]:
     topic = state["topic"]
-    past_context = await run_thread(retrieve_context, topic)
+    user_id = state.get("user_id", "")
+    strict_domain_lock = state.get("strict_domain_lock", True)
+    domain_tag = _resolve_domain_tag(topic)
+    past_context = await run_thread(retrieve_context, topic, 3, user_id, domain_tag)
+    if past_context:
+        relevance_ok = _is_context_relevant(topic, past_context)
+        alignment = _domain_alignment_score(topic, past_context)
+        off_domain = _contains_off_domain_markers(topic, past_context)
+
+        if (not relevance_ok) or (strict_domain_lock and alignment < 0.5) or (strict_domain_lock and off_domain):
+            logging.info("Historical context detected but filtered due to strict domain lock safeguards.")
+            past_context = ""
     return {"past_context": past_context}
 
 
@@ -176,41 +304,50 @@ async def node_literature(state: OrionState) -> Dict[str, Any]:
 
 
 async def node_gap(state: OrionState) -> Dict[str, Any]:
-    gap = await run_thread(find_gap_safe, state["summary"])
-    return {"gap": gap}
+    summary = state["summary"]
+    gap_raw = await run_thread(find_gap_safe, summary)
+    novelty_assessment = await run_thread(evaluate_novelty, summary, gap_raw)
+    gap = (
+        f"{gap_raw}\n\n"
+        f"Novelty Assessment:\n{novelty_assessment}"
+    )
+    return {
+        "gap_raw": gap_raw,
+        "novelty_assessment": novelty_assessment,
+        "gap": gap,
+    }
 
 
 async def node_plan_select(state: OrionState) -> Dict[str, Any]:
-    plan, scores = await research_tree_search(state["gap"])
+    plan, scores = await research_tree_search(
+        gap=state["gap"],
+        goal=state.get("goal", ""),
+        summary=state.get("summary", ""),
+        topic=state.get("topic", ""),
+        strict_domain_lock=state.get("strict_domain_lock", True),
+    )
     return {
         "plan": plan,
         "plan_scores": scores,
     }
 
 
-def route_after_plan(state: OrionState) -> str:
-    return "n8n_exec" if state.get("use_n8n", True) else "evaluate"
-
-
-async def node_n8n_exec(state: OrionState) -> Dict[str, Any]:
-    workflow_result = await run_thread(send_to_n8n, state["plan"])
-
-    if "Error" in str(workflow_result):
-        logging.warning(f"n8n workflow warning: {workflow_result}")
-    else:
-        logging.info(f"n8n workflow executed: {str(workflow_result)[:100]}")
-
-    return {"workflow_result": str(workflow_result)}
-
-
 async def node_evaluate(state: OrionState) -> Dict[str, Any]:
-    evaluation = await run_thread(evaluate_safe, state["plan"])
+    evaluation = await run_thread(evaluate_detailed, state["plan"])
     return {"evaluation": evaluation}
 
 
 async def node_reflect(state: OrionState) -> Dict[str, Any]:
     reflection = await run_thread(reflect_safe, state["evaluation"])
     return {"reflection": reflection}
+
+
+async def node_template_select(state: OrionState) -> Dict[str, Any]:
+    template_schema = _select_template_schema(
+        state.get("topic", ""),
+        state.get("strict_domain_lock", True),
+    )
+    return {"template_schema": template_schema}
 
 
 async def node_report(state: OrionState) -> Dict[str, Any]:
@@ -221,17 +358,37 @@ async def node_report(state: OrionState) -> Dict[str, Any]:
         state.get("plan", ""),
         state.get("evaluation", ""),
         state.get("reflection", ""),
+        state.get("topic", ""),
+        state.get("strict_domain_lock", True),
+        state.get("template_schema", "orion-journal-v1"),
     )
     return {"report": report}
 
 
+async def node_final_governor(state: OrionState) -> Dict[str, Any]:
+    final_report = await run_thread(
+        run_final_research_governor,
+        state.get("report", ""),
+        state.get("topic", ""),
+        state.get("plan", ""),
+        state.get("evaluation", ""),
+        state.get("template_schema", "orion-journal-v1"),
+        state.get("strict_domain_lock", True),
+    )
+    return {"report": final_report}
+
+
 async def node_memory_store(state: OrionState) -> Dict[str, Any]:
+    user_id = state.get("user_id", "")
     await run_thread(
         store_research_cycle,
         state["topic"],
         state.get("report", ""),
         state.get("plan", ""),
         state.get("evaluation", ""),
+        state.get("summary", ""),
+        state.get("gap", ""),
+        user_id,
     )
     return {}
 
@@ -250,10 +407,11 @@ def _build_langgraph():
     graph.add_node("literature", node_literature)
     graph.add_node("gap", node_gap)
     graph.add_node("plan_select", node_plan_select)
-    graph.add_node("n8n_exec", node_n8n_exec)
     graph.add_node("evaluate", node_evaluate)
     graph.add_node("reflect", node_reflect)
+    graph.add_node("template_select", node_template_select)
     graph.add_node("report", node_report)
+    graph.add_node("final_governor", node_final_governor)
     graph.add_node("memory_store", node_memory_store)
 
     graph.add_edge(START, "goal")
@@ -264,57 +422,97 @@ def _build_langgraph():
 
     graph.add_edge("literature", "gap")
     graph.add_edge("gap", "plan_select")
-
-    graph.add_conditional_edges(
-        "plan_select",
-        route_after_plan,
-        {
-            "n8n_exec": "n8n_exec",
-            "evaluate": "evaluate",
-        },
-    )
-
-    graph.add_edge("n8n_exec", "evaluate")
+    graph.add_edge("plan_select", "evaluate")
     graph.add_edge("evaluate", "reflect")
-    graph.add_edge("reflect", "report")
-    graph.add_edge("report", "memory_store")
+    graph.add_edge("reflect", "template_select")
+    graph.add_edge("template_select", "report")
+    graph.add_edge("report", "final_governor")
+    graph.add_edge("final_governor", "memory_store")
     graph.add_edge("memory_store", END)
 
     return graph.compile()
 
 
-async def _run_linear_pipeline(topic: str, use_n8n: bool = True) -> str:
+async def _run_linear_pipeline(
+    topic: str,
+    user_id: str = "",
+    strict_domain_lock: bool = True,
+) -> str:
     """
     Fallback pipeline for environments without LangGraph.
     """
     goal_task = run_thread(understand_goal_safe, topic)
-    memory_task = run_thread(retrieve_context, topic)
+    memory_task = run_thread(retrieve_context, topic, 3, user_id, _resolve_domain_tag(topic))
 
     goal, past_context = await asyncio.gather(goal_task, memory_task)
 
+    if past_context:
+        relevance_ok = _is_context_relevant(topic, past_context)
+        alignment = _domain_alignment_score(topic, past_context)
+        off_domain = _contains_off_domain_markers(topic, past_context)
+
+        if (not relevance_ok) or (strict_domain_lock and alignment < 0.5) or (strict_domain_lock and off_domain):
+            logging.info("Historical context detected but filtered due to strict domain lock safeguards.")
+            past_context = ""
+
     summary = await run_thread(fetch_and_summarize_safe, topic, past_context)
     gap = await run_thread(find_gap_safe, summary)
-    plan, _ = await research_tree_search(gap)
+    novelty_assessment = await run_thread(evaluate_novelty, summary, gap)
+    gap_dossier = f"{gap}\n\nNovelty Assessment:\n{novelty_assessment}"
+    plan, _ = await research_tree_search(
+        gap=gap_dossier,
+        goal=goal,
+        summary=summary,
+        topic=topic,
+        strict_domain_lock=strict_domain_lock,
+    )
 
-    if use_n8n:
-        workflow_result = await run_thread(send_to_n8n, plan)
-        if "Error" in str(workflow_result):
-            logging.warning(f"n8n workflow warning: {workflow_result}")
-    else:
-        logging.info("n8n execution disabled for this run")
-
-    evaluation = await run_thread(evaluate_safe, plan)
+    evaluation = await run_thread(evaluate_detailed, plan)
     reflection = await run_thread(reflect_safe, evaluation)
-    report = await run_thread(generate_report, goal, gap, plan, evaluation, reflection)
-    await run_thread(store_research_cycle, topic, report, plan, evaluation)
+    template_schema = _select_template_schema(topic, strict_domain_lock)
+    report = await run_thread(
+        generate_report,
+        goal,
+        gap_dossier,
+        plan,
+        evaluation,
+        reflection,
+        topic,
+        strict_domain_lock,
+        template_schema,
+    )
+    report = await run_thread(
+        run_final_research_governor,
+        report,
+        topic,
+        plan,
+        evaluation,
+        template_schema,
+        strict_domain_lock,
+    )
+    await run_thread(
+        store_research_cycle,
+        topic,
+        report,
+        plan,
+        evaluation,
+        summary,
+        gap_dossier,
+        user_id,
+    )
     return report
 
 
 # ============================================================
 # 🧠 MAIN ORION PIPELINE
 # ============================================================
-async def run_research_pipeline(topic: str, use_n8n: bool = True):
+async def run_research_pipeline(
+    topic: str,
+    user_id: str = "",
+    strict_domain_lock: bool = True,
+):
     logging.info(f"Starting Orion pipeline for topic: {topic}")
+    logging.info("Feature flags | strict_domain_lock=%s", strict_domain_lock)
     global _compiled_graph
 
     if LANGGRAPH_AVAILABLE:
@@ -323,15 +521,26 @@ async def run_research_pipeline(topic: str, use_n8n: bool = True):
 
         initial_state: OrionState = {
             "topic": topic,
-            "use_n8n": use_n8n,
+            "user_id": user_id,
+            "strict_domain_lock": strict_domain_lock,
         }
         final_state = await _compiled_graph.ainvoke(initial_state)
         report = final_state.get("report", "")
         logging.info("Orion pipeline completed successfully via LangGraph.")
         return report
 
-    logging.warning("LangGraph unavailable; using linear fallback pipeline.")
-    report = await _run_linear_pipeline(topic=topic, use_n8n=use_n8n)
+    if _LANGGRAPH_IMPORT_ERROR:
+        logging.warning(
+            "LangGraph unavailable; using linear fallback pipeline. Reason: %s",
+            _LANGGRAPH_IMPORT_ERROR,
+        )
+    else:
+        logging.warning("LangGraph unavailable; using linear fallback pipeline.")
+    report = await _run_linear_pipeline(
+        topic=topic,
+        user_id=user_id,
+        strict_domain_lock=strict_domain_lock,
+    )
     logging.info("Orion pipeline completed successfully via fallback pipeline.")
     return report
 
@@ -344,7 +553,7 @@ if __name__ == "__main__":
     topic = input("Enter research topic: ")
 
     final_report = asyncio.run(
-        run_research_pipeline(topic)
+        run_research_pipeline(topic, user_id="local-user")
     )
 
     print("\n========== FINAL REPORT ==========\n")

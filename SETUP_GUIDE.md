@@ -8,6 +8,21 @@ All critical checks have passed:
 - ✓ All 10 Python modules properly integrated
 - ✓ N8N webhook accessible and reachable
 
+## Environment Setup (Recommended)
+
+Use the project virtual environment and install pinned dependencies:
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+This avoids common runtime warnings such as:
+- `LangGraph unavailable; using linear fallback pipeline`
+- `Semantic embedding unavailable ... PreTrainedModel`
+
 ---
 
 ## How to Run the Pipeline
@@ -47,15 +62,18 @@ Verifies all system components are ready before running the pipeline.
 
 The pipeline automatically sends research plans to the N8N webhook:
 
-**Webhook URL:** `https://mukilz.app.n8n.cloud/webhook-test/research-trigger`
+**Webhook URL (current ngrok deployment):** `https://0a75-2409-40f4-a9-4d9-9570-5813-a254-bc7f.ngrok-free.app/webhook-test/research-trigger`
+
+You can override this per environment using:
+
+```bash
+ORION_N8N_WEBHOOK_URL=https://<your-ngrok-or-n8n-url>/webhook-test/research-trigger
+```
 
 ### To Use Your Own N8N Instance:
 
 1. Edit [workflows/n8n_client.py](workflows/n8n_client.py)
-2. Replace `WEBHOOK_URL` with your n8n webhook endpoint:
-   ```python
-   WEBHOOK_URL = "YOUR_N8N_WEBHOOK_URL_HERE"
-   ```
+2. Set env var `ORION_N8N_WEBHOOK_URL` to your n8n webhook endpoint.
 
 ### N8N Webhook Features:
 - Automatically called when research plans are generated
@@ -157,6 +175,20 @@ python demo.py       # Simulation
 ### Issue: "Module import failed"
 **Solution:** Run health check to identify the issue
 ```bash
+python health_check.py
+```
+
+### Issue: "LangGraph unavailable; using linear fallback pipeline"
+**Solution:** Install pinned dependencies and verify import health
+```bash
+python -m pip install -r requirements.txt
+python health_check.py
+```
+
+### Issue: "Semantic embedding unavailable ... PreTrainedModel"
+**Solution:** Reinstall compatible embedding stack
+```bash
+python -m pip install -r requirements.txt
 python health_check.py
 ```
 

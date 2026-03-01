@@ -45,8 +45,8 @@ def simulate_pipeline():
         from agents.reflection_agent import reflect
         logger.info("  ✓ Reflection Agent imported")
         
-        from workflows.n8n_client import send_to_n8n
-        logger.info("  ✓ N8N Client imported")
+        from orion_strict_mode import strict_mode_block
+        logger.info("  ✓ Strict Mode Policy imported")
         
         from report.report_generator import generate_report
         logger.info("  ✓ Report Generator imported")
@@ -86,12 +86,11 @@ def simulate_pipeline():
     logger.info(f"    Quality Score: 0.72")
     logger.info(f"  Selected: Hypothesis 2 (score: 0.85)\n")
     
-    logger.info(f"STAGE 5: Workflow Execution (N8N)")
+    logger.info(f"STAGE 5: Strict-Mode Governance")
     logger.info("-" * 70)
-    logger.info(f"  Sending plan to n8n webhook...")
-    logger.info(f"  Webhook endpoint: https://mukilz.app.n8n.cloud/webhook-test/research-trigger")
-    logger.info(f"  [Note: n8n server status check...]")
-    logger.info(f"  N8N Response: Plan queued for execution\n")
+    logger.info(f"  Applying system-wide strict policy block...")
+    logger.info(f"  Enforcement: domain lock, canonical symbols, reproducibility constraints")
+    logger.info(f"  Strict Mode Status: Active\n")
     
     logger.info(f"STAGE 6: Evaluation")
     logger.info("-" * 70)
@@ -167,8 +166,8 @@ Recommendations:
     logger.info("✓ PIPELINE SIMULATION COMPLETED SUCCESSFULLY")
     logger.info("=" * 70)
     logger.info("\nNext Steps:")
-    logger.info("1. Ensure N8N webhook is running and accessible")
-    logger.info("2. Verify GEMINI_API_KEY is set in .env file")
+    logger.info("1. Verify GEMINI_API_KEY is set in .env file")
+    logger.info("2. Run health checks: python health_check.py")
     logger.info("3. Run the full pipeline: python main.py")
     logger.info("=" * 70)
     

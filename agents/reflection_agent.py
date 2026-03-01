@@ -1,4 +1,5 @@
 from gemini_client import ask_gemini
+from orion_strict_mode import strict_mode_block
 
 
 def reflect(results: dict):
@@ -10,6 +11,8 @@ def reflect(results: dict):
     """
 
     prompt = f"""
+{strict_mode_block()}
+
 ROLE:
 You are a professional academic reviewer.
 

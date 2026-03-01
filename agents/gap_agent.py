@@ -1,4 +1,5 @@
 from gemini_client import ask_gemini
+from orion_strict_mode import strict_mode_block
 
 
 # =====================================================
@@ -17,11 +18,13 @@ def evaluate_novelty(summary: str, gaps: str):
     """
 
     prompt = f"""
+{strict_mode_block()}
+
 ROLE:
 You are a Research Novelty Evaluation Agent similar to an academic reviewer.
 
 OBJECTIVE:
-Evaluate how novel and impactful the identified research gaps are,
+Evaluate novelty, uniqueness, and publication value of the identified gaps,
 STRICTLY based on the provided literature analysis.
 
 CRITICAL RULES:
@@ -74,6 +77,11 @@ OUTPUT FORMAT (STRICT):
 
 7. Recommended Research Positioning
 (How the research should be framed academically)
+
+8. Uniqueness Opportunities (exactly 3 bullets)
+- <distinct angle 1>
+- <distinct angle 2>
+- <distinct angle 3>
 """
 
     generation_config = {
@@ -87,20 +95,25 @@ OUTPUT FORMAT (STRICT):
 
 def find_gap(summary: str):
     """
-    Extract a concise research gap from the literature summary.
+    Extract a rigorous evidence-backed gap dossier from the literature summary.
     """
     prompt = f"""
+{strict_mode_block()}
+
 ROLE:
 You are a professional research-gap identification agent.
 
 TASK:
-Extract clear and actionable research gaps strictly from the literature summary.
+Extract actionable research gaps strictly from the literature summary and map each gap
+to explicit evidence and likely resolution direction.
 
 STRICT RULES:
 - No hallucinations, no fabricated datasets, no invented evidence.
 - Use only statements grounded in the provided summary.
 - Keep wording precise, formal, and concise.
-- Return exactly 2 or 3 gaps (not more).
+- Return exactly 3 gaps.
+- Use clear research language and avoid overly complex terms.
+- Do not introduce unrelated domains or methods (for example graph anomaly detection, Mul-GAD, DEQ, or differentiable Gauss Elimination) unless they are explicitly present in the provided summary.
 - Do not add sections beyond the requested template.
 
 LITERATURE SUMMARY:
@@ -110,28 +123,41 @@ LITERATURE SUMMARY:
 
 OUTPUT FORMAT (EXACT):
 
+1) Gap Dossier
+
 Gap 1:
-- Statement: <one sentence>
-- Evidence from summary: <one sentence>
-- Why unresolved: <one sentence>
+- Statement:
+- Evidence from summary:
+- Why unresolved:
+- Candidate solution direction:
 
 Gap 2:
-- Statement: <one sentence>
-- Evidence from summary: <one sentence>
-- Why unresolved: <one sentence>
+- Statement:
+- Evidence from summary:
+- Why unresolved:
+- Candidate solution direction:
 
-[Optional only if strongly supported]
 Gap 3:
-- Statement: <one sentence>
-- Evidence from summary: <one sentence>
-- Why unresolved: <one sentence>
+- Statement:
+- Evidence from summary:
+- Why unresolved:
+- Candidate solution direction:
+
+2) Priority Ranking
+- Highest-priority gap:
+- Rationale (1 sentence):
+
+3) Gap-to-Solution Trace (exactly 3 bullets)
+- <Gap 1 -> approach direction>
+- <Gap 2 -> approach direction>
+- <Gap 3 -> approach direction>
 """
 
     generation_config = {
         "temperature": 0.05,
         "top_p": 0.7,
         "top_k": 40,
-        "max_output_tokens": 700,
+        "max_output_tokens": 950,
     }
     return ask_gemini(prompt=prompt, generation_config=generation_config)
 

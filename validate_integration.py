@@ -7,14 +7,14 @@ Detailed integration validation:
 """
 
 import inspect
-from agents.coordinator_agent import retry_agent, retry_agent
+from agents.coordinator_agent import retry_agent
 from agents.goal_agent import understand_goal
 from agents.literature_agent import fetch_and_summarize
 from agents.gap_agent import find_gap
 from agents.planner_agent import create_plan
 from agents.evaluation_agent import evaluate
 from agents.reflection_agent import reflect
-from workflows.n8n_client import send_to_n8n
+from orion_strict_mode import strict_mode_block
 from report.report_generator import generate_report
 from agents.coordinator_agent import run_research_pipeline
 
@@ -56,9 +56,9 @@ print("\n4. PLAN GENERATION PHASE")
 print("-" * 70)
 check_function("create_plan", create_plan, ["gap"])
 
-print("\n5. WORKFLOW EXECUTION PHASE")
+print("\n5. STRICT MODE GOVERNANCE PHASE")
 print("-" * 70)
-check_function("send_to_n8n", send_to_n8n, ["plan"])
+check_function("strict_mode_block", strict_mode_block, ["topic"])
 
 print("\n6. EVALUATION & REFLECTION PHASES")
 print("-" * 70)
@@ -91,7 +91,7 @@ print("""
       - evaluate(plan)               → Quality scoring
       → Select best plan
   
-  (6) send_to_n8n(plan)              → Execute with workflow engine
+    (6) strict_mode_block(topic)       → Enforce system-wide strict governance contract
   
   (7) evaluate(plan)                 → Evaluation results
   

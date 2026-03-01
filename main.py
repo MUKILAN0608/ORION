@@ -17,9 +17,15 @@ def run():
         parser = argparse.ArgumentParser(description="Run ORION research pipeline")
         parser.add_argument("--topic", type=str, default="", help="Research topic")
         parser.add_argument(
-            "--no-n8n",
+            "--relaxed-domain-lock",
             action="store_true",
-            help="Disable n8n workflow execution stage",
+            help="Allow broader cross-domain exploration (default is strict domain lock).",
+        )
+        parser.add_argument(
+            "--user-id",
+            type=str,
+            default="",
+            help="User identifier for isolated memory namespace (recommended for multi-user deployments).",
         )
         args = parser.parse_args()
 
@@ -50,7 +56,11 @@ def run():
 
         try:
             final_report = asyncio.run(
-                run_research_pipeline(topic, use_n8n=not args.no_n8n)
+                run_research_pipeline(
+                    topic,
+                    user_id=(args.user_id or "").strip(),
+                    strict_domain_lock=not args.relaxed_domain_lock,
+                )
             )
 
             print("\n========== FINAL REPORT ==========\n")
