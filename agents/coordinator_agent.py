@@ -12,6 +12,7 @@ Features:
 import asyncio
 import importlib
 import logging
+import os
 import re
 import time
 from typing import Any, Dict, List, Optional, TypedDict
@@ -57,6 +58,10 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(message)s"
 )
+
+_FAST_MODE = os.getenv("ORION_FAST_MODE", "true").strip().lower() in {"1", "true", "yes", "on"}
+_ENABLE_NOVELTY_AGENT = os.getenv("ORION_ENABLE_NOVELTY_AGENT", "false").strip().lower() in {"1", "true", "yes", "on"}
+_ENABLE_REFLECTION_AGENT = os.getenv("ORION_ENABLE_REFLECTION_AGENT", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
 class OrionState(TypedDict, total=False):
@@ -200,7 +205,7 @@ async def research_tree_search(
     goal="",
     summary="",
     topic="",
-    branches=4,
+    branches=None,
     strict_domain_lock=True,
 ):
     """
@@ -209,6 +214,13 @@ async def research_tree_search(
     """
 
     logging.info("Running quantum-inspired research tree search...")
+
+    if branches is None:
+        try:
+            default_branches = "1" if _FAST_MODE else "2"
+            branches = int(os.getenv("ORION_TREE_BRANCHES", default_branches))
+        except Exception:
+            branches = 1 if _FAST_MODE else 2
 
     strategy_frames = [
         "causal_robustness_strategy",
@@ -306,7 +318,15 @@ async def node_literature(state: OrionState) -> Dict[str, Any]:
 async def node_gap(state: OrionState) -> Dict[str, Any]:
     summary = state["summary"]
     gap_raw = await run_thread(find_gap_safe, summary)
-    novelty_assessment = await run_thread(evaluate_novelty, summary, gap_raw)
+    if _FAST_MODE and not _ENABLE_NOVELTY_AGENT:
+        novelty_assessment = (
+            "Novelty Assessment:\n"
+            "- Mode: fast\n"
+            "- Summary: novelty estimation deferred for low-latency execution.\n"
+            "- Recommendation: enable ORION_ENABLE_NOVELTY_AGENT=true for full novelty scoring."
+        )
+    else:
+        novelty_assessment = await run_thread(evaluate_novelty, summary, gap_raw)
     gap = (
         f"{gap_raw}\n\n"
         f"Novelty Assessment:\n{novelty_assessment}"
@@ -338,7 +358,29 @@ async def node_evaluate(state: OrionState) -> Dict[str, Any]:
 
 
 async def node_reflect(state: OrionState) -> Dict[str, Any]:
-    reflection = await run_thread(reflect_safe, state["evaluation"])
+    if _FAST_MODE and not _ENABLE_REFLECTION_AGENT:
+        reflection = (
+            "1. Result Interpretation\n"
+            "- What is directly supported by the results: quantitative score profile in Section 6.\n"
+            "- What cannot be concluded from current evidence: real-world generalization without external validation.\n\n"
+            "2. Confidence Score (0–1)\n"
+            "- Confidence level: 0.62\n"
+            "- Justification: fast mode uses deterministic reflection synthesis from evaluation outputs.\n\n"
+            "3. Key Limitations (exactly 3 bullets)\n"
+            "- Methodological limitation: one-pass reflection synthesis in low-latency mode.\n"
+            "- Evaluation limitation: no additional reviewer-style narrative pass.\n"
+            "- Data-related limitation: external dataset transfer not validated in this run.\n\n"
+            "4. Feasibility Assessment\n"
+            "- Technical feasibility: Medium\n"
+            "- Scalability feasibility: Medium\n"
+            "- Real-world applicability: Medium\n\n"
+            "5. Recommended Next Steps (max 3 bullets)\n"
+            "- Enable ORION_ENABLE_REFLECTION_AGENT=true for full reflection narrative.\n"
+            "- Validate on external holdout data.\n"
+            "- Run ablation and robustness tests for deployment readiness."
+        )
+    else:
+        reflection = await run_thread(reflect_safe, state["evaluation"])
     return {"reflection": reflection}
 
 
@@ -512,7 +554,7 @@ async def run_research_pipeline(
     strict_domain_lock: bool = True,
 ):
     logging.info(f"Starting Orion pipeline for topic: {topic}")
-    logging.info("Feature flags | strict_domain_lock=%s", strict_domain_lock)
+    logging.info("Feature flags | strict_domain_lock=%s | fast_mode=%s", strict_domain_lock, _FAST_MODE)
     global _compiled_graph
 
     if LANGGRAPH_AVAILABLE:

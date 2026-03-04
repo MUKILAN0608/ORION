@@ -1,6 +1,8 @@
 import requests
-import feedparser
 import re
+import time
+import logging
+import os
 from gemini_client import ask_gemini
 from orion_strict_mode import strict_mode_block
 
@@ -11,6 +13,13 @@ GENERATION_CONFIG = {
     "top_k": 40,
     "max_output_tokens": 1300,
 }
+
+
+logger = logging.getLogger("orion.literature")
+
+_OPENALEX_MAX_RETRIES = int(os.getenv("OPENALEX_MAX_RETRIES", "2"))
+_OPENALEX_CONNECT_TIMEOUT = float(os.getenv("OPENALEX_CONNECT_TIMEOUT", "5"))
+_OPENALEX_READ_TIMEOUT = float(os.getenv("OPENALEX_READ_TIMEOUT", "12"))
 
 
 def _entry_value(entry, key: str, default: str = ""):
@@ -70,6 +79,84 @@ def _is_relevant_entry(topic: str, title: str, summary: str) -> bool:
     return hits >= required_hits
 
 
+def _openalex_abstract_from_index(abstract_index):
+    if not isinstance(abstract_index, dict) or not abstract_index:
+        return "Not specified"
+
+    token_positions = []
+    for token, positions in abstract_index.items():
+        if not isinstance(positions, list):
+            continue
+        for position in positions:
+            if isinstance(position, int):
+                token_positions.append((position, token))
+
+    if not token_positions:
+        return "Not specified"
+
+    token_positions.sort(key=lambda item: item[0])
+    return " ".join(token for _, token in token_positions)
+
+
+def _normalize_openalex_entry(item):
+    authorships = item.get("authorships", []) if isinstance(item, dict) else []
+    authors = []
+    for author_item in authorships:
+        if not isinstance(author_item, dict):
+            continue
+        author_info = author_item.get("author", {})
+        name = author_info.get("display_name") if isinstance(author_info, dict) else None
+        if name:
+            authors.append({"name": str(name)})
+
+    publication_date = item.get("publication_date")
+    if not publication_date:
+        publication_year = item.get("publication_year")
+        publication_date = str(publication_year) if publication_year else "Not specified"
+
+    return {
+        "title": str(item.get("title") or "Not specified"),
+        "summary": _openalex_abstract_from_index(item.get("abstract_inverted_index")),
+        "published": str(publication_date),
+        "authors": authors,
+    }
+
+
+def _fetch_openalex_entries(topic: str, max_results: int = 5, retries: int = _OPENALEX_MAX_RETRIES):
+    url = "https://api.openalex.org/works"
+    params = {
+        "search": topic,
+        "per-page": max_results,
+        "sort": "relevance_score:desc",
+    }
+
+    last_error = None
+    for attempt in range(1, retries + 1):
+        try:
+            response = requests.get(
+                url,
+                params=params,
+                timeout=(_OPENALEX_CONNECT_TIMEOUT, _OPENALEX_READ_TIMEOUT),
+            )
+            response.raise_for_status()
+            payload = response.json() if response.text else {}
+            works = payload.get("results", []) if isinstance(payload, dict) else []
+            normalized = [_normalize_openalex_entry(item) for item in works if isinstance(item, dict)]
+            return normalized
+        except requests.RequestException as exc:
+            last_error = exc
+            logger.warning(
+                "OpenAlex request failed (attempt %s/%s): %s",
+                attempt,
+                retries,
+                exc,
+            )
+            if attempt < retries:
+                time.sleep(min(1.25 * attempt, 3))
+
+    raise RuntimeError(f"OpenAlex retrieval unavailable after {retries} attempts: {last_error}")
+
+
 # =====================================================
 # LITERATURE AGENT PIPELINE
 # =====================================================
@@ -77,21 +164,23 @@ def _is_relevant_entry(topic: str, title: str, summary: str) -> bool:
 def literature_agent(topic: str, max_results: int = 5):
 
     # -----------------------------
-    # 1. Fetch arXiv Papers
+    # 1. Fetch OpenAlex Papers
     # -----------------------------
-    url = (
-        "http://export.arxiv.org/api/query?"
-        f"search_query=all:{topic}&start=0&max_results={max_results}"
-    )
+    try:
+        entries = _fetch_openalex_entries(topic, max_results=max_results)
+    except Exception as exc:
+        logger.warning("Using fallback literature summary due to retrieval error: %s", exc)
+        return (
+            "Literature retrieval fallback activated: OpenAlex is temporarily unreachable or timed out. "
+            "Proceeding with constrained, hypothesis-first analysis from the provided topic only. "
+            "Recommendation: rerun later for evidence-grounded abstract synthesis."
+        )
 
-    response = requests.get(url, timeout=20)
-    feed = feedparser.parse(response.text)
-
-    if not feed.entries:
+    if not entries:
         return "No literature found."
 
     relevant_entries = [
-        entry for entry in feed.entries
+        entry for entry in entries
         if _is_relevant_entry(
             topic,
             str(_entry_value(entry, "title", "")),

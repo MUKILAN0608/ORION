@@ -1,5 +1,9 @@
 from gemini_client import ask_gemini
 from orion_strict_mode import strict_mode_block
+import os
+
+
+_ENABLE_PLAN_REFINEMENT = os.getenv("ORION_ENABLE_PLAN_REFINEMENT", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def _enforce_plan_quality(plan_text: str) -> str:
@@ -281,11 +285,14 @@ OUTPUT FORMAT (EXACT):
         "temperature": 0.1,
         "top_p": 0.75,
         "top_k": 40,
-        "max_output_tokens": 1900,
+        "max_output_tokens": 1500,
     }
     draft_plan = ask_gemini(prompt=prompt, generation_config=generation_config)
     if not draft_plan:
         return draft_plan
+
+    if not _ENABLE_PLAN_REFINEMENT:
+        return _enforce_plan_quality(draft_plan)
 
     refine_prompt = f"""
 ROLE:
@@ -320,7 +327,7 @@ INPUT DRAFT PLAN:
         "temperature": 0.05,
         "top_p": 0.7,
         "top_k": 40,
-        "max_output_tokens": 2100,
+        "max_output_tokens": 1500,
     }
     refined_plan = ask_gemini(prompt=refine_prompt, generation_config=refine_config)
     best_plan = refined_plan if refined_plan else draft_plan

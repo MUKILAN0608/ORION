@@ -24,17 +24,13 @@ warnings.filterwarnings(
 warnings.simplefilter("ignore", FutureWarning)
 
 _DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+_GEMINI_REQUEST_TIMEOUT_SECONDS = int(os.getenv("GEMINI_TIMEOUT_SECONDS", "45"))
 _MODEL_CANDIDATES = [
 	_DEFAULT_MODEL,
-	"gemini-3-flash-preview",
-	"gemini-2.5-flash",
 	"gemini-2.0-flash",
 	"gemini-flash-latest",
 	"gemini-flash-lite-latest",
-	"gemini-pro-latest",
-	"gemini-2.0-flash",
 	"gemini-1.5-flash",
-	"gemini-1.5-pro",
 ]
 _DEFAULT_CONFIG: Dict[str, Any] = {
 	"temperature": 0.2,
@@ -44,6 +40,7 @@ _DEFAULT_CONFIG: Dict[str, Any] = {
 }
 
 _is_configured = False
+_preferred_model_name: Optional[str] = None
 
 
 def _ensure_configured() -> None:
@@ -77,13 +74,18 @@ def ask_gemini(
 	"""
 	Centralized Gemini text generation helper used by all agents.
 	"""
+	global _preferred_model_name
 	_ensure_configured()
 
 	merged_config = dict(_DEFAULT_CONFIG)
 	if generation_config:
 		merged_config.update(generation_config)
 
-	ordered_models = [model_name] if model_name else []
+	ordered_models = []
+	if model_name:
+		ordered_models.append(model_name)
+	elif _preferred_model_name:
+		ordered_models.append(_preferred_model_name)
 	for candidate in _MODEL_CANDIDATES:
 		if candidate and candidate not in ordered_models:
 			ordered_models.append(candidate)
@@ -104,10 +106,12 @@ def ask_gemini(
 			response = model.generate_content(
 				prompt,
 				generation_config=merged_config,
+				request_options={"timeout": _GEMINI_REQUEST_TIMEOUT_SECONDS},
 			)
 
 			text = getattr(response, "text", None)
 			if text and str(text).strip():
+				_preferred_model_name = candidate
 				return str(text).strip()
 
 		except Exception as exc:

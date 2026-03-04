@@ -37,6 +37,8 @@ _PINECONE_REGION = os.getenv("PINECONE_REGION", "us-east-1").strip()
 _MEMORY_SCOPE = os.getenv("ORION_MEMORY_SCOPE", "shared").strip().lower()
 _DEFAULT_USER_ID = os.getenv("ORION_USER_ID", os.getenv("USERNAME", "local-user")).strip()
 _MEMORY_MIN_SIMILARITY = float(os.getenv("ORION_MEMORY_MIN_SIMILARITY", "0.80"))
+_ENABLE_SEMANTIC_EMBEDDING = os.getenv("ORION_ENABLE_SEMANTIC_EMBEDDING", "false").strip().lower() in {"1", "true", "yes", "on"}
+_STRICT_TOPIC_SCOPE_FILTER = os.getenv("ORION_STRICT_TOPIC_SCOPE_FILTER", "true").strip().lower() in {"1", "true", "yes", "on"}
 
 _client = None
 _index = None
@@ -89,11 +91,33 @@ def _resolve_domain_tag(topic: str) -> str:
 	return "topic-defined-domain::topic-defined-sub-domain"
 
 
+def _extract_topic_anchor(topic: str) -> str:
+	content = (topic or "").strip()
+	if not content:
+		return ""
+	match = re.search(r"(?im)^topic:\s*(.+)$", content)
+	if match:
+		return match.group(1).strip().lower()
+	first_line = content.splitlines()[0].strip().lower()
+	return first_line
+
+
+def _resolve_topic_scope(topic: str) -> str:
+	anchor = _extract_topic_anchor(topic)
+	if not anchor:
+		return "topic-scope::unknown"
+	digest = hashlib.sha1(anchor.encode("utf-8")).hexdigest()[:16]
+	return f"topic-scope::{digest}"
+
+
 def _load_semantic_embedding_model():
 	global _embedding_model, _semantic_disabled_reason
 	if _embedding_model is not None:
 		return _embedding_model
 	if _semantic_disabled_reason:
+		return None
+	if not _ENABLE_SEMANTIC_EMBEDDING:
+		_semantic_disabled_reason = "ORION_ENABLE_SEMANTIC_EMBEDDING is disabled for low-latency mode"
 		return None
 
 	model_name = os.getenv("ORION_EMBEDDING_MODEL", "all-MiniLM-L6-v2").strip() or "all-MiniLM-L6-v2"
@@ -235,6 +259,7 @@ def store_research_cycle(
 			"report": _compact_text(report, 900),
 			"user_id": (user_id or _DEFAULT_USER_ID)[:200],
 			"domain_tag": domain_tag,
+			"topic_scope": _resolve_topic_scope(topic),
 			"stored_at": int(time.time()),
 		}
 
@@ -264,6 +289,7 @@ def retrieve_context(topic: str, top_k: int = 3, user_id: Optional[str] = None, 
 
 	namespace = _resolve_namespace(user_id)
 	resolved_domain_tag = (domain_tag or _resolve_domain_tag(topic)).strip()
+	resolved_topic_scope = _resolve_topic_scope(topic)
 
 	try:
 		query_vector = _embed_text(topic)
@@ -274,7 +300,15 @@ def retrieve_context(topic: str, top_k: int = 3, user_id: Optional[str] = None, 
 			"namespace": namespace,
 		}
 		if resolved_domain_tag:
-			query_kwargs["filter"] = {"domain_tag": {"$eq": resolved_domain_tag}}
+			if _STRICT_TOPIC_SCOPE_FILTER:
+				query_kwargs["filter"] = {
+					"$and": [
+						{"domain_tag": {"$eq": resolved_domain_tag}},
+						{"topic_scope": {"$eq": resolved_topic_scope}},
+					]
+				}
+			else:
+				query_kwargs["filter"] = {"domain_tag": {"$eq": resolved_domain_tag}}
 		result = index.query(**query_kwargs)
 
 		matches = getattr(result, "matches", None) or []
@@ -289,6 +323,8 @@ def retrieve_context(topic: str, top_k: int = 3, user_id: Optional[str] = None, 
 
 			metadata = getattr(match, "metadata", {}) or {}
 			if resolved_domain_tag and metadata.get("domain_tag") != resolved_domain_tag:
+				continue
+			if _STRICT_TOPIC_SCOPE_FILTER and metadata.get("topic_scope") != resolved_topic_scope:
 				continue
 			old_topic = _compact_text(metadata.get("topic", ""), 250)
 			old_literature = _compact_text(metadata.get("literature_summary", ""), 700)
