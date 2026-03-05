@@ -3,7 +3,7 @@
 ORION is an agentic AI framework for autonomous research workflows. It combines multi-agent reasoning, async orchestration, hypothesis tree search, workflow execution through n8n, and report generation in one end-to-end pipeline.
 
 ## Key Features
-
+  
 - LangGraph-based multi-agent coordinator (goal, literature, gap, planner, evaluator, reflection)
 - Async orchestration with retry/self-healing wrappers for critical agent calls
 - Quantum-inspired tree search to generate and score multiple hypotheses in parallel
