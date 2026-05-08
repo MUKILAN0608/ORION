@@ -139,11 +139,13 @@ def _load_semantic_embedding_model():
 		return None
 
 
-def _embed_text(text: str, dimension: int = _PINECONE_DIMENSION) -> List[float]:
+def _embed_text(text: str, dimension: Optional[int] = None) -> List[float]:
 	"""
 	Semantic-first embedding used for Pinecone storage/query.
 	Falls back to deterministic embedding if semantic model is unavailable.
 	"""
+	if dimension is None:
+		dimension = int(_PINECONE_DIMENSION)
 	if not text:
 		text = "empty"
 
@@ -176,7 +178,7 @@ def _embed_text(text: str, dimension: int = _PINECONE_DIMENSION) -> List[float]:
 
 
 def _get_index():
-	global _client, _index, _disabled_reason
+	global _client, _index, _disabled_reason, _PINECONE_DIMENSION
 
 	if _index is not None:
 		return _index
@@ -210,6 +212,25 @@ def _get_index():
 				spec=ServerlessSpec(cloud=_PINECONE_CLOUD, region=_PINECONE_REGION),
 			)
 			logger.info("Created Pinecone index: %s", _PINECONE_INDEX_NAME)
+		else:
+			# Auto-align local embedding dimension to the existing remote index
+			# to prevent query/upsert failures (e.g., 384 vs 1024 mismatches).
+			try:
+				desc = _client.describe_index(_PINECONE_INDEX_NAME)
+				remote_dim = None
+				if isinstance(desc, dict):
+					remote_dim = desc.get("dimension")
+				else:
+					remote_dim = getattr(desc, "dimension", None)
+				if isinstance(remote_dim, int) and remote_dim > 0 and remote_dim != _PINECONE_DIMENSION:
+					logger.warning(
+						"Auto-adjusting embedding dimension from %s to remote index dimension %s",
+						_PINECONE_DIMENSION,
+						remote_dim,
+					)
+					_PINECONE_DIMENSION = int(remote_dim)
+			except Exception as desc_exc:
+				logger.warning("Could not verify Pinecone index dimension; using configured value: %s", desc_exc)
 
 		_index = _client.Index(_PINECONE_INDEX_NAME)
 		logger.info("Pinecone memory enabled with index: %s", _PINECONE_INDEX_NAME)

@@ -14,3 +14,22 @@ pinecone==7.3.0
 sentence-transformers==5.2.3
 transformers==4.45.2
 torch==2.10.0
+FlagEmbedding
+
+# vNext semantic + hybrid memory intelligence
+faiss-cpu
+neo4j
+redis
+qiskit
+pennylane
+semanticscholar
+streamlit
+py2neo
+beautifulsoup4
+playwright
+kafka-python
+pyspark
+psutil
+plotly
+altair
+pandas

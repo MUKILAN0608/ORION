@@ -24,6 +24,12 @@ from agents.gap_agent import find_gap, evaluate_novelty
 from agents.planner_agent import create_plan
 from agents.evaluation_agent import evaluate, evaluate_detailed
 from agents.reflection_agent import reflect
+from agents.vnext_agents import (
+    build_agent_registry,
+    decompose_research_tasks,
+    route_domain_expert_agents,
+    run_specialist_brief,
+)
 
 from report.report_generator import generate_report, run_final_research_governor
 
@@ -68,6 +74,10 @@ class OrionState(TypedDict, total=False):
     topic: str
     user_id: str
     strict_domain_lock: bool
+    mission_brief: str
+    task_breakdown: List[str]
+    routed_domain_agents: List[str]
+    vnext_intelligence: str
     goal: str
     past_context: str
     summary: str
@@ -124,6 +134,17 @@ reflect_safe = retry_agent(reflect)
 async def run_thread(func, *args):
     """Run blocking function asynchronously."""
     return await asyncio.to_thread(func, *args)
+
+
+def _compose_vnext_mission(topic: str, strict_domain_lock: bool) -> str:
+    lock_mode = "strict" if strict_domain_lock else "relaxed"
+    return (
+        "ORION vNext Mission\n"
+        f"- Topic Anchor: {topic}\n"
+        f"- Domain Lock Mode: {lock_mode}\n"
+        "- Objective: autonomous research reasoning, interdisciplinary discovery, semantic intelligence, "
+        "evidence-backed gap detection, and publication-oriented planning."
+    )
 
 
 def _tokenize(text: str):
@@ -289,6 +310,68 @@ async def node_goal(state: OrionState) -> Dict[str, Any]:
     return {"goal": goal}
 
 
+async def node_research_director(state: OrionState) -> Dict[str, Any]:
+    topic = state["topic"]
+    mission = _compose_vnext_mission(topic, state.get("strict_domain_lock", True))
+    return {"mission_brief": mission}
+
+
+async def node_task_decompose(state: OrionState) -> Dict[str, Any]:
+    topic = state["topic"]
+    tasks = decompose_research_tasks(topic)
+    return {"task_breakdown": tasks}
+
+
+async def node_domain_route(state: OrionState) -> Dict[str, Any]:
+    topic = state["topic"]
+    routed = route_domain_expert_agents(topic)
+    return {"routed_domain_agents": routed}
+
+
+async def node_vnext_intelligence(state: OrionState) -> Dict[str, Any]:
+    topic = state["topic"]
+    mission = state.get("mission_brief", "")
+    tasks = state.get("task_breakdown", [])
+    routed_domain_agents = state.get("routed_domain_agents", [])
+
+    mandatory_agents = [
+        "web_intelligence",
+        "citation_analysis",
+        "trend_detection",
+        "quantum_nlp",
+        "semantic_similarity",
+        "knowledge_graph",
+        "graph_reasoning",
+        "concept_linking",
+        "interdisciplinary_fusion",
+        "dataset_discovery",
+        "retrieval_ranking",
+    ]
+    selected_ids = mandatory_agents + routed_domain_agents[:4]
+
+    context_blob = (
+        f"{mission}\n"
+        f"Task Breakdown: {tasks}\n"
+        f"Routed Domain Experts: {routed_domain_agents}\n"
+    )
+    briefs = []
+    for agent_id in selected_ids:
+        spec = _AGENT_REGISTRY.get(agent_id)
+        if not spec:
+            continue
+        brief = await run_thread(
+            run_specialist_brief,
+            spec.name,
+            spec.mission,
+            topic,
+            context_blob,
+            220,
+        )
+        briefs.append(f"{spec.name}:\n{brief}")
+
+    return {"vnext_intelligence": "\n\n".join(briefs)}
+
+
 async def node_memory_retrieve(state: OrionState) -> Dict[str, Any]:
     topic = state["topic"]
     user_id = state.get("user_id", "")
@@ -317,7 +400,15 @@ async def node_literature(state: OrionState) -> Dict[str, Any]:
 
 async def node_gap(state: OrionState) -> Dict[str, Any]:
     summary = state["summary"]
-    gap_raw = await run_thread(find_gap_safe, summary)
+    vnext_signals = state.get("vnext_intelligence", "")
+    summary_bundle = summary
+    if vnext_signals:
+        summary_bundle = (
+            f"{summary}\n\n"
+            "vNext Multi-Agent Intelligence Signals:\n"
+            f"{vnext_signals}"
+        )
+    gap_raw = await run_thread(find_gap_safe, summary_bundle)
     if _FAST_MODE and not _ENABLE_NOVELTY_AGENT:
         novelty_assessment = (
             "Novelty Assessment:\n"
@@ -326,7 +417,7 @@ async def node_gap(state: OrionState) -> Dict[str, Any]:
             "- Recommendation: enable ORION_ENABLE_NOVELTY_AGENT=true for full novelty scoring."
         )
     else:
-        novelty_assessment = await run_thread(evaluate_novelty, summary, gap_raw)
+        novelty_assessment = await run_thread(evaluate_novelty, summary_bundle, gap_raw)
     gap = (
         f"{gap_raw}\n\n"
         f"Novelty Assessment:\n{novelty_assessment}"
@@ -436,6 +527,7 @@ async def node_memory_store(state: OrionState) -> Dict[str, Any]:
 
 
 _compiled_graph = None
+_AGENT_REGISTRY = build_agent_registry()
 
 
 def _build_langgraph():
@@ -444,6 +536,10 @@ def _build_langgraph():
 
     graph = StateGraph(OrionState)
 
+    graph.add_node("research_director", node_research_director)
+    graph.add_node("task_decompose", node_task_decompose)
+    graph.add_node("domain_route", node_domain_route)
+    graph.add_node("vnext_intelligence", node_vnext_intelligence)
     graph.add_node("goal", node_goal)
     graph.add_node("memory_retrieve", node_memory_retrieve)
     graph.add_node("literature", node_literature)
@@ -456,8 +552,12 @@ def _build_langgraph():
     graph.add_node("final_governor", node_final_governor)
     graph.add_node("memory_store", node_memory_store)
 
-    graph.add_edge(START, "goal")
-    graph.add_edge(START, "memory_retrieve")
+    graph.add_edge(START, "research_director")
+    graph.add_edge("research_director", "task_decompose")
+    graph.add_edge("task_decompose", "domain_route")
+    graph.add_edge("domain_route", "vnext_intelligence")
+    graph.add_edge("vnext_intelligence", "goal")
+    graph.add_edge("vnext_intelligence", "memory_retrieve")
 
     graph.add_edge("goal", "literature")
     graph.add_edge("memory_retrieve", "literature")
@@ -483,6 +583,43 @@ async def _run_linear_pipeline(
     """
     Fallback pipeline for environments without LangGraph.
     """
+    mission_brief = _compose_vnext_mission(topic, strict_domain_lock)
+    task_breakdown = decompose_research_tasks(topic)
+    routed_domain_agents = route_domain_expert_agents(topic)
+
+    context_blob = (
+        f"{mission_brief}\n"
+        f"Task Breakdown: {task_breakdown}\n"
+        f"Routed Domain Experts: {routed_domain_agents}\n"
+    )
+    selected_ids = [
+        "web_intelligence",
+        "citation_analysis",
+        "trend_detection",
+        "quantum_nlp",
+        "semantic_similarity",
+        "knowledge_graph",
+        "graph_reasoning",
+        "concept_linking",
+        "interdisciplinary_fusion",
+    ] + routed_domain_agents[:4]
+    vnext_briefs = []
+    for agent_id in selected_ids:
+        spec = _AGENT_REGISTRY.get(agent_id)
+        if not spec:
+            continue
+        vnext_briefs.append(
+            await run_thread(
+                run_specialist_brief,
+                spec.name,
+                spec.mission,
+                topic,
+                context_blob,
+                180,
+            )
+        )
+    vnext_intelligence = "\n\n".join(vnext_briefs)
+
     goal_task = run_thread(understand_goal_safe, topic)
     memory_task = run_thread(retrieve_context, topic, 3, user_id, _resolve_domain_tag(topic))
 
@@ -498,8 +635,11 @@ async def _run_linear_pipeline(
             past_context = ""
 
     summary = await run_thread(fetch_and_summarize_safe, topic, past_context)
-    gap = await run_thread(find_gap_safe, summary)
-    novelty_assessment = await run_thread(evaluate_novelty, summary, gap)
+    summary_bundle = summary
+    if vnext_intelligence:
+        summary_bundle = f"{summary}\n\nvNext Multi-Agent Intelligence Signals:\n{vnext_intelligence}"
+    gap = await run_thread(find_gap_safe, summary_bundle)
+    novelty_assessment = await run_thread(evaluate_novelty, summary_bundle, gap)
     gap_dossier = f"{gap}\n\nNovelty Assessment:\n{novelty_assessment}"
     plan, _ = await research_tree_search(
         gap=gap_dossier,
