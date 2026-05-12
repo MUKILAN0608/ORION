@@ -1,25 +1,21 @@
-import requests
-import re
-import time
 import logging
-import os
+import re
+from typing import List
+
 from gemini_client import ask_gemini
+from integrations.literature.orchestrator import retrieve_evidence_bundle
 from orion_strict_mode import strict_mode_block
 
 
 GENERATION_CONFIG = {
-    "temperature": 0.08,
-    "top_p": 0.7,
-    "top_k": 40,
-    "max_output_tokens": 1300,
+    "temperature": 0.04,
+    "top_p": 0.65,
+    "top_k": 32,
+    "max_output_tokens": 1400,
 }
 
 
 logger = logging.getLogger("orion.literature")
-
-_OPENALEX_MAX_RETRIES = int(os.getenv("OPENALEX_MAX_RETRIES", "2"))
-_OPENALEX_CONNECT_TIMEOUT = float(os.getenv("OPENALEX_CONNECT_TIMEOUT", "5"))
-_OPENALEX_READ_TIMEOUT = float(os.getenv("OPENALEX_READ_TIMEOUT", "12"))
 
 
 def _entry_value(entry, key: str, default: str = ""):
@@ -59,7 +55,8 @@ def _is_relevant_entry(topic: str, title: str, summary: str) -> bool:
 
     text = f"{title} {summary}".lower()
     hits = sum(1 for keyword in keywords if keyword in text)
-    required_hits = 2 if len(keywords) >= 3 else 1
+    # Single hit is enough unless the topic yields many keywords (reduces false empty retrieval).
+    required_hits = 2 if len(keywords) >= 10 else 1
 
     topic_lower = (topic or "").lower()
     is_air_quality_topic = (
@@ -79,82 +76,43 @@ def _is_relevant_entry(topic: str, title: str, summary: str) -> bool:
     return hits >= required_hits
 
 
-def _openalex_abstract_from_index(abstract_index):
-    if not isinstance(abstract_index, dict) or not abstract_index:
-        return "Not specified"
-
-    token_positions = []
-    for token, positions in abstract_index.items():
-        if not isinstance(positions, list):
-            continue
-        for position in positions:
-            if isinstance(position, int):
-                token_positions.append((position, token))
-
-    if not token_positions:
-        return "Not specified"
-
-    token_positions.sort(key=lambda item: item[0])
-    return " ".join(token for _, token in token_positions)
-
-
-def _normalize_openalex_entry(item):
-    authorships = item.get("authorships", []) if isinstance(item, dict) else []
-    authors = []
-    for author_item in authorships:
-        if not isinstance(author_item, dict):
-            continue
-        author_info = author_item.get("author", {})
-        name = author_info.get("display_name") if isinstance(author_info, dict) else None
-        if name:
-            authors.append({"name": str(name)})
-
-    publication_date = item.get("publication_date")
-    if not publication_date:
-        publication_year = item.get("publication_year")
-        publication_date = str(publication_year) if publication_year else "Not specified"
-
-    return {
-        "title": str(item.get("title") or "Not specified"),
-        "summary": _openalex_abstract_from_index(item.get("abstract_inverted_index")),
-        "published": str(publication_date),
-        "authors": authors,
-    }
-
-
-def _fetch_openalex_entries(topic: str, max_results: int = 5, retries: int = _OPENALEX_MAX_RETRIES):
-    url = "https://api.openalex.org/works"
-    params = {
-        "search": topic,
-        "per-page": max_results,
-        "sort": "relevance_score:desc",
-    }
-
-    last_error = None
-    for attempt in range(1, retries + 1):
-        try:
-            response = requests.get(
-                url,
-                params=params,
-                timeout=(_OPENALEX_CONNECT_TIMEOUT, _OPENALEX_READ_TIMEOUT),
-            )
-            response.raise_for_status()
-            payload = response.json() if response.text else {}
-            works = payload.get("results", []) if isinstance(payload, dict) else []
-            normalized = [_normalize_openalex_entry(item) for item in works if isinstance(item, dict)]
-            return normalized
-        except requests.RequestException as exc:
-            last_error = exc
-            logger.warning(
-                "OpenAlex request failed (attempt %s/%s): %s",
-                attempt,
-                retries,
-                exc,
-            )
-            if attempt < retries:
-                time.sleep(min(1.25 * attempt, 3))
-
-    raise RuntimeError(f"OpenAlex retrieval unavailable after {retries} attempts: {last_error}")
+def _extractive_literature_fallback(topic: str, entries: List[dict]) -> str:
+    """Deterministic summary when the LLM is unavailable — avoids generative hallucination."""
+    if not entries:
+        return (
+            "LITERATURE DIGEST (extractive): No paper rows were available to summarize. "
+            "See log line `literature_retrieval metrics=...` for per-provider outcomes."
+        )
+    lines = [
+        "LITERATURE DIGEST (extractive; retrieved metadata and abstracts only — no model paraphrase beyond trimming).",
+        f"Topic: {topic}",
+        "",
+    ]
+    for i, entry in enumerate(entries, 1):
+        title = str(_entry_value(entry, "title", "Not specified"))
+        published = str(_entry_value(entry, "published", "Not specified"))
+        authors = _format_authors(entry)
+        src = str(_entry_value(entry, "source", "unknown"))
+        url = str(_entry_value(entry, "url", ""))
+        cites = str(_entry_value(entry, "citations", ""))
+        summary = str(_entry_value(entry, "summary", "Not specified"))
+        if len(summary) > 1200:
+            summary = summary[:1197] + "..."
+        lines.append(f"Paper {i} [{src}]")
+        lines.append(f"  Title: {title}")
+        lines.append(f"  Authors: {authors}")
+        lines.append(f"  Published: {published}")
+        if cites:
+            lines.append(f"  Citations (Semantic Scholar): {cites}")
+        if url:
+            lines.append(f"  URL: {url}")
+        lines.append(f"  Text: {summary}")
+        lines.append("")
+    lines.append(
+        "Note: For methodology claims, rely only on lines labeled Text above; "
+        "where Text states metadata-only, do not assume experimental details."
+    )
+    return "\n".join(lines)
 
 
 # =====================================================
@@ -164,29 +122,36 @@ def _fetch_openalex_entries(topic: str, max_results: int = 5, retries: int = _OP
 def literature_agent(topic: str, max_results: int = 5):
 
     # -----------------------------
-    # 1. Fetch OpenAlex Papers
+    # 1. Production retrieval (cache + tier2 parallel + tier3 + persistence)
     # -----------------------------
-    try:
-        entries = _fetch_openalex_entries(topic, max_results=max_results)
-    except Exception as exc:
-        logger.warning("Using fallback literature summary due to retrieval error: %s", exc)
-        return (
-            "Literature retrieval fallback activated: OpenAlex is temporarily unreachable or timed out. "
-            "Proceeding with constrained, hypothesis-first analysis from the provided topic only. "
-            "Recommendation: rerun later for evidence-grounded abstract synthesis."
-        )
+    entries, lit_metrics = retrieve_evidence_bundle(topic, max_results=max_results)
+    logger.info("literature_retrieval metrics=%s", lit_metrics)
 
     if not entries:
-        return "No literature found."
+        return (
+            "Literature retrieval produced an empty evidence bundle after all configured tiers "
+            "(local cache/store, Semantic Scholar, arXiv, optional Crossref/Europe PMC/PubMed). "
+            "Check logs for provider_failures; configure SEMANTIC_SCHOLAR_API_KEY, SEMANTIC_SCHOLAR_CONTACT, "
+            "ORION_PUBMED_EMAIL (PubMed tier), and verify outbound HTTPS to scholarly APIs."
+        )
 
     relevant_entries = [
-        entry for entry in entries
+        entry
+        for entry in entries
         if _is_relevant_entry(
             topic,
             str(_entry_value(entry, "title", "")),
             str(_entry_value(entry, "summary", "")),
         )
     ]
+
+    relaxed_note = ""
+    if not relevant_entries and entries:
+        relevant_entries = entries[: max(max_results, 4)]
+        relaxed_note = (
+            "\n[Retrieval note: strict keyword overlap was low; using top-ranked merged results from cache, "
+            "Semantic Scholar, arXiv, and optional tier-3 bibliographic APIs—verify domain fit.]\n"
+        )
 
     if not relevant_entries:
         return (
@@ -199,21 +164,30 @@ def literature_agent(topic: str, max_results: int = 5):
     # -----------------------------
     # 2. Build Grounded Context
     # -----------------------------
-    context = ""
+    context = relaxed_note
 
     for i, entry in enumerate(selected_entries, 1):
         title = str(_entry_value(entry, "title", "Not specified"))
         summary = str(_entry_value(entry, "summary", "Not specified"))
         published = str(_entry_value(entry, "published", "Not specified"))
         authors = _format_authors(entry)
+        src = str(_entry_value(entry, "source", "unknown"))
+        url = str(_entry_value(entry, "url", ""))
+        cites = str(_entry_value(entry, "citations", ""))
+
+        meta = f"    Source: {src}\n"
+        if cites and cites != "0":
+            meta += f"    Citations (Semantic Scholar index): {cites}\n"
+        if url:
+            meta += f"    URL: {url}\n"
 
         context += f"""
 Paper {i}
-    Title: {title}
+{meta}    Title: {title}
 Authors: {authors}
     Published: {published}
 
-Abstract:
+Abstract / provided text:
     {summary}
 
 --------------------------------
@@ -229,17 +203,17 @@ ROLE:
 You are a professional literature synthesis agent.
 
 OBJECTIVE:
-Produce a clear, non-hallucinated, reviewer-grade synthesis based only on the provided abstracts.
+Produce a clear, reviewer-grade synthesis grounded strictly in the provided paper blocks (Semantic Scholar, arXiv, and/or tier-3 bibliographic sources).
 
-STRICT RULES:
-- Use only the supplied literature data.
-- No external facts, no fabricated numbers, no invented methods.
+STRICT RULES (anti-hallucination):
+- Use ONLY sentences that can be traced to the "Abstract / provided text" block for that paper number.
+- If a block says there is no abstract or metadata-only, write "Not inferable from provided text" for methodology, numbers, and datasets—do not guess from the title.
+- Every row in the Paper-wise Evidence Table must reference "Paper N" (matching numbers above).
+- No external facts, no fabricated statistics, no invented citations or authors.
 - If a detail is missing, write "Not specified".
-- Keep each section concise, clear, and professional.
-- Use simple research language; avoid overly complex terms.
-- Do not add extra sections beyond the required format.
-- Keep all analysis tightly aligned to the topic domain.
-- If the topic is air pollution / air quality forecasting, do not center the summary around frameworks that are not standard for AI-based air-quality forecasting unless multiple papers in the provided set explicitly support them.
+- Do not add sections beyond the required format below.
+- Keep all analysis aligned to the research topic.
+- If several retrieved papers are off-topic versus the query, state that explicitly in Evidence Confidence Notes.
 
 RESEARCH TOPIC:
 {topic}
@@ -252,10 +226,11 @@ LITERATURE DATA:
 OUTPUT FORMAT (EXACT):
 
 1) Paper-wise Evidence Table
-For each paper:
-- Methodology:
-- Core contribution:
-- Reported limitation:
+For each paper (cite as Paper 1, Paper 2, ... matching LITERATURE DATA):
+- Paper ID:
+- Methodology (quote or paraphrase ONLY from that paper's abstract/text; else "Not inferable from provided text"):
+- Core contribution (same rule):
+- Reported limitation (same rule):
 
 2) Cross-Paper Convergence (max 3 bullets)
 - ...
@@ -280,7 +255,8 @@ For each paper:
         return ask_gemini(prompt=prompt, generation_config=GENERATION_CONFIG)
 
     except Exception as e:
-        return f"Literature Agent Error: {e}"
+        logger.warning("Literature LLM synthesis failed; using extractive fallback: %s", e)
+        return _extractive_literature_fallback(topic, selected_entries)
 
 
 def fetch_and_summarize(topic: str, past_context: str = "", max_results: int = 5):

@@ -4,6 +4,7 @@ import concurrent.futures
 import json
 import logging
 import os
+import re
 import time
 import tracemalloc
 from dataclasses import dataclass
@@ -26,11 +27,13 @@ from agents.scientific_intelligence import (
     rank_literature_relevance,
     validate_novelty_strength,
 )
+from agents.performance_ecosystem import performance_swarm_enabled, performance_swarm_ids
 from agents.vnext_agents import build_agent_registry, route_domain_expert_agents, run_specialist_brief
 from agents.normal_agents import run_normal_agent
 from config.domain_requirements import build_domain_requirements_brief
 from config.system_status import build_combined_constraints_profile
 from gemini_client import ask_gemini
+from integrations.literature.orchestrator import retrieve_evidence_bundle
 from integrations.semantic_scholar_client import build_semantic_scholar_brief, get_semantic_scholar_evidence
 from integrations.semantic_scholar_client import get_recent_semantic_scholar_evidence
 from memmory.vector_store import retrieve_context, store_research_cycle
@@ -47,6 +50,81 @@ _USE_PROCESS_POOL = os.getenv("ORION_USE_PROCESS_POOL", "false").strip().lower()
 _PROCESS_POOL = concurrent.futures.ProcessPoolExecutor(max_workers=_CPU_WORKERS) if _USE_PROCESS_POOL else None
 _SUMMARY_CACHE: Dict[str, str] = {}
 _RETRIEVAL_CACHE: Dict[str, str] = {}
+
+
+def _semantic_scholar_refs_bundle(topic: str) -> Dict[str, Any]:
+    """Blocking helper: recent SS refs with fallback merge + title dedupe (runs in thread pool)."""
+    refs_payload = get_recent_semantic_scholar_evidence(topic=topic, target_count=50, year_window=5)
+    refs = list(refs_payload.get("references", []))
+    if len(refs) < 40:
+        fallback = get_semantic_scholar_evidence(topic=topic, limit=20)
+        refs.extend(fallback.get("references", []))
+    seen: set[str] = set()
+    deduped: List[Dict[str, Any]] = []
+    for r in refs:
+        t = str(r.get("title", "")).strip().lower()
+        if not t or t in seen:
+            continue
+        seen.add(t)
+        deduped.append(r)
+    return {"references": deduped}
+
+
+def _year_from_published(published: object) -> str:
+    s = str(published or "").strip()
+    if len(s) >= 4 and s[:4].isdigit():
+        return s[:4]
+    return s or "Unknown"
+
+
+def _bundle_papers_to_refs(papers: List[dict]) -> List[Dict[str, Any]]:
+    """Map orchestrator bundle records to the same shape used by SS refs + ranking."""
+    out: List[Dict[str, Any]] = []
+    for p in papers or []:
+        title = str(p.get("title") or "").strip()
+        if not title:
+            continue
+        out.append(
+            {
+                "title": title,
+                "year": _year_from_published(p.get("published")),
+                "venue": str(p.get("source") or ""),
+                "citations": str(p.get("citations") or "0"),
+                "url": str(p.get("url") or ""),
+            }
+        )
+    return out
+
+
+def _lit_ref_dedupe_key(title: str) -> str:
+    t = re.sub(r"\s+", " ", (title or "").strip().lower())
+    return re.sub(r"[^a-z0-9]+", "", t)[:120]
+
+
+def _merge_literature_display_refs(ss_refs: List[Any], bundle_papers: List[dict]) -> List[Dict[str, Any]]:
+    """Prefer SS-shaped refs first, then fill from tiered literature bundle (arXiv / tier3 / cache)."""
+    seen: set[str] = set()
+    merged: List[Dict[str, Any]] = []
+    for r in list(ss_refs or []):
+        if not isinstance(r, dict):
+            continue
+        rd = dict(r)
+        if not rd.get("year") and rd.get("published"):
+            rd["year"] = _year_from_published(rd.get("published"))
+        tkey = _lit_ref_dedupe_key(str(rd.get("title", "")))
+        if not tkey:
+            continue
+        if tkey in seen:
+            continue
+        seen.add(tkey)
+        merged.append(rd)
+    for rd in _bundle_papers_to_refs(bundle_papers):
+        tkey = _lit_ref_dedupe_key(str(rd.get("title", "")))
+        if not tkey or tkey in seen:
+            continue
+        seen.add(tkey)
+        merged.append(rd)
+    return merged
 
 
 @dataclass
@@ -306,6 +384,9 @@ Given specialist viewpoints, produce:
 4) consensus synthesis
 5) minority hypothesis worth preserving
 
+After the narrative, output exactly one final line (machine-readable, single line, valid JSON):
+CONFIDENCE_JSON: {{"consensus": <0-1 float>, "contradiction_risk": <0-1 float>, "evidence_strength": <0-1 float>}}
+
 Views:
 {debate_views}
 """
@@ -327,7 +408,7 @@ Views:
     ) -> str:
         jobs = []
         used_ids = []
-        sem = asyncio.Semaphore(max(2, min(_CPU_WORKERS * 2, 12)))
+        sem = asyncio.Semaphore(max(2, min(int(os.getenv("ORION_MAX_CONCURRENT_AGENTS", "32")), 64)))
 
         async def _guard(coro):
             async with sem:
@@ -436,12 +517,25 @@ Views:
             _RETRIEVAL_CACHE[retrieval_key] = self._trim_text(state.memory_context, 2500)
 
         api_t = time.perf_counter()
-        state.web_intelligence = await self._web_intelligence(topic)
-        refs_payload = get_recent_semantic_scholar_evidence(topic=topic, target_count=50, year_window=5)
-        if len(refs_payload.get("references", [])) < 40:
-            fallback = get_semantic_scholar_evidence(topic=topic, limit=20)
-            refs_payload["references"] = refs_payload.get("references", []) + fallback.get("references", [])
-        state.literature_references = refs_payload.get("references", [])
+
+        async def _refs_bundle() -> Dict[str, Any]:
+            return await self._run_blocking(_semantic_scholar_refs_bundle, topic)
+
+        bundle_k = int(os.getenv("ORION_VNEXT_LITERATURE_BUNDLE_K", "40"))
+
+        async def _evidence_bundle() -> List[dict]:
+            papers, _meta = await self._run_blocking(retrieve_evidence_bundle, topic, bundle_k)
+            return list(papers or [])
+
+        state.web_intelligence, refs_payload, lit_papers = await asyncio.gather(
+            self._web_intelligence(topic),
+            _refs_bundle(),
+            _evidence_bundle(),
+        )
+        state.literature_references = _merge_literature_display_refs(
+            refs_payload.get("references", []),
+            lit_papers,
+        )
         state.ranked_references = rank_literature_relevance(topic, state.literature_references)
         state.literature_intelligence = build_literature_intelligence(topic, state.ranked_references or [])
         state.benchmark_intelligence = build_benchmark_intelligence(topic)
@@ -512,11 +606,24 @@ Views:
             debate.get("consensus_synthesis", ""),
             state.benchmark_intelligence or {},
         )
+        if performance_swarm_enabled():
+            perf_ctx = self._trim_text(
+                context_base + "\n" + state.graph_intelligence + "\n" + debate.get("consensus_synthesis", ""),
+                4000,
+            )
+            perf_brief = await self._run_specialists(
+                performance_swarm_ids(),
+                topic,
+                perf_ctx,
+                160,
+                state.agent_mode,
+            )
+            self._profile["performance_agents_brief"] = perf_brief
         self._log_step(3, "core_semantic_graph_agents", t)
 
         t = time.perf_counter()
         goal_task = self._run_blocking(understand_goal, topic)
-        literature_task = self._run_blocking(fetch_and_summarize, topic, state.memory_context, 4)
+        literature_task = self._run_blocking(fetch_and_summarize, topic, state.memory_context, 8)
         goal, literature = await asyncio.gather(goal_task, literature_task)
         self._log_step(4, "goal_and_literature", t)
 

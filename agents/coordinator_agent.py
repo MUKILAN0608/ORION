@@ -304,10 +304,25 @@ async def research_tree_search(
 # ============================================================
 # 🧩 LANGGRAPH NODES
 # ============================================================
-async def node_goal(state: OrionState) -> Dict[str, Any]:
+async def node_goal_and_memory(state: OrionState) -> Dict[str, Any]:
+    """Run goal extraction and vector memory retrieval concurrently."""
     topic = state["topic"]
-    goal = await run_thread(understand_goal_safe, topic)
-    return {"goal": goal}
+    user_id = state.get("user_id", "")
+    strict_domain_lock = state.get("strict_domain_lock", True)
+    domain_tag = _resolve_domain_tag(topic)
+    goal, past_context = await asyncio.gather(
+        run_thread(understand_goal_safe, topic),
+        run_thread(retrieve_context, topic, 3, user_id, domain_tag),
+    )
+    if past_context:
+        relevance_ok = _is_context_relevant(topic, past_context)
+        alignment = _domain_alignment_score(topic, past_context)
+        off_domain = _contains_off_domain_markers(topic, past_context)
+
+        if (not relevance_ok) or (strict_domain_lock and alignment < 0.5) or (strict_domain_lock and off_domain):
+            logging.info("Historical context detected but filtered due to strict domain lock safeguards.")
+            past_context = ""
+    return {"goal": goal, "past_context": past_context}
 
 
 async def node_research_director(state: OrionState) -> Dict[str, Any]:
@@ -354,11 +369,11 @@ async def node_vnext_intelligence(state: OrionState) -> Dict[str, Any]:
         f"Task Breakdown: {tasks}\n"
         f"Routed Domain Experts: {routed_domain_agents}\n"
     )
-    briefs = []
-    for agent_id in selected_ids:
+
+    async def _brief(agent_id: str) -> Optional[str]:
         spec = _AGENT_REGISTRY.get(agent_id)
         if not spec:
-            continue
+            return None
         brief = await run_thread(
             run_specialist_brief,
             spec.name,
@@ -367,26 +382,11 @@ async def node_vnext_intelligence(state: OrionState) -> Dict[str, Any]:
             context_blob,
             220,
         )
-        briefs.append(f"{spec.name}:\n{brief}")
+        return f"{spec.name}:\n{brief}"
 
+    parts = await asyncio.gather(*[_brief(aid) for aid in selected_ids])
+    briefs = [p for p in parts if p]
     return {"vnext_intelligence": "\n\n".join(briefs)}
-
-
-async def node_memory_retrieve(state: OrionState) -> Dict[str, Any]:
-    topic = state["topic"]
-    user_id = state.get("user_id", "")
-    strict_domain_lock = state.get("strict_domain_lock", True)
-    domain_tag = _resolve_domain_tag(topic)
-    past_context = await run_thread(retrieve_context, topic, 3, user_id, domain_tag)
-    if past_context:
-        relevance_ok = _is_context_relevant(topic, past_context)
-        alignment = _domain_alignment_score(topic, past_context)
-        off_domain = _contains_off_domain_markers(topic, past_context)
-
-        if (not relevance_ok) or (strict_domain_lock and alignment < 0.5) or (strict_domain_lock and off_domain):
-            logging.info("Historical context detected but filtered due to strict domain lock safeguards.")
-            past_context = ""
-    return {"past_context": past_context}
 
 
 async def node_literature(state: OrionState) -> Dict[str, Any]:
@@ -540,8 +540,7 @@ def _build_langgraph():
     graph.add_node("task_decompose", node_task_decompose)
     graph.add_node("domain_route", node_domain_route)
     graph.add_node("vnext_intelligence", node_vnext_intelligence)
-    graph.add_node("goal", node_goal)
-    graph.add_node("memory_retrieve", node_memory_retrieve)
+    graph.add_node("goal_memory", node_goal_and_memory)
     graph.add_node("literature", node_literature)
     graph.add_node("gap", node_gap)
     graph.add_node("plan_select", node_plan_select)
@@ -556,11 +555,8 @@ def _build_langgraph():
     graph.add_edge("research_director", "task_decompose")
     graph.add_edge("task_decompose", "domain_route")
     graph.add_edge("domain_route", "vnext_intelligence")
-    graph.add_edge("vnext_intelligence", "goal")
-    graph.add_edge("vnext_intelligence", "memory_retrieve")
-
-    graph.add_edge("goal", "literature")
-    graph.add_edge("memory_retrieve", "literature")
+    graph.add_edge("vnext_intelligence", "goal_memory")
+    graph.add_edge("goal_memory", "literature")
 
     graph.add_edge("literature", "gap")
     graph.add_edge("gap", "plan_select")
@@ -603,22 +599,23 @@ async def _run_linear_pipeline(
         "concept_linking",
         "interdisciplinary_fusion",
     ] + routed_domain_agents[:4]
-    vnext_briefs = []
-    for agent_id in selected_ids:
+
+    async def _lin_brief(agent_id: str) -> Optional[str]:
         spec = _AGENT_REGISTRY.get(agent_id)
         if not spec:
-            continue
-        vnext_briefs.append(
-            await run_thread(
-                run_specialist_brief,
-                spec.name,
-                spec.mission,
-                topic,
-                context_blob,
-                180,
-            )
+            return None
+        text = await run_thread(
+            run_specialist_brief,
+            spec.name,
+            spec.mission,
+            topic,
+            context_blob,
+            180,
         )
-    vnext_intelligence = "\n\n".join(vnext_briefs)
+        return f"{spec.name}:\n{text}"
+
+    vnext_parts = await asyncio.gather(*[_lin_brief(aid) for aid in selected_ids])
+    vnext_intelligence = "\n\n".join(p for p in vnext_parts if p)
 
     goal_task = run_thread(understand_goal_safe, topic)
     memory_task = run_thread(retrieve_context, topic, 3, user_id, _resolve_domain_tag(topic))

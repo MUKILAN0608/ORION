@@ -1,51 +1,38 @@
 from __future__ import annotations
 
+import logging
 import os
 import time
-from typing import Dict, List
 from datetime import datetime
+from typing import Dict, List, Optional
 
-import requests
+from integrations.literature.providers_semantic_scholar import (
+    search_semantic_scholar_http,
+    semantic_scholar_circuit_is_open,
+    s2_default_search_fields,
+)
+
+logger = logging.getLogger("orion.semantic_scholar")
 
 
-SEMANTIC_SCHOLAR_API_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
+def search_semantic_scholar(
+    topic: str,
+    limit: int = 8,
+    offset: int = 0,
+    *,
+    fields: Optional[str] = None,
+    query: Optional[str] = None,
+) -> List[dict]:
+    """Semantic Scholar paper search (httpx, HTTP/1.1, cached, globally throttled)."""
+    f = fields or s2_default_search_fields()
+    return search_semantic_scholar_http(topic, limit=limit, offset=offset, fields=f, query=query, metrics=None)
 
 
-def search_semantic_scholar(topic: str, limit: int = 8, offset: int = 0) -> List[dict]:
-    api_key = os.getenv("SEMANTIC_SCHOLAR_API_KEY", "").strip()
-    headers = {}
-    if api_key:
-        headers["x-api-key"] = api_key
-
-    params = {
-        "query": topic,
-        "limit": max(1, min(limit, 20)),
-        "offset": max(0, int(offset)),
-        "fields": "title,year,citationCount,venue,url,externalIds",
-    }
-    retries = 3
-    last_exc: Exception | None = None
-    for attempt in range(1, retries + 1):
-        try:
-            response = requests.get(SEMANTIC_SCHOLAR_API_URL, params=params, headers=headers, timeout=(5, 20))
-            if response.status_code == 429:
-                if attempt < retries:
-                    time.sleep(1.25 * attempt)
-                    continue
-                response.raise_for_status()
-            response.raise_for_status()
-            payload = response.json() if response.text else {}
-            data = payload.get("data", []) if isinstance(payload, dict) else []
-            return data if isinstance(data, list) else []
-        except requests.RequestException as exc:
-            last_exc = exc
-            if attempt < retries:
-                time.sleep(1.25 * attempt)
-                continue
-            raise
-    if last_exc:
-        raise last_exc
-    return []
+def search_semantic_scholar_for_literature(topic: str, limit: int = 10, offset: int = 0) -> List[dict]:
+    """Single minimal-field search; no duplicate field fan-out."""
+    return search_semantic_scholar_http(
+        topic, limit=limit, offset=offset, fields=s2_default_search_fields(), metrics=None
+    )
 
 
 def build_semantic_scholar_brief(topic: str, limit: int = 5) -> str:
@@ -98,7 +85,8 @@ def get_recent_semantic_scholar_evidence(
     seen_titles = set()
     offset = 0
     page_size = 20
-    max_pages = 12
+    max_pages = max(1, min(int(os.getenv("ORION_S2_MAX_PAGES", "4")), 12))
+    page_gap = float(os.getenv("ORION_S2_PAGE_GAP_SECONDS", "0.6"))
 
     for _ in range(max_pages):
         try:
@@ -106,6 +94,8 @@ def get_recent_semantic_scholar_evidence(
         except Exception:
             break
         if not page:
+            if semantic_scholar_circuit_is_open():
+                break
             break
 
         for paper in page:
@@ -114,7 +104,7 @@ def get_recent_semantic_scholar_evidence(
                 year_int = int(year_value) if year_value is not None else 0
             except Exception:
                 year_int = 0
-            if year_int < min_year:
+            if year_int > 0 and year_int < min_year:
                 continue
             title = str(paper.get("title", "Unknown")).strip()
             if not title or title in seen_titles:
@@ -134,5 +124,17 @@ def get_recent_semantic_scholar_evidence(
         if len(collected) >= target:
             break
         offset += page_size
+        time.sleep(max(0.15, page_gap))
+
+    if len(collected) < 5 and not semantic_scholar_circuit_is_open():
+        relaxed = get_semantic_scholar_evidence(topic=topic, limit=min(25, target))
+        for ref in relaxed.get("references", []):
+            title = str(ref.get("title", "Unknown")).strip()
+            if not title or title in seen_titles:
+                continue
+            seen_titles.add(title)
+            collected.append(ref)
+            if len(collected) >= target:
+                break
 
     return {"references": collected}

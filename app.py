@@ -107,9 +107,19 @@ def refs_to_dataframe(refs: list) -> pd.DataFrame:
     rows = []
     for ref in refs:
         title = ref.get("title", "Unknown")
-        year = ref.get("year", "Unknown")
+        year = ref.get("year")
+        if year in (None, "", "Unknown"):
+            pub = ref.get("published")
+            if pub:
+                ys = str(pub).strip()
+                year = ys[:4] if len(ys) >= 4 and ys[:4].isdigit() else ys
+            else:
+                year = "Unknown"
         citations = int(str(ref.get("citations", "0")).strip() or 0)
         rel = float(ref.get("relevance_score", 0.0) or 0.0)
+        domain_align = ref.get("domain_alignment")
+        if not domain_align:
+            domain_align = "High" if rel >= 0.75 else "Moderate" if rel >= 0.5 else "Low"
         rows.append(
             {
                 "Title": title,
@@ -119,8 +129,7 @@ def refs_to_dataframe(refs: list) -> pd.DataFrame:
                 "Methodology": ref.get("methodology") or "Time-series / Spatiotemporal",
                 "Benchmark Importance": ref.get("benchmark_importance")
                 or ("High" if citations >= 100 else "Medium" if citations >= 25 else "Emerging"),
-                "Domain Alignment": ref.get("domain_alignment")
-                or ("High" if rel >= 2 else "Moderate" if rel >= 1 else "Low"),
+                "Domain Alignment": domain_align,
                 "URL": ref.get("url", ""),
             }
         )
@@ -267,6 +276,11 @@ if st.session_state.last_result:
 
     with tabs[1]:
         st.markdown("### Retrieved Research Papers (Recent 5 Years)")
+        if filtered_df.empty:
+            st.info(
+                "No paper rows for this run. Check network access to Semantic Scholar and arXiv, "
+                "optional SEMANTIC_SCHOLAR_API_KEY, and ORION_LITERATURE_TIER1 / ORION_LITERATURE_TIER3."
+            )
         st.dataframe(filtered_df, use_container_width=True, hide_index=True)
         if not filtered_df.empty:
             yearly = filtered_df.copy()

@@ -96,6 +96,13 @@ def build_agent_registry() -> Dict[str, AgentSpec]:
         AgentSpec("scopus_recommendation", "Scopus Recommendation Agent", "publication", "Recommend Scopus-indexed conference/journal targets."),
         AgentSpec("research_impact", "Research Impact Agent", "publication", "Estimate potential scientific and practical impact."),
         AgentSpec("publication_readiness", "Publication Readiness Agent", "publication", "Assess publication readiness and evidence sufficiency."),
+        AgentSpec("perf_load_balancer", "Agent Load Balancer", "performance", "Distribute concurrent agent work, cap hot paths, and prevent orchestration bottlenecks."),
+        AgentSpec("perf_health_monitor", "Agent Health Monitor", "performance", "Detect stalled or failing agents, latency spikes, and retry-worthy failure patterns."),
+        AgentSpec("perf_context_priority", "Context Prioritization Agent", "performance", "Rank memory and evidence segments for injection; drop low-value context under budget."),
+        AgentSpec("perf_execution_optimizer", "Execution Optimization Agent", "performance", "Reduce redundant LLM calls, fuse similar specialist queries, and streamline graph transitions."),
+        AgentSpec("perf_token_efficiency", "Token Efficiency Agent", "performance", "Minimize prompt size while preserving scientific fidelity and citation anchors."),
+        AgentSpec("perf_branch_pruning", "Branch Pruning Agent", "performance", "Prune weak reasoning branches; prioritize high-confidence hypotheses and plans."),
+        AgentSpec("perf_benchmarking", "Agent Benchmarking Agent", "performance", "Compare specialist outputs for latency vs. signal quality; suggest orchestration tuning."),
     ]
     return {spec.agent_id: spec for spec in specs}
 
