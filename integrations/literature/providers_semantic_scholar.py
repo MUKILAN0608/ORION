@@ -102,8 +102,19 @@ def search_semantic_scholar_http(
         metrics.cache_misses += 1
 
     params = {"query": q, "limit": lim, "offset": off, "fields": field_list}
-    headers = safe_headers(build_semantic_scholar_headers())
+    headers_auth = safe_headers(build_semantic_scholar_headers(omit_api_key=False))
+    headers_plain = safe_headers(build_semantic_scholar_headers(omit_api_key=True))
     max_attempts = max(1, min(int(os.getenv("SEMANTIC_SCHOLAR_MAX_RETRIES", "3")), 6))
+    had_api_key = bool(os.getenv("SEMANTIC_SCHOLAR_API_KEY", "").strip())
+    retry_403_plain = os.getenv("ORION_S2_RETRY_403_WITHOUT_KEY", "true").strip().lower() in {"1", "true", "yes", "on"}
+    cooldown_auth_error = float(
+        os.getenv("ORION_S2_AUTH_ERROR_COOLDOWN_SECONDS", os.getenv("ORION_S2_403_COOLDOWN_SECONDS", "120"))
+    )
+
+    def _parse_ok_response(r: httpx.Response) -> List[dict]:
+        payload = r.json()
+        data = payload.get("data", []) if isinstance(payload, dict) else []
+        return data if isinstance(data, list) else []
 
     def _execute_http() -> List[dict]:
         if metrics:
@@ -115,7 +126,7 @@ def search_semantic_scholar_http(
             try:
                 S2_GATE.acquire()
                 with _httpx_client() as client:
-                    r = client.get(SEMANTIC_SCHOLAR_API_URL, params=params, headers=headers)
+                    r = client.get(SEMANTIC_SCHOLAR_API_URL, params=params, headers=headers_auth)
             except httpx.TransportError as exc:
                 logger.warning("Semantic Scholar transport error: %s", exc)
                 if metrics:
@@ -138,17 +149,47 @@ def search_semantic_scholar_http(
             if code == 403:
                 if metrics:
                     metrics.bump_http_event("semantic_scholar_403")
+                snippet = (r.text or "")[:240].replace("\n", " ")
+                snippet = snippet.encode("ascii", "replace").decode("ascii")
+                recovered: Optional[List[dict]] = None
+                if had_api_key and retry_403_plain and headers_auth != headers_plain:
+                    try:
+                        S2_GATE.acquire()
+                        with _httpx_client() as client:
+                            r2 = client.get(SEMANTIC_SCHOLAR_API_URL, params=params, headers=headers_plain)
+                        if r2.status_code == 200:
+                            recovered = _parse_ok_response(r2)
+                    except httpx.TransportError as exc2:
+                        logger.warning("Semantic Scholar 403 fallback transport error: %s", exc2)
+                if recovered is not None:
+                    logger.warning(
+                        "Semantic Scholar: HTTP 403 with x-api-key (key may be invalid or not entitled to this "
+                        "endpoint). Public request without key succeeded. Remove or fix SEMANTIC_SCHOLAR_API_KEY. "
+                        "body=%r count=%s",
+                        snippet,
+                        len(recovered),
+                    )
+                    if metrics:
+                        metrics.bump_http_event("semantic_scholar_403_recovered_unauthenticated")
+                        metrics.notes.append("semantic_scholar_403_fallback_unauthenticated")
+                    cache_set("s2", q, field_list, lim, off, recovered)
+                    brk.reset()
+                    if metrics:
+                        metrics.provider_latencies_ms["semantic_scholar"] = round((time.perf_counter() - t0) * 1000, 2)
+                    return recovered
+
+                if metrics:
                     metrics.provider_failures["semantic_scholar"] = (
                         metrics.provider_failures.get("semantic_scholar", 0) + 1
                     )
-                snippet = (r.text or "")[:240].replace("\n", " ")
-                snippet = snippet.encode("ascii", "replace").decode("ascii")
                 logger.error(
-                    "Semantic Scholar HTTP 403 has_api_key=%s body=%r circuit_force_open",
-                    bool(os.getenv("SEMANTIC_SCHOLAR_API_KEY", "").strip()),
+                    "Semantic Scholar HTTP 403 has_api_key=%s body=%r — set SEMANTIC_SCHOLAR_CONTACT in User-Agent, "
+                    "verify API key at https://www.semanticscholar.org/product/api , or unset SEMANTIC_SCHOLAR_API_KEY "
+                    "to use the public tier (rate-limited).",
+                    had_api_key,
                     snippet,
                 )
-                brk.force_open(reason="http_403")
+                brk.force_open(reason="http_403", cooldown_seconds=cooldown_auth_error)
                 cache_set("s2", q, field_list, lim, off, [], expire_seconds=neg_ttl)
                 return []
 
@@ -158,7 +199,7 @@ def search_semantic_scholar_http(
                     metrics.provider_failures["semantic_scholar"] = (
                         metrics.provider_failures.get("semantic_scholar", 0) + 1
                     )
-                brk.force_open(reason="http_401")
+                brk.force_open(reason="http_401", cooldown_seconds=cooldown_auth_error)
                 cache_set("s2", q, field_list, lim, off, [], expire_seconds=neg_ttl)
                 return []
 
@@ -197,11 +238,9 @@ def search_semantic_scholar_http(
                     )
                 return []
 
-            payload = r.json()
-            data = payload.get("data", []) if isinstance(payload, dict) else []
-            papers = data if isinstance(data, list) else []
+            papers = _parse_ok_response(r)
             cache_set("s2", q, field_list, lim, off, papers)
-            brk.note_success()
+            brk.reset()
             if metrics:
                 metrics.provider_latencies_ms["semantic_scholar"] = round((time.perf_counter() - t0) * 1000, 2)
             return papers

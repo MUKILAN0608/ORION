@@ -7,6 +7,7 @@ import time
 from typing import Any, List, Optional
 
 from integrations.literature.circuit_breaker import CircuitOpenError, get_breaker
+from integrations.literature.year_policy import filter_entries_by_recency
 
 logger = logging.getLogger("orion.literature.arxiv")
 
@@ -92,7 +93,10 @@ def fetch_arxiv_entries(topic: str, max_results: int, metrics: Any = None) -> Li
             return out
         if metrics:
             metrics.provider_latencies_ms["arxiv"] = round((time.perf_counter() - t0) * 1000, 2)
-        return out
+        filtered, dropped = filter_entries_by_recency(out)
+        if dropped and metrics is not None:
+            metrics.notes.append(f"arxiv_year_filter_dropped={dropped}")
+        return filtered
 
     brk = get_breaker("arxiv")
     try:

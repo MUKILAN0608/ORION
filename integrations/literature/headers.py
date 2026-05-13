@@ -35,10 +35,12 @@ def safe_headers(headers: Mapping[str, str]) -> Dict[str, str]:
     return out
 
 
-def build_semantic_scholar_headers() -> Dict[str, str]:
+def build_semantic_scholar_headers(*, omit_api_key: bool = False) -> Dict[str, str]:
     """
     ASCII-only headers for Semantic Scholar (cloud / WAF safe).
     Prefer a real contact email in User-Agent when available.
+    Include x-api-key when SEMANTIC_SCHOLAR_API_KEY is set unless omit_api_key=True
+    (used when an invalid/revoked key yields HTTP 403 and the public tier should be tried).
     """
     api_key = os.getenv("SEMANTIC_SCHOLAR_API_KEY", "").strip()
     contact = (
@@ -63,7 +65,7 @@ def build_semantic_scholar_headers() -> Dict[str, str]:
         "Accept-Encoding": "gzip, deflate",
         "Connection": "keep-alive",
     }
-    if api_key:
+    if api_key and not omit_api_key:
         h["x-api-key"] = safe_header(api_key, max_len=200)
     return safe_headers(h)
 

@@ -11,8 +11,29 @@ from integrations.literature.providers_semantic_scholar import (
     semantic_scholar_circuit_is_open,
     s2_default_search_fields,
 )
+from integrations.literature.year_policy import min_publication_year
 
 logger = logging.getLogger("orion.semantic_scholar")
+
+
+def _year_int(paper: dict) -> int:
+    try:
+        return int(paper.get("year")) if paper.get("year") is not None else 0
+    except Exception:
+        return 0
+
+
+def _filter_papers_recency(papers: List[dict]) -> List[dict]:
+    floor = min_publication_year()
+    out: List[dict] = []
+    for p in papers or []:
+        if not isinstance(p, dict):
+            continue
+        y = _year_int(p)
+        if y <= 0 or y < floor:
+            continue
+        out.append(p)
+    return out
 
 
 def search_semantic_scholar(
@@ -37,14 +58,19 @@ def search_semantic_scholar_for_literature(topic: str, limit: int = 10, offset: 
 
 def build_semantic_scholar_brief(topic: str, limit: int = 5) -> str:
     try:
-        papers = search_semantic_scholar(topic=topic, limit=limit)
+        fetch_n = max(limit + 6, 12)
+        papers = search_semantic_scholar(topic=topic, limit=min(fetch_n, 20))
+        papers = _filter_papers_recency(papers)
     except Exception as exc:
         return f"Semantic Scholar API fallback: {exc}"
 
     if not papers:
-        return "Semantic Scholar API returned no papers for the query."
+        return (
+            "Semantic Scholar returned no papers within the configured recency window "
+            f"(year >= {min_publication_year()}). Try broadening the query or increasing ORION_LITERATURE_YEAR_WINDOW."
+        )
 
-    lines = ["Semantic Scholar top papers:"]
+    lines = ["Semantic Scholar top papers (recency-filtered):"]
     for paper in papers[:limit]:
         title = str(paper.get("title", "Unknown"))
         year = str(paper.get("year", "Unknown"))
@@ -59,6 +85,7 @@ def get_semantic_scholar_evidence(topic: str, limit: int = 8) -> Dict[str, List[
         papers = search_semantic_scholar(topic=topic, limit=limit)
     except Exception:
         return {"references": []}
+    papers = _filter_papers_recency(papers)
     refs: List[Dict[str, str]] = []
     for paper in papers:
         refs.append(
@@ -77,13 +104,16 @@ def get_recent_semantic_scholar_evidence(
     topic: str,
     target_count: int = 50,
     year_window: int = 5,
+    *,
+    start_offset: int = 0,
 ) -> Dict[str, List[Dict[str, str]]]:
     target = max(40, min(target_count, 70))
     current_year = datetime.utcnow().year
-    min_year = current_year - max(1, year_window) + 1
+    window = max(1, int(os.getenv("ORION_LITERATURE_YEAR_WINDOW", str(year_window))))
+    min_year = current_year - window
     collected: List[Dict[str, str]] = []
     seen_titles = set()
-    offset = 0
+    offset = max(0, int(start_offset))
     page_size = 20
     max_pages = max(1, min(int(os.getenv("ORION_S2_MAX_PAGES", "4")), 12))
     page_gap = float(os.getenv("ORION_S2_PAGE_GAP_SECONDS", "0.6"))
@@ -131,6 +161,12 @@ def get_recent_semantic_scholar_evidence(
         for ref in relaxed.get("references", []):
             title = str(ref.get("title", "Unknown")).strip()
             if not title or title in seen_titles:
+                continue
+            try:
+                yi = int(str(ref.get("year", "0") or "0"))
+            except Exception:
+                yi = 0
+            if yi > 0 and yi < min_year:
                 continue
             seen_titles.add(title)
             collected.append(ref)

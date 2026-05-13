@@ -8,6 +8,8 @@ import threading
 import time
 from typing import Any, Dict, List, Optional
 
+from integrations.literature.year_policy import parse_publication_year
+
 logger = logging.getLogger("orion.literature.store")
 
 _LOCK = threading.Lock()
@@ -44,8 +46,16 @@ def _conn() -> sqlite3.Connection:
                 """
             )
             _CONN.execute("CREATE INDEX IF NOT EXISTS idx_papers_topic ON papers(topic_hash)")
+            _migrate_schema(_CONN)
             _CONN.commit()
         return _CONN
+
+
+def _migrate_schema(conn: sqlite3.Connection) -> None:
+    cur = conn.execute("PRAGMA table_info(papers)")
+    cols = {row[1] for row in cur.fetchall()}
+    if "publication_year" not in cols:
+        conn.execute("ALTER TABLE papers ADD COLUMN publication_year TEXT")
 
 
 def upsert_papers(topic_hash: str, papers: List[Dict[str, Any]]) -> None:
@@ -59,11 +69,13 @@ def upsert_papers(topic_hash: str, papers: List[Dict[str, Any]]) -> None:
             dk = _dedupe_key(p)
             if not dk:
                 continue
+            pub_year = parse_publication_year(p.get("published"))
+            pub_year_s = str(pub_year) if pub_year is not None else ""
             c.execute(
                 """
                 INSERT OR REPLACE INTO papers
-                (dedupe_key, topic_hash, title, abstract, doi, source, authors_json, citation_count, url, retrieved)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (dedupe_key, topic_hash, title, abstract, doi, source, authors_json, citation_count, url, retrieved, publication_year)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     dk,
@@ -76,6 +88,7 @@ def upsert_papers(topic_hash: str, papers: List[Dict[str, Any]]) -> None:
                     str(p.get("citations") or ""),
                     (p.get("url") or "")[:1024],
                     now,
+                    pub_year_s,
                 ),
             )
         c.commit()
@@ -95,21 +108,22 @@ def load_recent_for_topic(topic_hash: str, limit: int = 30) -> List[Dict[str, An
     try:
         c = _conn()
         cur = c.execute(
-            "SELECT title, abstract, doi, source, authors_json, citation_count, url FROM papers WHERE topic_hash = ? ORDER BY retrieved DESC LIMIT ?",
+            "SELECT title, abstract, doi, source, authors_json, citation_count, url, publication_year FROM papers WHERE topic_hash = ? ORDER BY retrieved DESC LIMIT ?",
             (topic_hash, limit),
         )
         rows = cur.fetchall()
         out: List[Dict[str, Any]] = []
-        for title, abstract, doi, source, authors_json, cites, url in rows:
+        for title, abstract, doi, source, authors_json, cites, url, publication_year in rows:
             try:
                 authors = json.loads(authors_json or "[]")
             except Exception:
                 authors = []
+            pub = str(publication_year or "").strip() or "Not specified"
             out.append(
                 {
                     "title": title or "Not specified",
                     "summary": abstract or "Not specified",
-                    "published": "Not specified",
+                    "published": pub,
                     "authors": authors if isinstance(authors, list) else [],
                     "source": source or "local_store",
                     "url": url or "",

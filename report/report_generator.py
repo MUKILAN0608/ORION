@@ -1,7 +1,7 @@
 import re
 import os
 from gemini_client import ask_gemini
-from orion_strict_mode import canonical_math_block, strict_mode_block
+from orion_strict_mode import canonical_math_block, strict_mode_block, task_invokes_canonical_forecast_math
 from research_guardrails import (
 	apply_final_consistency_repairs,
 	build_immutable_domain_controller,
@@ -288,36 +288,33 @@ def _validate_release_gate(report_text: str, topic: str) -> dict:
 	topic_lower = (topic or "").lower()
 	is_air = any(k in topic_lower for k in ["air", "pollution", "atmospheric", "aqi", "pm2.5", "pm10", "o3", "no2"])
 	is_flood = any(k in topic_lower for k in ["flood", "hydrology", "drainage", "runoff"])
+	fc = task_invokes_canonical_forecast_math(f"{topic}\n{text}")
 
-	checks = {
-		"dataset_consistency": not _has_resolution_conflict(text),
-		"symbol_notation_unification": (
-			not re.search(r"\bL_mem\b|\btau\b|\bτ\b|\bτ_c\b|autocorrelation|e-folding", text, flags=re.IGNORECASE)
-			or "L_mem denotes the discrete lag corresponding to tau derived from the autocorrelation e-folding criterion." in text
-		),
-		"metric_definitions_patch": (
+	metric_definitions_patch = True
+	if fc:
+		metric_definitions_patch = (
 			not re.search(r"\bPSH\b|Predictive Superiority Horizon", text, flags=re.IGNORECASE)
 			or "PSH = max H such that E_model(h) < E_baseline(h) and p_DM(h) < alpha for all h <= H." in text
-		),
-		"baseline_rule_correction": (
+		)
+	else:
+		metric_definitions_patch = not re.search(r"\bPSH\b|Predictive Superiority Horizon", text, flags=re.IGNORECASE) or (
+			"PSH = max H such that E_model(h) < E_baseline(h) and p_DM(h) < alpha for all h <= H." in text
+		)
+
+	baseline_rule_correction = True
+	if fc:
+		baseline_rule_correction = (
 			not re.search(r"baseline|E_b\(h\)", text, flags=re.IGNORECASE)
 			or "E_b(h) = min_{b in B} E_b^(b)(h)" in text
-		),
-		"reproducibility_completion": all(
-			re.search(pattern, text, flags=re.IGNORECASE)
-			for pattern in [
-				r"dataset|data source|source institution|openaq|era5|uci|ecmwf",
-				r"\b(19|20)\d{2}\b\s*(?:-|to|–)\s*\b(19|20)\d{2}\b|time span|study period|multi-year",
-				r"resolution|resampled|\b\d+\s*(?:min|minute|minutes|h|hour|hours|day|days)\b",
-				r"missing[-\s]?data|imputation|interpolation",
-				r"train|validation|test|split|rolling-origin|blocked split",
-				r"diebold|bootstrap|confidence interval|p-value|p_dm|alpha\s*=\s*0\.05",
-			]
-		),
-		"temporal_logic_validation": True,
-		"claim_calibration_patch": not re.search(r"\bnovel paradigm\b|\bunprecedented\b|\bparadigm-shifting\b", lowered),
-		"domain_purity_check": True,
-		"contiguity_non_monotonicity": (
+		)
+	else:
+		baseline_rule_correction = not re.search(r"E_b\(h\)|predictive superiority", text, flags=re.IGNORECASE) or (
+			"E_b(h) = min_{b in B} E_b^(b)(h)" in text
+		)
+
+	contiguity_non_monotonicity = True
+	if fc:
+		contiguity_non_monotonicity = (
 			not re.search(r"\bPSH\b|Predictive Superiority Horizon", text, flags=re.IGNORECASE)
 			or (
 				"contiguous" in lowered
@@ -326,7 +323,44 @@ def _validate_release_gate(report_text: str, topic: str) -> dict:
 					or re.search(r"does not assume monotonic|non-monotonic behavior", lowered)
 				)
 			)
+		)
+	else:
+		contiguity_non_monotonicity = True
+
+	if fc:
+		repro_stat_patterns = [
+			r"dataset|data source|source institution|openaq|era5|uci|ecmwf",
+			r"\b(19|20)\d{2}\b\s*(?:-|to|–)\s*\b(19|20)\d{2}\b|time span|study period|multi-year",
+			r"resolution|resampled|\b\d+\s*(?:min|minute|minutes|h|hour|hours|day|days)\b",
+			r"missing[-\s]?data|imputation|interpolation",
+			r"train|validation|test|split|rolling-origin|blocked split",
+			r"diebold|bootstrap|confidence interval|p-value|p_dm|alpha\s*=\s*0\.05",
+		]
+	else:
+		repro_stat_patterns = [
+			r"dataset|data source|corpus|source institution|benchmark",
+			r"\b(19|20)\d{2}\b|time span|study period|version|snapshot",
+			r"split|validation|test|cross-validation|dev set|held-out",
+			r"missing|preprocess|token|annotation|label",
+			r"metric|accuracy|f1|bleu|rouge|perplexity|recall|precision|mrr|ndcg|auroc|rmse|mae",
+			r"significance|bootstrap|permutation|confidence interval|p-value|hypothesis|statistical test",
+		]
+
+	checks = {
+		"dataset_consistency": not _has_resolution_conflict(text),
+		"symbol_notation_unification": (
+			not re.search(r"\bL_mem\b|\btau\b|\bτ\b|\bτ_c\b|autocorrelation|e-folding", text, flags=re.IGNORECASE)
+			or "L_mem denotes the discrete lag corresponding to tau derived from the autocorrelation e-folding criterion." in text
 		),
+		"metric_definitions_patch": metric_definitions_patch,
+		"baseline_rule_correction": baseline_rule_correction,
+		"reproducibility_completion": all(
+			re.search(pattern, text, flags=re.IGNORECASE) for pattern in repro_stat_patterns
+		),
+		"temporal_logic_validation": True,
+		"claim_calibration_patch": not re.search(r"\bnovel paradigm\b|\bunprecedented\b|\bparadigm-shifting\b", lowered),
+		"domain_purity_check": True,
+		"contiguity_non_monotonicity": contiguity_non_monotonicity,
 		"final_math_sanity_check": True,
 	}
 
@@ -348,8 +382,9 @@ def _validate_release_gate(report_text: str, topic: str) -> dict:
 		checks["domain_purity_check"] = False
 
 	if re.search(r"\bL_mem\b", text) and "L_mem denotes the discrete lag corresponding to tau derived from the autocorrelation e-folding criterion." not in text:
-		checks["final_math_sanity_check"] = False
-	if re.search(r"\bp_DM\b", text) and not re.search(r"alpha\s*=\s*0\.05|significance level \(0\.05\)", text, flags=re.IGNORECASE):
+		if fc or is_air:
+			checks["final_math_sanity_check"] = False
+	if fc and re.search(r"\bp_DM\b", text) and not re.search(r"alpha\s*=\s*0\.05|significance level \(0\.05\)", text, flags=re.IGNORECASE):
 		checks["final_math_sanity_check"] = False
 
 	checks["all_passed"] = all(checks.values())
@@ -380,7 +415,7 @@ def _enforce_release_gate(report_text: str, topic: str) -> str:
 
 	if not _validate_release_gate(current, topic).get("all_passed"):
 		current = _rewrite_reproducibility_section(current)
-		current = _enforce_canonical_definitions_once(current)
+		current = _enforce_canonical_definitions_once(current, topic)
 		current = _strip_template_artifacts(current)
 		current = _deduplicate_lines(current)
 
@@ -573,11 +608,13 @@ def _rewrite_reproducibility_section(text: str) -> str:
 	return text + "\n\n---\n\n" + section
 
 
-def _enforce_canonical_definitions_once(text: str) -> str:
+def _enforce_canonical_definitions_once(text: str, topic: str = "") -> str:
 	if not text:
 		return text
 
-	canonical = canonical_math_block().strip()
+	blob = f"{topic}\n{text}"
+	use_fc = task_invokes_canonical_forecast_math(blob)
+	canonical = canonical_math_block(forecasting=use_fc).strip()
 	if re.search(r"##\s+4\.\s+Mathematical Formulation[\s\S]*?(?=\n---\n\n##\s+5\.|\Z)", text):
 		text = re.sub(
 			r"##\s+4\.\s+Mathematical Formulation[\s\S]*?(?=\n---\n\n##\s+5\.|\Z)",
@@ -1077,7 +1114,8 @@ def run_final_research_governor(
 
 	current = _remove_planning_text(current)
 	current = _strip_template_artifacts(current)
-	current = _remove_incompatible_metric_lines(current)
+	if task_invokes_canonical_forecast_math(f"{topic}\n{current}"):
+		current = _remove_incompatible_metric_lines(current)
 	current = _deduplicate_lines(current)
 	current = _remove_duplicate_sections(current)
 
@@ -1124,7 +1162,7 @@ def run_final_research_governor(
 			symbol_registry,
 		)
 
-	fallback_raw_report = _build_raw_report("", "", plan or "", evaluation, "")
+	fallback_raw_report = _build_raw_report("", "", plan or "", evaluation, "", topic)
 	current = _force_nine_section_structure(current, fallback_raw_report)
 	current = _strip_template_artifacts(current)
 	current = _deduplicate_lines(current)
@@ -1198,8 +1236,9 @@ def _apply_global_content_audit(report_text: str, evaluation, topic: str = "") -
 	if "feasibility score" not in lowered or "reproducibility score" not in lowered:
 		text += _score_addendum(evaluation)
 
-	if "predictive superiority horizon" not in lowered and "psh" not in lowered:
-		text += "\n\n- Predictive Superiority Horizon (PSH) is referenced canonically in Section 4."
+	if task_invokes_canonical_forecast_math(topic + "\n" + text):
+		if "predictive superiority horizon" not in lowered and "psh" not in lowered:
+			text += "\n\n- Predictive Superiority Horizon (PSH) is referenced canonically in Section 4."
 
 	if "atmospheric memory" not in lowered and "autocorrelation" not in lowered and is_air_quality_topic:
 		text += "\n\n- Domain-specific note: atmospheric memory validation uses autocorrelation/e-folding diagnostics when physical-neural linkage is claimed."
@@ -1218,7 +1257,7 @@ def _apply_global_content_audit(report_text: str, evaluation, topic: str = "") -
 		text += "\n\n- Novelty calibration: contributions are framed as protocol-level and evidence-bounded, not as theoretical breakthroughs."
 
 	text = _rewrite_reproducibility_section(text)
-	text = _enforce_canonical_definitions_once(text)
+	text = _enforce_canonical_definitions_once(text, topic)
 	text = _strip_template_artifacts(text)
 	text = _deduplicate_lines(text)
 	return text
@@ -1390,12 +1429,14 @@ def _run_governance_self_repair(report_text: str, topic: str):
 	return current
 
 
-def _build_raw_report(goal, gap, plan, evaluation, reflection):
+def _build_raw_report(goal, gap, plan, evaluation, reflection, topic: str = ""):
 	"""
 	Build a comprehensive journal-style report with strict global structure.
 	"""
 	evaluation_section = _format_evaluation_section(evaluation)
 	theoretical_framework = _extract_theoretical_framework(goal, gap, plan)
+	blob = f"{topic}\n{goal}\n{gap}\n{plan}\n{evaluation}\n{reflection}"
+	math_block = canonical_math_block(forecasting=task_invokes_canonical_forecast_math(blob))
 	return f"""
 # ORION AI RESEARCH REPORT
 *Generated by ORION Multi-Agent Research Pipeline*
@@ -1422,7 +1463,7 @@ def _build_raw_report(goal, gap, plan, evaluation, reflection):
 
 ## 4. Mathematical Formulation
 
-{canonical_math_block()}
+{math_block}
 
 ---
 
@@ -1492,7 +1533,7 @@ def generate_report(
 	Returns:
 		Formatted research report (markdown)
 	"""
-	raw_report = _build_raw_report(goal, gap, plan, evaluation, reflection)
+	raw_report = _build_raw_report(goal, gap, plan, evaluation, reflection, topic)
 	template_schema = _lock_template_schema(template_schema)
 
 	if not strict_domain_lock:

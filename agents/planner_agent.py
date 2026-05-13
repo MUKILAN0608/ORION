@@ -6,7 +6,52 @@ import os
 _ENABLE_PLAN_REFINEMENT = os.getenv("ORION_ENABLE_PLAN_REFINEMENT", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
-def _enforce_plan_quality(plan_text: str) -> str:
+def _task_forecasting_signals(blob: str) -> bool:
+    b = (blob or "").lower()
+    keys = (
+        "forecast",
+        "forecasting",
+        "time series",
+        "timeseries",
+        "temporal prediction",
+        "nowcast",
+        "lead time",
+        "multi-horizon",
+        "h-step",
+        "rainfall",
+        "runoff",
+        "streamflow",
+        "flood",
+        "hydrology",
+        "watershed",
+        "air quality",
+        "air pollution",
+        "pm2.5",
+        "aqi",
+        "diebold",
+        "predictive superiority",
+        "psh",
+        "meteorological forecast",
+        "weather prediction",
+    )
+    return any(k in b for k in keys)
+
+
+def _task_atmospheric_air(blob: str) -> bool:
+    b = (blob or "").lower()
+    return (
+        "air quality" in b
+        or "air pollution" in b
+        or "atmospheric" in b
+        or "pm2.5" in b
+        or "pm10" in b
+        or "aqi" in b
+        or "no2" in b
+        or "o3" in b
+    )
+
+
+def _enforce_plan_quality(plan_text: str, topic_or_gap: str = "") -> str:
     """
     Ensure plan has strong structure, feasibility, and reproducibility signals
     even when model output omits parts of the requested template.
@@ -15,17 +60,10 @@ def _enforce_plan_quality(plan_text: str) -> str:
         return plan_text
 
     text = plan_text.strip()
+    signal_blob = f"{topic_or_gap}\n{text}"
     lowered = text.lower()
-    is_air_quality_topic = (
-        "air quality" in lowered
-        or "air pollution" in lowered
-        or "atmospheric" in lowered
-        or "pm2.5" in lowered
-        or "pm10" in lowered
-        or "aqi" in lowered
-        or "no2" in lowered
-        or "o3" in lowered
-    )
+    is_air_quality_topic = _task_atmospheric_air(signal_blob)
+    forecasting_task = _task_forecasting_signals(signal_blob)
     additions = []
 
     required_section_markers = [
@@ -45,35 +83,68 @@ def _enforce_plan_quality(plan_text: str) -> str:
 
     missing_markers = [marker for marker in required_section_markers if marker not in lowered]
     if missing_markers:
-        additions.append(
-            "\n\nQuality Completion Block\n"
-            "7) Evaluation Protocol\n"
-            "- Primary metrics (max 2): RMSE, MAE\n"
-            "- Secondary metrics (max 2): R2, MAPE\n"
-            "- Validation strategy: rolling-origin split with holdout window\n"
-            "- Statistical test / comparison protocol: Diebold-Mariano test and paired bootstrap CIs\n\n"
-            "8) Stress Testing\n"
-            "- Ablation plan: remove one feature family at a time (meteorology, emissions proxies, lag blocks)\n"
-            "- Sensitivity analysis: horizon-wise and season-wise sensitivity checks\n"
-            "- Failure-mode analysis: high-volatility episodes, sensor gaps, and distribution shift windows\n\n"
-            "9) Execution Roadmap (exactly 7 steps)\n"
-            "- Step 1: finalize dataset and protocol\n"
-            "- Step 2: implement baselines\n"
-            "- Step 3: run core model training\n"
-            "- Step 4: run validation and statistical tests\n"
-            "- Step 5: run ablation and sensitivity analysis\n"
-            "- Step 6: consolidate error analysis and risk mitigation\n"
-            "- Step 7: package artifacts and prepare publication-grade report\n\n"
-            "10) Risk Control\n"
-            "- Technical risk + mitigation: compute bottlenecks mitigated via staged experiments and mixed precision\n"
-            "- Data risk + mitigation: missing values mitigated with documented imputation policy\n"
-            "- Validity risk + mitigation: leakage risk mitigated via temporal split discipline\n\n"
-            "11) Reproducibility & Packaging\n"
-            "- Environment setup: pinned requirements and runtime configuration file\n"
-            "- Seed control: fixed random seeds for data split and training\n"
-            "- Versioning protocol: model/data/config version tags per run\n"
-            "- Artifact release checklist: dataset snapshot, code commit hash, metrics table, and run logs\n"
-        )
+        if forecasting_task:
+            additions.append(
+                "\n\nQuality Completion Block\n"
+                "7) Evaluation Protocol\n"
+                "- Primary metrics (max 2): RMSE, MAE\n"
+                "- Secondary metrics (max 2): R2, MAPE\n"
+                "- Validation strategy: rolling-origin split with holdout window\n"
+                "- Statistical test / comparison protocol: Diebold-Mariano test and paired bootstrap CIs\n\n"
+                "8) Stress Testing\n"
+                "- Ablation plan: remove one feature family at a time (meteorology, emissions proxies, lag blocks)\n"
+                "- Sensitivity analysis: horizon-wise and season-wise sensitivity checks\n"
+                "- Failure-mode analysis: high-volatility episodes, sensor gaps, and distribution shift windows\n\n"
+                "9) Execution Roadmap (exactly 7 steps)\n"
+                "- Step 1: finalize dataset and protocol\n"
+                "- Step 2: implement baselines\n"
+                "- Step 3: run core model training\n"
+                "- Step 4: run validation and statistical tests\n"
+                "- Step 5: run ablation and sensitivity analysis\n"
+                "- Step 6: consolidate error analysis and risk mitigation\n"
+                "- Step 7: package artifacts and prepare publication-grade report\n\n"
+                "10) Risk Control\n"
+                "- Technical risk + mitigation: compute bottlenecks mitigated via staged experiments and mixed precision\n"
+                "- Data risk + mitigation: missing values mitigated with documented imputation policy\n"
+                "- Validity risk + mitigation: leakage risk mitigated via temporal split discipline\n\n"
+                "11) Reproducibility & Packaging\n"
+                "- Environment setup: pinned requirements and runtime configuration file\n"
+                "- Seed control: fixed random seeds for data split and training\n"
+                "- Versioning protocol: model/data/config version tags per run\n"
+                "- Artifact release checklist: dataset snapshot, code commit hash, metrics table, and run logs\n"
+            )
+        else:
+            additions.append(
+                "\n\nQuality Completion Block\n"
+                "7) Evaluation Protocol\n"
+                "- Primary metrics: choose max (2) from benchmark-native scores (for example accuracy, F1, BLEU/ROUGE, "
+                "retrieval Recall@k, MRR, or task-specific ranking metrics).\n"
+                "- Secondary metrics: choose max (2) complementary diagnostics (latency, calibration, OOD robustness).\n"
+                "- Validation strategy: protocol-aligned split (chronological, stratified, or document-level) with leakage checks.\n"
+                "- Statistical test: appropriate paired or bootstrap comparison for the metric family; "
+                "do not default to Diebold–Mariano unless the task is forecast comparison across horizons.\n\n"
+                "8) Stress Testing\n"
+                "- Ablation plan: remove one evidence channel at a time (retrieval, encoder depth, supervision signal).\n"
+                "- Sensitivity analysis: subgroup, domain-shift, and perturbation slices relevant to the ontology.\n"
+                "- Failure-mode analysis: edge cases named in the gap dossier plus benchmark stress splits.\n\n"
+                "9) Execution Roadmap (exactly 7 steps)\n"
+                "- Step 1: finalize dataset/corpus and evaluation protocol\n"
+                "- Step 2: implement baselines aligned to benchmark standards\n"
+                "- Step 3: run core training / fine-tuning\n"
+                "- Step 4: run validation and statistical checks\n"
+                "- Step 5: run ablations and robustness probes\n"
+                "- Step 6: consolidate error analysis and risk mitigation\n"
+                "- Step 7: package artifacts and prepare publication-grade report\n\n"
+                "10) Risk Control\n"
+                "- Technical risk + mitigation: compute and stability controls\n"
+                "- Data risk + mitigation: versioning, contamination, and annotation noise\n"
+                "- Validity risk + mitigation: leakage and over-claiming relative to evidence\n\n"
+                "11) Reproducibility & Packaging\n"
+                "- Environment setup: pinned requirements and runtime configuration file\n"
+                "- Seed control: fixed random seeds for splits and training\n"
+                "- Versioning protocol: data/model/config tags per run\n"
+                "- Artifact release checklist: dataset snapshot, code commit hash, metrics table, and run logs\n"
+            )
 
     critical_terms = [
         "validation strategy",
@@ -88,12 +159,17 @@ def _enforce_plan_quality(plan_text: str) -> str:
         "artifact release checklist",
     ]
     if any(term not in lowered for term in critical_terms):
+        sens = (
+            "horizon, season, and perturbation sensitivity checks."
+            if forecasting_task
+            else "subgroup, shift, and perturbation sensitivity checks aligned to the benchmark family."
+        )
         additions.append(
             "\n\nMethod Rigor Addendum\n"
-            "- Validation strategy: rolling-window cross-validation with final temporal holdout.\n"
-            "- Statistical test: paired significance test with confidence intervals for key metrics.\n"
+            "- Validation strategy: leakage-safe split appropriate to the task class.\n"
+            "- Statistical test: paired or bootstrap testing matched to primary metrics (not generic forecast tests unless applicable).\n"
             "- Ablation: controlled component-removal study.\n"
-            "- Sensitivity analysis: horizon, season, and perturbation sensitivity checks.\n"
+            f"- Sensitivity analysis: {sens}\n"
             "- Execution roadmap: seven-step delivery plan with milestone gates.\n"
             "- Risk mitigation: technical, data, and validity risk controls explicitly documented.\n"
             "- Reproducibility package: environment setup, seed control, versioning protocol, artifact release checklist.\n"
@@ -103,7 +179,7 @@ def _enforce_plan_quality(plan_text: str) -> str:
         text = text + "\n" + "\n".join(additions)
 
     lowered = text.lower()
-    if "predictive superiority horizon" not in lowered or "psh" not in lowered:
+    if forecasting_task and ("predictive superiority horizon" not in lowered or "psh" not in lowered):
         text += (
             "\n\nPSH Formalization Addendum\n"
             "- Define PSH as the maximum contiguous forecast horizon h for which model error remains lower than the deterministic baseline and the Diebold–Mariano test rejects equal predictive accuracy at alpha = 0.05.\n"
@@ -112,7 +188,7 @@ def _enforce_plan_quality(plan_text: str) -> str:
             "- Differentiate from forecast skill decay: skill decay describes absolute degradation with horizon, while PSH is a statistically tested relative superiority boundary.\n"
         )
 
-    if "atmospheric memory" not in lowered and "autocorrelation" not in lowered:
+    if is_air_quality_topic and forecasting_task and "atmospheric memory" not in lowered and "autocorrelation" not in lowered:
         text += (
             "\n\nPhysics-Informed Validation Addendum\n"
             "- Replace residence-time-only reasoning with atmospheric memory validation.\n"
@@ -142,8 +218,9 @@ def _enforce_plan_quality(plan_text: str) -> str:
             text += (
                 "\n\nBenchmark Strengthening Addendum\n"
                 "- Include at least one strong non-trivial baseline and one domain-appropriate physics-informed or process baseline (if available).\n"
-                "- Define deterministic strongest-baseline selection per horizon using validation MAE with tie-break by variance.\n"
             )
+            if forecasting_task:
+                text += "- Define deterministic strongest-baseline selection per horizon using validation MAE with tie-break by variance.\n"
         if ("source" not in lowered and "institution" not in lowered):
             text += (
                 "\n\nDataset Reproducibility Addendum\n"
@@ -157,13 +234,85 @@ def _enforce_plan_quality(plan_text: str) -> str:
 # EXPERIMENT PLANNER AGENT
 # =====================================================
 
-def create_plan(gap: str):
+def create_plan(gap: str, topic: str = ""):
     """
     Converts approved research gaps into a rigorous experimental plan.
     """
+    mission_blob = (topic or "").strip() or gap
+    signal_blob = f"{gap}\n{topic}"
+    forecasting_task = _task_forecasting_signals(signal_blob)
+    is_air = _task_atmospheric_air(signal_blob)
+
+    if forecasting_task:
+        metric_rules = (
+            "- Include a formal mathematical definition of any newly introduced forecast metric (for example PSH) "
+            "and differentiate it from closely related concepts.\n"
+            "- Use the canonical PSH form only when the gap targets comparative multi-horizon forecasting: "
+            "maximum contiguous h where E_model(h) < E_b(h) and p_DM(h) < 0.05.\n"
+        )
+    else:
+        metric_rules = (
+            "- Do not import PSH, horizon-wise Diebold–Mariano machinery, or RL/PPO formalisms unless the gap "
+            "explicitly requires them and cites that evaluation protocol.\n"
+            "- Define metrics and tests that match the task ontology (for example classification, ranking, "
+            "retrieval, generation, or segmentation benchmarks).\n"
+        )
+
+    if is_air and forecasting_task:
+        topic_aware = """TOPIC-AWARE RULE (MANDATORY):
+- Use established air-quality forecasting baselines such as LSTM/GRU, XGBoost/LightGBM, TCN/TFT, justified with gap evidence.
+- Do not select niche frameworks unless directly justified by the provided gap evidence.
+- Include meteorological coupling (temperature, humidity, wind, boundary layer dynamics) in the hypothesis rationale.
+- Include an atmospheric memory validation layer (autocorrelation length / e-folding time) when linking physical behavior to architecture choices.
+- Define L_mem explicitly as the discrete lag at autocorrelation e-folding time tau when memory-based reasoning is used.
+- Include at least one stronger atmospheric baseline beyond persistence (CMAQ/WRF-Chem proxy or equivalent chemistry-informed proxy).
+"""
+    elif forecasting_task:
+        topic_aware = """TOPIC-AWARE RULE (MANDATORY):
+- Select baselines and metrics standard in the geophysical forecasting literature referenced by the gap (for example hydrology vs air).
+- Avoid importing unrelated-domain datasets or benchmarks.
+"""
+    else:
+        topic_aware = """TOPIC-AWARE RULE (MANDATORY):
+- Anchor baselines, splits, and metrics to the benchmark family implied by the gap (for example NLP, vision, tabular, or retrieval).
+- Do not default to Beijing/OpenAQ/ERA5 triplets unless the gap explicitly targets those sources.
+"""
+
+    if is_air and forecasting_task:
+        hyp_main = (
+            "- Main hypothesis (must include at least two interacting drivers among pollutant chemistry, "
+            "meteorology, temporal patterns, and emissions context):"
+        )
+    else:
+        hyp_main = "- Main hypothesis (explicitly tied to gap evidence and benchmark scope):"
+
+    if forecasting_task and is_air:
+        eval_tail = (
+            "- Formal PSH definition and differentiation from forecast skill decay (required for multi-horizon forecast claims):\n"
+            "- Atmospheric memory validation protocol (required when physical-neural linkage is claimed):\n"
+            "- Symbol definition for L_mem and tau (required when memory validation appears):\n"
+        )
+    elif forecasting_task:
+        eval_tail = (
+            "- Formal PSH definition and differentiation from forecast skill decay (required for multi-horizon forecast claims):\n"
+            "- Omit atmospheric L_mem / chemistry addenda unless the gap explicitly couples pollutants and memory.\n"
+        )
+    else:
+        eval_tail = (
+            "- Omit PSH/DM horizon scaffolding unless the gap explicitly defines multi-horizon forecast comparison.\n"
+            "- State primary/secondary metrics that are native to the declared task and benchmarks.\n"
+        )
+
+    if is_air and forecasting_task:
+        dataset_repro = (
+            "- Mandatory explicit dataset set for reproducibility (unless unavailable): "
+            "Beijing Multi-Site (UCI), OpenAQ, ERA5 (ECMWF/CDS)\n"
+        )
+    else:
+        dataset_repro = "- Three publicly documented datasets or corpora with institutions/sources, or \"Not confirmed publicly available\".\n"
 
     prompt = f"""
-{strict_mode_block(gap)}
+{strict_mode_block(mission_blob)}
 
 ROLE:
 You are a principal investigator designing a publication-grade, unique, and testable research plan.
@@ -180,19 +329,12 @@ STRICT RULES:
 - Keep all hypotheses, models, datasets, and evaluation methods strictly aligned to the input topic domain.
 - Do not introduce unrelated methods or domains (for example graph anomaly detection, Mul-GAD, DEQ, or differentiable Gauss Elimination) unless explicitly supported by the input gap dossier.
 - Avoid equations and heavy mathematical notation.
-- Avoid single-factor causal claims in atmospheric forecasting; hypotheses must reflect multi-factor coupling (pollutant chemistry, meteorology, and temporal/emission context).
+- Avoid single-factor causal claims in atmospheric forecasting; hypotheses must reflect multi-factor coupling (pollutant chemistry, meteorology, and temporal/emission context) when the gap is atmospheric.
 - Output only the required sections.
-- Include a formal mathematical definition of any newly introduced metric (for example PSH) and explicitly differentiate it from closely related existing concepts.
-- Use this canonical PSH definition when applicable: maximum contiguous h where E_model(h) < E_b(h) and p_DM(h) < 0.05.
+{metric_rules}
 - Keep novelty claims proportional to evidence; avoid overstatement.
 
-TOPIC-AWARE RULE (MANDATORY):
-- If the gap dossier is about air pollution / air quality forecasting, use established forecasting baselines such as LSTM/GRU, XGBoost/LightGBM, TCN/TFT, and clearly justify each selected framework using evidence signals from the gap dossier.
-- Do not select niche frameworks unless directly justified by the provided gap evidence.
-- For air quality topics, do not claim architecture choice is determined only by pollutant chemical stability; include meteorological coupling (temperature, humidity, wind, boundary layer dynamics) in the hypothesis rationale.
-- For air quality topics, include an atmospheric memory validation layer (autocorrelation length / e-folding time) when linking physical behavior to architecture choices.
-- Define L_mem explicitly as the discrete lag at autocorrelation e-folding time tau when memory-based reasoning is used.
-- For air quality topics, include at least one stronger atmospheric baseline beyond persistence (CMAQ/WRF-Chem proxy or equivalent chemistry-informed proxy).
+{topic_aware}
 
 DATASET POLICY (MANDATORY):
 - Include datasets only if publicly available on the internet.
@@ -211,7 +353,7 @@ OUTPUT FORMAT (EXACT):
 - Why this is not a generic baseline extension (1 sentence):
 
 2) Hypothesis Set
-- Main hypothesis (must include at least two interacting drivers among pollutant chemistry, meteorology, temporal patterns, and emissions context):
+{hyp_main}
 - Supporting hypotheses (max 3 bullets):
 
 3) Gap-to-Solution Traceability Matrix (exactly 3 rows)
@@ -230,7 +372,7 @@ OUTPUT FORMAT (EXACT):
 - Public internet datasets (exactly 3 with source names):
     - <name + one-line reason> OR "Not confirmed publicly available"
 - Data source links or source institutions (one line each):
-- Mandatory explicit dataset set for reproducibility (unless unavailable): Beijing Multi-Site (UCI), OpenAQ, ERA5 (ECMWF/CDS)
+{dataset_repro}
 - Data preprocessing steps (max 4 bullets):
 
 6) Method Design
@@ -247,10 +389,7 @@ OUTPUT FORMAT (EXACT):
 - Secondary metrics (max 2):
 - Validation strategy:
 - Statistical test / comparison protocol:
-- Formal PSH definition and differentiation from forecast skill decay (required):
-- Atmospheric memory validation protocol (required):
-- Symbol definition for L_mem and tau (required when memory validation appears):
-
+{eval_tail}
 8) Stress Testing
 - Ablation plan:
 - Sensitivity analysis:
@@ -292,7 +431,21 @@ OUTPUT FORMAT (EXACT):
         return draft_plan
 
     if not _ENABLE_PLAN_REFINEMENT:
-        return _enforce_plan_quality(draft_plan)
+        return _enforce_plan_quality(draft_plan, mission_blob)
+
+    if forecasting_task:
+        refine_metric = (
+            "- Ensure PSH is mathematically defined and explicitly distinguished from forecast skill decay curves when used.\n"
+            "- Ensure PSH follows canonical contiguous-horizon statistical form with alpha = 0.05 unless justified otherwise.\n"
+            "- Ensure atmospheric memory length validation is included when discussing physical-neural linkage in atmospheric gaps.\n"
+            "- Ensure L_mem is explicitly defined as the discrete lag corresponding to autocorrelation e-folding time tau when used.\n"
+            "- Ensure at least one stronger atmospheric baseline beyond persistence is included when the gap is air-quality forecasting.\n"
+        )
+    else:
+        refine_metric = (
+            "- Do not add PSH, horizon-wise Diebold–Mariano, or RL/PPO blocks unless already explicitly required by the draft gap.\n"
+            "- Ensure metrics and statistical tests match the task class described in the draft.\n"
+        )
 
     refine_prompt = f"""
 ROLE:
@@ -310,11 +463,7 @@ HARD REQUIREMENTS:
   seed control, versioning protocol, artifact release checklist.
 - Keep claims conservative and evidence-grounded.
 - Do not invent datasets or unsupported results.
-- Ensure PSH is mathematically defined and explicitly distinguished from forecast skill decay curves.
-- Ensure PSH follows canonical contiguous-horizon statistical form with alpha = 0.05 unless justified otherwise.
-- Ensure atmospheric memory length validation is included when discussing physical-neural linkage.
-- Ensure L_mem is explicitly defined as the discrete lag corresponding to autocorrelation e-folding time tau.
-- Ensure at least one stronger atmospheric baseline beyond persistence is included.
+{refine_metric}
 - Keep novelty claims proportional; if evidence is preliminary, state it as hypothesis-level or protocol-level contribution.
 
 INPUT DRAFT PLAN:
@@ -331,7 +480,7 @@ INPUT DRAFT PLAN:
     }
     refined_plan = ask_gemini(prompt=refine_prompt, generation_config=refine_config)
     best_plan = refined_plan if refined_plan else draft_plan
-    return _enforce_plan_quality(best_plan)
+    return _enforce_plan_quality(best_plan, mission_blob)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 import logging
+import os
 import re
 from typing import List
 
@@ -13,6 +14,14 @@ GENERATION_CONFIG = {
     "top_k": 32,
     "max_output_tokens": 1400,
 }
+
+
+def _literature_generation_config() -> dict:
+    cfg = dict(GENERATION_CONFIG)
+    if os.getenv("ORION_LITERATURE_STOCHASTIC", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        cfg["temperature"] = float(os.getenv("ORION_LITERATURE_TEMPERATURE", "0.22"))
+        cfg["top_p"] = float(os.getenv("ORION_LITERATURE_TOP_P", "0.82"))
+    return cfg
 
 
 logger = logging.getLogger("orion.literature")
@@ -252,7 +261,7 @@ For each paper (cite as Paper 1, Paper 2, ... matching LITERATURE DATA):
     # 4. Gemini Call (with retry)
     # -----------------------------
     try:
-        return ask_gemini(prompt=prompt, generation_config=GENERATION_CONFIG)
+        return ask_gemini(prompt=prompt, generation_config=_literature_generation_config())
 
     except Exception as e:
         logger.warning("Literature LLM synthesis failed; using extractive fallback: %s", e)

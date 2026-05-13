@@ -1,252 +1,323 @@
-# ORION AI
+# ORION — Autonomous Scientific Research Intelligence
 
-ORION is an agentic AI framework for autonomous research workflows. It combines multi-agent reasoning, async orchestration, hypothesis tree search, workflow execution through n8n, and report generation in one end-to-end pipeline.
+ORION is an **agentic research system** that combines multi-agent reasoning, literature retrieval from multiple providers, semantic and graph-style signals, gap and novelty analysis, experimental planning, evaluation, integrity checks, and **publication-oriented** report synthesis. The codebase includes both a **legacy LangGraph coordinator** and a **primary ORION vNext** async pipeline used by the Streamlit UI and recommended for end-to-end runs.
 
-## Key Features
-  
-- LangGraph-based multi-agent coordinator (goal, literature, gap, planner, evaluator, reflection)
-- Async orchestration with retry/self-healing wrappers for critical agent calls
-- Quantum-inspired tree search to generate and score multiple hypotheses in parallel
-- Optional n8n workflow execution stage with safe fallback and timeout handling
-- Centralized Gemini client for consistent generation config and model fallback handling
-- Pinecone-backed memory layer for research-cycle persistence and context retrieval
-- **Auto-Consistency Release Gate:** built-in 10-rule validator ensures every strict-mode report passes journal-submission-ready quality checks automatically (dataset unification, symbol consistency, canonical metrics, reproducibility fields, claim calibration, domain purity, etc.)
-- Structured final report generation across all pipeline stages
-- Runtime hardening in `main.py` (`--no-n8n`, safer input handling, clear error traces)
-- Health check, integration test, smoke checks, and demo/simulation modes
+This README describes **what is implemented today**, how the pieces fit together, and how to run and configure the system.
 
-### Auto-Consistency Engine
+---
 
-Every strict-mode report is automatically validated and repaired through a **deterministic 10-rule release gate** before output:
+## Table of contents
 
-1. Dataset consistency (unified resolution statements)
-2. Symbol/notation unification (L_mem, tau, PSH)
-3. Canonical metric definitions (PSH equation)
-4. Deterministic baseline rules (E_b formulation)
-5. Complete reproducibility fields (source, span, resolution, policy, split, testing)
-6. Temporal logic validation (horizon/resolution alignment)
-7. Claim calibration (journal-neutral tone)
-8. Domain purity (no cross-domain contamination)
-9. Contiguity & non-monotonicity (explicit PSH behavior statements)
-10. Mathematical sanity (all symbols defined, equations closed)
+1. [What is implemented (current state)](#1-what-is-implemented-current-state)
+2. [Architecture: two execution paths](#2-architecture-two-execution-paths)
+3. [ORION vNext pipeline (detailed)](#3-orion-vnext-pipeline-detailed)
+4. [Trust, governance, and domain safety](#4-trust-governance-and-domain-safety)
+5. [Literature retrieval and ranking](#5-literature-retrieval-and-ranking)
+6. [Outputs and artifacts](#6-outputs-and-artifacts)
+7. [Agents and specialists](#7-agents-and-specialists)
+8. [Reports, guardrails, and consistency](#8-reports-guardrails-and-consistency)
+9. [Streamlit application](#9-streamlit-application)
+10. [Memory (Pinecone)](#10-memory-pinecone)
+11. [HTTP server and n8n](#11-http-server-and-n8n)
+12. [Project structure](#12-project-structure)
+13. [Environment variables](#13-environment-variables-reference)
+14. [Setup and run commands](#14-setup-and-run-commands)
+15. [Known issues and compatibility](#15-known-issues-and-compatibility)
+16. [Security](#16-security)
+17. [License](#17-license)
 
-**Documentation:**
-- [Full Engine Documentation](AUTO_CONSISTENCY_ENGINE_DOCS.md)
-- [Implementation Summary](AUTO_CONSISTENCY_ENGINE_SUMMARY.md)
-- [Quick Reference](CONSISTENCY_QUICK_REFERENCE.md)
+---
 
-**Usage:** Enabled by default in strict mode (`strict_domain_lock=True`). Reports are automatically repaired through up to 4 cycles with deterministic fallback to guarantee compliance.
+## 1. What is implemented (current state)
 
-## Full Feature Availability
+### Fully implemented
 
-- **Coordinator:** LangGraph state graph with conditional n8n routing
-- **Goal Agent:** strict objective extraction with low-hallucination prompt controls
-- **Literature Agent:** arXiv retrieval + grounded synthesis from provided abstracts only
-- **Gap Agent:** explicit research-gap extraction with evidence-focused formatting
-- **Planner Agent:** professional experiment plan generation with dataset policy controls
-- **Evaluation Agent:** lightweight compatibility scoring for plan selection and evaluation
-- **Reflection Agent:** conservative interpretation of measured outcomes
-- **Memory System:** Pinecone index creation, store, retrieve, and graceful degradation
-- **Workflow Integration:** n8n webhook with timeout, HTTP error handling, and non-blocking failure behavior
-- **Run Modes:** interactive, automated test, demo, no-n8n run, Pinecone roundtrip check
+| Area | Description |
+|------|-------------|
+| **ORION vNext async pipeline** | `OrionVNextSystem.run()` in `orion_vnext_system.py`: mission, routing, parallel literature bundle, ranked references, literature intelligence, benchmark intelligence, failure diagnostics, semantic/graph agents, optional debate consensus, goal + literature, gap + novelty, domain experts, fusion + hypotheses, **task-aware** planner plan, evaluation, reflection, integrity + hallucination + scientific council, optional execution halt, Gemini **final report** + governor + self-critique, publication agents, Pinecone store, rich return dict. |
+| **Streamlit UI** | `app.py` drives runs via `run_orion_vnext()`; displays mission, literature tables, **research proposal**, dynamic synthesis, governor report, runtime, benchmarks, diagnostics, council, publication fields, constraints, recency policy. **No static demo metrics**; visuals bind to real `result` fields. |
+| **Research proposal format** | `report/research_proposal_format.py`: `build_research_proposal_markdown()` assembles an **NSF/ERC-style** proposal (admin summary, gap, methods, ranked refs, ontology checks, RL gate, integrity/council, risks, work plan, **execution gate checklist**, attached `final_report`). `research_proposal_section_index()` for programmatic section lists. |
+| **Dynamic synthesis document** | `report/dynamic_vnext_report.py`: `build_dynamic_vnext_report()` builds markdown from pipeline outputs only; embeds **§7** full proposal (or builds it if missing). |
+| **Strict mode and mission anchor** | `orion_strict_mode.py`: `mission_anchor_block`, `task_invokes_canonical_forecast_math`, conditional **PSH / forecast math** vs **task-native formalism**, `strict_mode_block`, `canonical_math_block(forecasting=...)`. |
+| **Scientific intelligence** | `agents/scientific_intelligence.py`: token overlap + citation ranking, **domain purity** (flood vs air cross-block), **venue tier bonuses** (ACL, EMNLP, NeurIPS, ICML, ICLR, etc.), reproducibility hints in titles, relaxed ranking fallback, **fine-grained methodology** labels from titles, literature intelligence JSON (clusters, similarity matrix, saturation), benchmark baselines by topic, failure diagnostics (NLP vs earth-system branches), novelty validation text, **`build_ontology_alignment_summary`**, **`apply_rl_literature_gate`** with **`rl_confidence`** and env thresholds. |
+| **Planner (task-native)** | `agents/planner_agent.py`: `create_plan(gap, topic)` uses mission blob + **forecasting vs non-forecast** branches; **PSH / Diebold–Mariano / Beijing triplets** only when the task signals warrant; `_enforce_plan_quality` gated completion blocks. |
+| **Report generator (forecast isolation)** | `report/report_generator.py`: imports `task_invokes_canonical_forecast_math`; **Section 4 math** and release-gate rules adapt to forecast vs non-forecast; `_remove_incompatible_metric_lines` only in forecast context; global audit PSH pointer only when applicable; `_enforce_canonical_definitions_once` takes topic. |
+| **Literature integration** | `integrations/literature/`: orchestrator (OpenAlex, Semantic Scholar, arXiv, tier-3), **5-year recency** policy (`year_policy.py`), S2 headers/ratelimit/403-without-key retry patterns, OpenAlex mailto expansion, paper store / cache hooks. |
+| **vNext specialist registry** | `agents/vnext_agents.py`: domain experts, scientific_critic, reproducibility_auditor, benchmark_validator, scientific_reviewer, hallucination_prevention, etc.; `run_specialist_brief` for hybrid mode. |
+| **Contradiction logging** | `scientific_memory_ledger.py` + debate `CONFIDENCE_JSON` parsing in vNext. |
+| **Gemini client** | `gemini_client.py` centralized generation. |
+| **Research guardrails** | `research_guardrails.py` + report release gate / repairs (used by strict report path). |
+| **Legacy LangGraph pipeline** | `agents/coordinator_agent.py` `run_research_pipeline` with vNext intelligence node, goal, literature, gap, planner, evaluation, reflection, report; still used by `main.py` and `run_test.py`. |
 
-## Why Pinecone Is Used
+### Partially overlapping / dual stack
 
-Pinecone is used as the long-term vector memory backend so ORION can reuse prior research context across runs.
+- **`main.py`** / **`run_without_n8n.py`**: classic coordinator path (not the same return shape as vNext).
+- **Powerful domain agents** under `agents/powerful/`: used when `agent_mode="powerful"` in vNext specialist routing.
 
-- Persists previous topic/plan/report/evaluation cycles for later retrieval
-- Enables context carryover into new literature and planning stages
-- Reduces repeated work when topics are related across sessions
-- Operates as optional infrastructure: pipeline continues if Pinecone is unavailable
-- Uses shared namespace by default (`ORION_MEMORY_SCOPE=shared`) for single-workspace continuity; set `user` for multi-user isolation
+---
 
-## Current Known Issues
+## 2. Architecture: two execution paths
 
-- The project currently uses `google-generativeai`, which shows a deprecation warning; migration to `google.genai` is recommended.
-- **Important:** Requires stable `transformers` version (4.30.0-4.56.x). Development versions (e.g., 4.57.0.dev0) cause import errors with `sentence-transformers`.
-- Requires `langgraph` for full multi-agent orchestration; system falls back to linear pipeline if unavailable.
-- n8n webhook endpoint may return non-2xx responses depending on external workflow configuration; pipeline fallback is active.
-- Memory uses semantic embeddings when a compatible local model is available (`sentence-transformers`), with deterministic fallback for compatibility.
-- `memmory/` directory name is intentionally preserved for compatibility with existing imports.
-- For multi-user deployments, pass `--user-id` per request/session and set `ORION_MEMORY_SCOPE=user`.
-- Auto-consistency engine requires `strict_domain_lock=True` (default) to activate the release gate; set `False` only for debugging raw LLM output.
+### Path A — ORION vNext (recommended)
 
-## Pipeline Overview
+- **Entry:** `streamlit run app.py` → `run_orion_vnext(...)` in `orion_vnext_system.py`.
+- **Core:** `OrionVNextSystem.run()` returns a **single JSON-serializable dict** with literature, intelligence, plan, reports, warnings, profiling, **`research_proposal_markdown`**, **`ontology_alignment_summary`**, **`rl_gate`**, optional **`execution_gate_halted`**, etc.
 
-1. Goal Understanding: convert user topic into structured objectives
-2. Literature Analysis: summarize relevant research context
-3. Gap Identification: extract actionable research gap
-4. Hypothesis Tree Search: generate and score multiple plans
-5. Workflow Execution: send selected plan to n8n
-6. Evaluation and Reflection: assess quality and produce insights
-7. Report Generation: compile final end-to-end report
+### Path B — LangGraph coordinator (legacy / tests)
 
-## Project Structure
+- **Entry:** `python main.py`, `run_test.py` → `run_research_pipeline(topic)` in `agents/coordinator_agent.py`.
+- **Output:** Primarily **final report** string from the graph; different shape than vNext dict.
 
-```text
-agents/
-	coordinator_agent.py
-	goal_agent.py
-	literature_agent.py
-	gap_agent.py
-	planner_agent.py
-	evaluation_agent.py
-	reflection_agent.py
-workflows/
-	n8n_client.py
-report/
-	report_generator.py
-memmory/
-	vector_store.py
-main.py
-gemini_client.py
-health_check.py
-run_test.py
-demo.py
-```
+For **documentation of current product behavior**, treat **Path A** as canonical.
 
-## Setup
+---
 
-### 1) Create environment and install dependencies
+## 3. ORION vNext pipeline (detailed)
+
+High-level order inside `OrionVNextSystem.run()`:
+
+1. **Mission and routing** — Mission text, domain requirements, combined constraints profile, task decomposition, routed domain agents, **`detect_rl_necessity`**, domain relevance filter.
+2. **Memory and web** — Vector retrieve (optional cache), Semantic Scholar brief, **parallel** evidence bundle + merged display references.
+3. **Ranking and intelligence** — `rank_literature_relevance` (strict → relaxed if below `ORION_LITERATURE_MIN_RANKED`), **`apply_rl_literature_gate`** (literature-justified RL + confidence), `build_literature_intelligence`, `build_benchmark_intelligence`, `build_failure_diagnostics`.
+4. **Semantic layer** — `analyze_quantum_semantics`, alignment warnings, core + semantic + graph specialists, **debate/consensus** (or **compute-saver skip** when alignment high).
+5. **Goal and literature summary** — `understand_goal`, `fetch_and_summarize`.
+6. **Gap and novelty** — `find_gap`, `evaluate_novelty`, `validate_novelty_strength`.
+7. **Domain experts and fusion** — Specialist briefs, interdisciplinary fusion, hypotheses.
+8. **Plan, evaluate, reflect** — `create_plan(planner_input, topic)`, **`_sanitize_forced_rl`**, `evaluate_detailed`, `reflect`, **`build_ontology_alignment_summary`**.
+9. **Integrity stack** — research_integrity, consistency_validation, hallucination_prevention, scientific_critic + reproducibility_auditor + benchmark_validator + scientific_reviewer.
+10. **Execution gate** — Optional **`ORION_HALT_ON_GATE_FAILURE`** to skip heavy narrative synthesis when ranked refs below threshold; else **`_execution_gate_goal_prefix`** prepended to goal for `generate_report`.
+11. **Report** — `generate_report` → `run_final_research_governor` → optional Gemini self-critique revision.
+12. **Publication agents** — publication_readiness, scopus_recommendation, research_impact (skipped when synthesis halted).
+13. **Store and return** — `store_research_cycle`, profiling, **`build_research_proposal_markdown`** on final payload.
+
+`run_orion_vnext()` wraps `OrionVNextSystem.run()`, adds **`executive_summary`** via Gemini on the result, and attaches **`structured_synthesis`** = `build_dynamic_vnext_report(result)`.
+
+---
+
+## 4. Trust, governance, and domain safety
+
+| Mechanism | Where | Purpose |
+|-----------|--------|---------|
+| **Mission anchor** | `orion_strict_mode.py` | Immutable topic; forbids silent domain rewrites and generic RL/forecast templates unless justified. |
+| **Forecast vs non-forecast** | `task_invokes_canonical_forecast_math`, planner, report_generator | Avoids **PSH, Diebold–Mariano, horizon-only** scaffolding on NLP and general tasks. |
+| **RL literature gate + confidence** | `apply_rl_literature_gate`, `_sanitize_forced_rl` | RL requires **title-level literature support** and **`rl_confidence` ≥ `ORION_RL_CONFIDENCE_MIN`**; plan text stripped of PPO-style contamination when RL off. |
+| **Agent memory sandbox** | `_sandbox_context` in `orion_vnext_system.py` | Prefixes specialist context with mission-only rules (`ORION_AGENT_MEMORY_SANDBOX`). |
+| **Ontology alignment summary** | `build_ontology_alignment_summary` | Catches obvious **metric/dataset/benchmark family** mismatches between topic, plan, and top refs. |
+| **Execution gate** | `_halt_final_synthesis`, `_execution_gate_goal_prefix`, proposal checklist | Optional **halt** on low literature; proposal includes **checkbox-style** gate. |
+| **Contradiction risk** | Debate synthesis `CONFIDENCE_JSON` | Logged when above `ORION_CONTRADICTION_LOG_THRESHOLD`. |
+
+---
+
+## 5. Literature retrieval and ranking
+
+- **Orchestrator:** `integrations/literature/orchestrator.py` — parallel providers, bundle size controlled by env (e.g. `ORION_VNEXT_LITERATURE_BUNDLE_K`).
+- **Providers:** Semantic Scholar, OpenAlex, arXiv, tier-3 fallbacks; see `providers_*.py`.
+- **Recency:** `integrations/literature/year_policy.py` — default **last N years** window (`min_publication_year`, `literature_year_window()` surfaced in API/UI results).
+- **Ranking:** Overlap with topic tokens, log citation score, benchmark/SOTA keywords, **venue tier bonus**, **reproducibility title bonus**, unknown-venue penalty when citations are low; methodology label per paper from **`_infer_methodology`**.
+
+Semantic Scholar behavior (403, API key, cooldowns) is tuned in `integrations/literature/providers_semantic_scholar.py` and related modules — see env vars in [§13](#13-environment-variables-reference).
+
+---
+
+## 6. Outputs and artifacts
+
+From **`run_orion_vnext`** / **`OrionVNextSystem.run()`** return dict (non-exhaustive):
+
+| Key | Meaning |
+|-----|--------|
+| `topic`, `mission`, `goals`, `constraints` | User-facing mission bundle. |
+| `ranked_references` | Scored papers with `relevance_score`, `methodology`, etc. |
+| `literature_intelligence` | Distributions, clusters, similarity matrix, saturation, failure modes. |
+| `benchmark_intelligence` | Mandatory baselines + risks (topic-conditioned). |
+| `gap_dossier`, `novelty`, `plan`, `evaluation`, `reflection` | Core research artifacts. |
+| `ontology_alignment_summary` | Textual symbolic cross-check. |
+| `rl_gate` | Includes `rl_required`, `literature_justified`, `rl_confidence`, anchors, explanation. |
+| `final_report` | Governor-processed long-form manuscript markdown. |
+| `research_proposal_markdown` | **Full structured proposal** (same schema as in dynamic report §7). |
+| `structured_synthesis` | Added by `run_orion_vnext`: full dynamic markdown report. |
+| `research_pipeline_warnings` | Strings (alignment low, compute saver, halt, etc.). |
+| `execution_gate_halted` | Boolean when narrative synthesis was skipped by gate. |
+| `profiling` | Stage timings, API latencies, memory/CPU snapshots where available. |
+
+---
+
+## 7. Agents and specialists
+
+- **Classic agents:** `goal_agent`, `literature_agent`, `gap_agent`, `planner_agent`, `evaluation_agent`, `reflection_agent` (see `agents/`).
+- **vNext registry:** `agents/vnext_agents.py` — dozens of specialist IDs (web_intelligence, citation_analysis, scientific_critic, …); hybrid mode uses **`run_specialist_brief`** + Gemini.
+- **Normal / powerful modes:** `agent_mode` in `run_orion_vnext` selects `normal` (thin wrappers), `powerful` (module agents under `agents/powerful/`), or **`hybrid`** (default).
+
+---
+
+## 8. Reports, guardrails, and consistency
+
+- **`report/report_generator.py`** — `generate_report`, `run_final_research_governor`; strict release gate, domain patches, **task-conditioned** canonical math and PSH enforcement.
+- **`research_guardrails.py`** — Immutable domain controller, symbol registry, consistency audits used in the strict refinement path.
+
+Additional markdown docs in the repo (e.g. auto-consistency engine) may describe **older** report behavior; the **task-native / forecast-gated** behavior is implemented in code as described in [§4](#4-trust-governance-and-domain-safety).
+
+---
+
+## 9. Streamlit application
 
 ```bash
-pip install google-generativeai python-dotenv requests feedparser pinecone sentence-transformers "transformers>=4.30.0,<4.57" langgraph
+streamlit run app.py
 ```
 
-### Optional memory isolation settings
+- Form: topic, constraints, goals, strict lock, agent mode, optional domain picks.
+- Calls **`run_orion_vnext`** with asyncio.
+- Tabs: executive summary & mission, literature, **synthesis (proposal + dynamic + governor)**, runtime, benchmarks, explainability, agents & council, publication, constraints, recency policy.
 
-```env
-ORION_MEMORY_SCOPE=user
-ORION_USER_ID=local-user
+---
+
+## 10. Memory (Pinecone)
+
+- **`memmory/vector_store.py`** — intentional directory name for import compatibility.
+- Stores research cycles (topic, report, plan, evaluation, literature summary, gap, user id).
+- Env: `PINECONE_*`, `ORION_MEMORY_SCOPE`, `ORION_USER_ID`, embedding model flags (see `.env.example` patterns in [§13](#13-environment-variables-reference)).
+
+---
+
+## 11. HTTP server and n8n
+
+- **`orion_server.py`** — HTTP API (e.g. health, research trigger); n8n optional.
+- **`workflows/n8n_client.py`** — webhook integration; failures are non-fatal where wired.
+
+---
+
+## 12. Project structure
+
+```text
+ORION/
+├── app.py                      # Streamlit UI (vNext)
+├── main.py                     # Interactive / LangGraph legacy entry
+├── orion_vnext_system.py       # ORION vNext async system + CLI helper
+├── orion_strict_mode.py        # Mission anchor + strict blocks + forecast heuristics
+├── gemini_client.py
+├── scientific_memory_ledger.py # Contradiction / ledger hooks
+├── agents/
+│   ├── coordinator_agent.py    # LangGraph pipeline
+│   ├── goal_agent.py, gap_agent.py, planner_agent.py, …
+│   ├── scientific_intelligence.py
+│   ├── vnext_agents.py
+│   ├── powerful/               # Domain specialist modules
+│   └── …
+├── integrations/
+│   ├── literature/             # OpenAlex, S2, arXiv, orchestrator, year policy
+│   └── semantic_scholar_client.py
+├── report/
+│   ├── report_generator.py
+│   ├── dynamic_vnext_report.py
+│   └── research_proposal_format.py
+├── memmory/
+│   └── vector_store.py
+├── config/
+├── workflows/
+├── health_check.py, run_test.py, demo.py, validate_integration.py, …
+└── README.md                   # This file
 ```
 
-When memory is retrieved, ORION now prioritizes concise historical signals from prior literature summaries and gap dossiers rather than re-injecting full past report content.
+---
 
-### 2) Configure environment variables
+## 13. Environment variables (reference)
 
-Create a `.env` file in the project root:
+**Never commit real API keys.** Use a local `.env` (gitignored). Names commonly used:
 
-```env
-GEMINI_API_KEY=your_api_key_here
-PINECONE_API_KEY=your_pinecone_api_key_here
-PINECONE_INDEX_NAME=orion-research-memory
+| Category | Variables |
+|----------|-----------|
+| **Gemini** | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_TIMEOUT_SECONDS` |
+| **Semantic Scholar** | `SEMANTIC_SCHOLAR_API_KEY`, `SEMANTIC_SCHOLAR_CONTACT`, `ORION_S2_*`, `ORION_LITERATURE_*` |
+| **OpenAlex** | Contact / mailto related vars (see `providers_openalex.py`) |
+| **Literature bundle** | `ORION_VNEXT_LITERATURE_BUNDLE_K`, `ORION_LITERATURE_MIN_RANKED`, `ORION_LITERATURE_RANK_MIN_SCORE_RELAXED` |
+| **Recency** | Policy helpers in `year_policy.py` (window and min year exposed in results) |
+| **Pinecone / memory** | `PINECONE_API_KEY`, `PINECONE_INDEX_NAME`, `ORION_MEMORY_SCOPE`, `ORION_USER_ID`, embedding flags |
+| **vNext cache** | `ORION_DISABLE_VNEXT_CACHE` |
+| **Semantic alignment** | `ORION_SEMANTIC_ALIGNMENT_MIN` |
+| **RL gate** | `ORION_RL_LIT_MIN_PAPERS`, `ORION_RL_LIT_MIN_PAPERS_WEAK_TOPIC`, `ORION_RL_CONFIDENCE_MIN` |
+| **Execution gate** | `ORION_GATE_MIN_REFS`, `ORION_HALT_ON_GATE_FAILURE`, `ORION_GATE_MIN_HALT_REFS` |
+| **Sandbox / compute** | `ORION_AGENT_MEMORY_SANDBOX`, `ORION_COMPUTE_SAVER`, `ORION_DEBATE_SKIP_ALIGNMENT` |
+| **Contradictions** | `ORION_CONTRADICTION_LOG_THRESHOLD` |
+| **Planner / report toggles** | `ORION_ENABLE_PLAN_REFINEMENT`, `ORION_ENABLE_REPORT_REFINEMENT`, `ORION_ENABLE_SECTION_SELF_REPAIR`, … |
+| **Performance** | `ORION_MAX_CONCURRENT_AGENTS`, `ORION_CPU_WORKERS`, `ORION_USE_PROCESS_POOL`, … |
+| **n8n** | `ORION_N8N_WEBHOOK_URL` |
+| **Logging** | `ORION_LOG_LEVEL` |
+
+Exact defaults and behavior are defined in the corresponding Python modules.
+
+---
+
+## 14. Setup and run commands
+
+### Dependencies
+
+```bash
+pip install -r requirements.txt
 ```
 
-### 3) Configure n8n webhook (optional/custom)
+For edge environments, pin **transformers** to a range compatible with your `sentence-transformers` install (see [Known issues](#15-known-issues-and-compatibility)). Install **`langgraph`** separately if you rely on the legacy LangGraph coordinator (`main.py` / `run_test.py`).
 
-Set `ORION_N8N_WEBHOOK_URL` in `.env` for your n8n endpoint.
+### Configure `.env`
 
-Default configured endpoint:
+Create `.env` in the project root with at least **Gemini** and, if used, **Pinecone** and **Semantic Scholar** variables. Do not commit `.env`.
 
-```env
-ORION_N8N_WEBHOOK_URL=http://localhost:5678/webhook-test/research-trigger
+### Recommended: Streamlit + vNext
+
+```bash
+streamlit run app.py
 ```
 
-## Run Modes
+### vNext from CLI (if `__main__` block present)
 
-- Interactive mode:
+```bash
+python orion_vnext_system.py --help
+```
+
+### Legacy interactive
 
 ```bash
 python main.py
-```
-
-- Interactive mode without n8n stage:
-
-```bash
 python main.py --no-n8n
 ```
 
-- Dedicated no-n8n runner:
-
-```bash
-python run_without_n8n.py --topic "your topic"
-```
-
-- HTTP server mode:
+### HTTP server
 
 ```bash
 python orion_server.py --host 127.0.0.1 --port 8000
 ```
 
-By default, server mode runs with n8n disabled. To allow n8n calls, start with:
-
-```bash
-python orion_server.py --allow-n8n
-```
-
-- Server health check:
-
-```bash
-curl http://127.0.0.1:8000/health
-```
-
-- Server research endpoint:
-
-```bash
-curl -X POST http://127.0.0.1:8000/run-research -H "Content-Type: application/json" -d '{"topic":"AI-based urban flood forecasting with meteorological data","strict_domain_lock":true,"use_n8n":false}'
-```
-
-- Public URL example (ngrok):
-
-```bash
-curl -X POST https://cc96-2409-40f4-a9-4d9-9570-5813-a254-bc7f.ngrok-free.app/run-research -H "Content-Type: application/json" -d '{"topic":"AI-based urban flood forecasting with meteorological data","strict_domain_lock":true,"use_n8n":false}'
-```
-
-- Pinecone roundtrip smoke check:
-
-```bash
-python run_with_pinecone_check.py
-```
-
-- Automated test mode:
-
-```bash
-python run_test.py
-```
-
-- Health check mode:
+### Health and tests
 
 ```bash
 python health_check.py
+python run_test.py          # LangGraph pipeline smoke
+python validate_integration.py
 ```
 
-- Demo/simulation mode:
+---
 
-```bash
-python demo.py
-```
+## 15. Known issues and compatibility
 
-## Issues Addressed
+- **`google-generativeai`** may emit deprecation notices; migrating to **`google.genai`** is a future cleanup.
+- **Transformers** version band: avoid bleeding-edge dev releases that break `sentence-transformers` (see older README notes; pin compatible versions in production).
+- **`langgraph`** is required for the **full** LangGraph coordinator; vNext path does not depend on it for the Streamlit default flow.
+- **`memmory/`** directory name is **intentional** for import compatibility.
+- External services (S2 rate limits, OpenAlex polite pool, Pinecone quota) affect retrieval richness; the UI surfaces warnings when literature is thin.
 
-This repository now addresses the major integration and runtime issues:
+---
 
-- Fixed broken module wiring between entrypoint, coordinator, and agent functions
-- Fixed import path mismatch for memory package (`memmory` usage)
-- Replaced missing/undefined function flows with compatible wrappers
-- Implemented missing report generator so pipeline can finish successfully
-- Added robust n8n error handling (timeouts, connection errors, safe fallback)
-- Centralized Gemini calling behavior to avoid key/config mismatch across agents
-- Added safer runtime handling in `main.py` for input and execution errors
-- Added optional memory fallback so pipeline continues even if memory deps are unavailable
+## 16. Security
 
-## Reliability Notes
+- **`.env` is gitignored** — do not commit API keys, webhook secrets, or Pinecone keys.
+- Rotate any key that was ever pasted into a chat log or committed by mistake.
 
-- n8n failures do not crash the pipeline; they are logged and execution continues
-- Retry wrappers are used for critical agent stages
-- Health checks validate environment, imports, and webhook reachability
+---
 
-## Security Note
+## 17. License
 
-- `.env` is ignored via `.gitignore`
-- Do not commit API keys or secrets to source control
+See **`LICENSE`** in the repository root.
 
-## Recommended First Run
+---
 
-```bash
-python health_check.py
-python main.py
-```
+## Additional documentation
 
-## License
-
-See `LICENSE`.
+Older focused docs (if still present in the tree) may describe the **auto-consistency release gate** in detail; they complement but do not replace the **vNext + task-native** behavior documented above. When in doubt, **trust the code paths** in `orion_vnext_system.py`, `orion_strict_mode.py`, `agents/scientific_intelligence.py`, `agents/planner_agent.py`, and `report/report_generator.py`.

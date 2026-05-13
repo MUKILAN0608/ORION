@@ -1,20 +1,18 @@
 import asyncio
 import html
 import json
+import re
 import sys
 import traceback
 from datetime import datetime
+from typing import Any, Dict, List, Tuple
 
 import altair as alt
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
 import streamlit as st
 from streamlit.runtime.scriptrunner import get_script_run_ctx
 
-from config.agent_work_guide import build_agent_work_guide_text
-from config.domain_requirements import build_domain_requirements_brief
-from config.system_status import build_combined_constraints_profile
 from orion_vnext_system import run_orion_vnext
 
 
@@ -24,14 +22,11 @@ if get_script_run_ctx() is None:
 
 
 st.set_page_config(
-    page_title="ORION Research Demo",
-    page_icon="🧠",
+    page_title="ORION vNext",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
 
-# Sidebar removed visually: Streamlit keeps a sidebar region for API compatibility; CSS strips it entirely.
-# All former sidebar controls remain under **System controls** below.
 st.markdown(
     """
     <style>
@@ -76,34 +71,12 @@ st.markdown(
 )
 
 
-@st.cache_data(show_spinner=False, ttl=600)
-def cached_domain_requirements(topic: str) -> str:
-    return build_domain_requirements_brief(topic)
-
-
-@st.cache_data(show_spinner=False, ttl=600)
-def cached_combined_profile(topic: str, constraints: str) -> str:
-    domain_text = build_domain_requirements_brief(topic)
-    combined = build_combined_constraints_profile(constraints_text=constraints, domain_requirements_text=domain_text)
-    lines = ["Combined Research Profile"]
-    lines.append("")
-    lines.append("Constraints:")
-    lines.extend([f"- {item}" for item in combined.get("constraints", [])])
-    lines.append("")
-    lines.append("Domain Requirements:")
-    lines.extend([f"- {item}" for item in combined.get("domain_requirements", [])])
-    return "\n".join(lines)
-
-
-@st.cache_data(show_spinner=False, ttl=120)
-def cached_agent_guide() -> str:
-    return build_agent_work_guide_text()
-
-
 @st.cache_data(show_spinner=False, ttl=120)
 def refs_to_dataframe(refs: list) -> pd.DataFrame:
     if not refs:
-        return pd.DataFrame(columns=["Title", "Year", "Citations", "Relevance Score", "Methodology", "Benchmark Importance", "Domain Alignment", "URL"])
+        return pd.DataFrame(
+            columns=["Title", "Year", "Citations", "Relevance Score", "Methodology", "Benchmark Importance", "Domain Alignment", "URL"]
+        )
     rows = []
     for ref in refs:
         title = ref.get("title", "Unknown")
@@ -126,7 +99,7 @@ def refs_to_dataframe(refs: list) -> pd.DataFrame:
                 "Year": year,
                 "Citations": citations,
                 "Relevance Score": rel,
-                "Methodology": ref.get("methodology") or "Time-series / Spatiotemporal",
+                "Methodology": ref.get("methodology") or "",
                 "Benchmark Importance": ref.get("benchmark_importance")
                 or ("High" if citations >= 100 else "Medium" if citations >= 25 else "Emerging"),
                 "Domain Alignment": domain_align,
@@ -136,319 +109,251 @@ def refs_to_dataframe(refs: list) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def _safe_metric_score(value: float, max_scale: float = 1.0) -> str:
-    pct = int(max(0, min(100, (value / max_scale) * 100)))
-    return f"{pct}%"
+def _split_h2_sections(markdown_text: str) -> List[Tuple[str, str]]:
+    """Split markdown on level-2 headings (## ) into (title, body) pairs."""
+    text = markdown_text or ""
+    if not text.strip():
+        return []
+    parts = re.split(r"\n(?=## [^#])", text)
+    out: List[Tuple[str, str]] = []
+    for block in parts:
+        block = block.strip()
+        if not block:
+            continue
+        lines = block.splitlines()
+        if lines[0].startswith("## "):
+            title = lines[0][3:].strip()
+            body = "\n".join(lines[1:]).strip()
+        else:
+            title = "Preamble"
+            body = block
+        out.append((title, body))
+    return out
 
 
-def _slice_report_between(full_report: str, start_marker: str, end_marker: str) -> str:
-    """Extract a contiguous slice of the formatted report between two numbered headings."""
-    if not full_report or not start_marker:
-        return ""
-    start_idx = full_report.find(start_marker)
-    if start_idx < 0:
-        return ""
-    if not end_marker:
-        return full_report[start_idx:].strip()
-    end_idx = full_report.find(end_marker, start_idx + len(start_marker))
-    if end_idx < 0:
-        return full_report[start_idx:].strip()
-    return full_report[start_idx:end_idx].strip()
+def _literature_trends_df(lit_intel: Dict[str, Any]) -> pd.DataFrame:
+    rows = lit_intel.get("year_trend_counts") or []
+    if isinstance(rows, list) and rows:
+        return pd.DataFrame(rows)
+    return pd.DataFrame(columns=["year", "count"])
 
 
-st.title("ORION Research Intelligence Demo")
-st.caption("Evidence-grounded autonomous scientific reasoning report generator")
+st.title("ORION vNext")
+st.caption("Outputs below refresh only after each run; nothing here is a fixed demo narrative.")
 
-st.subheader("System controls")
-rs1, rs2, rs3 = st.columns([1, 1, 1])
-with rs1:
+st.subheader("Controls")
+c1, c2, c3 = st.columns([1, 1, 1])
+with c1:
     strict_domain_lock = st.toggle("Strict domain lock", value=True)
-with rs2:
-    agent_mode = st.selectbox("Research mode", options=["hybrid", "normal", "powerful"], index=0)
-with rs3:
+with c2:
+    agent_mode = st.selectbox("Agent mode", options=["hybrid", "normal", "powerful"], index=0)
+with c3:
     show_raw_json = st.toggle("Show raw JSON", value=False)
 
-st.subheader("Research inputs")
-st.caption("Enter your topic and constraints, then press **Run ORION** to execute the full analysis pipeline.")
-topic = st.text_area(
-    "Research problem / topic",
-    value="AI-based urban flood forecasting with meteorological data",
-    height=120,
-    label_visibility="visible",
-)
-
-constraints = st.text_area(
-    "Research constraints",
-    value="Low compute, real-time prediction, public datasets only",
-    height=90,
-)
-
-with st.expander("Agent work guide (what each agent category does)"):
-    st.code(cached_agent_guide(), language="text")
+st.subheader("Inputs")
+topic = st.text_area("Research topic / mission", value="", height=110, placeholder="Describe the scientific question or objective.")
+constraints = st.text_area("Constraints (comma-separated optional)", value="", height=80, placeholder="e.g. low compute, public data only")
 
 if "last_result" not in st.session_state:
     st.session_state.last_result = None
 
 with st.form("run_orion_form", clear_on_submit=False):
-    st.caption(
-        "This button runs ORION end-to-end: routing → Semantic Scholar evidence → ranking → "
-        "gap/novelty → specialist reasoning → plan/evaluation → formatted scientific report."
-    )
-    submitted = st.form_submit_button("Run ORION — fetch & analyze", type="primary")
+    submitted = st.form_submit_button("Run pipeline", type="primary")
 
 if submitted:
-    if not topic.strip():
-        st.error("Please enter a research topic.")
+    if not (topic or "").strip():
+        st.error("Enter a research topic.")
     else:
         started_at = datetime.now()
-        with st.spinner("Running ORION full integration pipeline..."):
+        with st.spinner("Running ORION vNext…"):
             try:
                 result = asyncio.run(
                     run_orion_vnext(
-                        topic=topic.strip(),
+                        topic=(topic or "").strip(),
                         user_id="",
                         strict_domain_lock=strict_domain_lock,
                         agent_mode=agent_mode,
                         selected_domains=[],
-                        constraints=constraints.strip(),
+                        constraints=(constraints or "").strip(),
                         goals="",
                     )
                 )
                 st.session_state.last_result = result
-                elapsed = datetime.now() - started_at
-                st.success(f"Completed in {elapsed}.")
+                st.success(f"Finished in {datetime.now() - started_at}.")
             except Exception as exc:
                 st.error(f"Run failed: {exc}")
                 st.code(traceback.format_exc(), language="text")
 
-if st.session_state.last_result:
-    result = st.session_state.last_result
-    refs_df = refs_to_dataframe(result.get("ranked_references", result.get("literature_references", [])))
-    filtered_df = refs_df
+if not st.session_state.last_result:
+    st.info("Run the pipeline to populate this dashboard.")
+else:
+    result: Dict[str, Any] = st.session_state.last_result
+    refs_raw = result.get("ranked_references") or result.get("literature_references") or []
+    refs_df = refs_to_dataframe(refs_raw)
+    profiling = result.get("profiling") or {}
+    stages = profiling.get("stage_seconds") or {}
+    total_s = stages.get("total")
+    lit_intel = result.get("literature_intelligence") or {}
+    bench = result.get("benchmark_intelligence") or {}
+    warnings = result.get("research_pipeline_warnings") or []
+    recency = result.get("literature_recency_policy") or {}
+    combined = result.get("combined_constraints_profile") or {}
 
-    profiling = result.get("profiling", {}) or {}
-    stages = profiling.get("stage_seconds", {}) or {}
-    benchmark_intel = result.get("benchmark_intelligence", {}) or {}
+    st.markdown("## Run snapshot")
+    m1, m2, m3, m4 = st.columns(4)
+    with m1:
+        st.metric("Retrieved references (this run)", int(len(refs_raw)))
+    with m2:
+        st.metric("Total runtime (s)", f"{float(total_s):.2f}" if total_s is not None else "—")
+    with m3:
+        sat = lit_intel.get("research_saturation_estimate")
+        st.metric("Saturation estimate (literature intel)", sat if sat is not None else "—")
+    with m4:
+        st.metric("Pipeline warnings", len(warnings))
 
-    st.markdown("## ORION vNext Scientific Intelligence Dashboard")
-    top_col1, top_col2, top_col3, top_col4 = st.columns(4)
-    scientific_depth = min(1.0, 0.55 + 0.35 * float(bool(result.get("novelty_validation"))))
-    novelty_score = 0.71 if result.get("novelty_validation") else 0.45
-    benchmark_quality = 0.8 if benchmark_intel.get("mandatory_baselines") else 0.5
-    pub_ready = 0.82 if result.get("publication_readiness") else 0.5
-    with top_col1:
-        st.metric("Scientific Depth Score", _safe_metric_score(scientific_depth))
-    with top_col2:
-        st.metric("Novelty Score", _safe_metric_score(novelty_score))
-    with top_col3:
-        st.metric("Benchmark Quality", _safe_metric_score(benchmark_quality))
-    with top_col4:
-        st.metric("Publication Readiness", _safe_metric_score(pub_ready))
+    if warnings:
+        with st.expander("Pipeline warnings", expanded=True):
+            for w in warnings:
+                st.write(f"- {w}")
 
-    progress_cols = st.columns(3)
-    progress_cols[0].progress(int(100 * benchmark_quality), text="Benchmark Coverage")
-    progress_cols[1].progress(int(100 * scientific_depth), text="Explainability Confidence")
-    progress_cols[2].progress(int(100 * min(1.0, 0.5 + 0.5 * (1.0 if filtered_df.shape[0] >= 40 else filtered_df.shape[0] / 40.0))), text="Literature Relevance")
+    pc1, pc2, pc3 = st.columns(3)
+    n_refs = max(1, len(refs_raw))
+    pc1.progress(min(1.0, n_refs / 40.0), text="Reference volume (normalized to 40)")
+    sat_f = float(lit_intel.get("research_saturation_estimate") or 0.0)
+    pc2.progress(min(1.0, max(0.0, 1.0 - sat_f)), text="Diversity proxy (1 − saturation)")
+    bl = bench.get("mandatory_baselines") or []
+    pc3.progress(min(1.0, len(bl) / 8.0), text="Baseline list length (normalized to 8)")
 
     tabs = st.tabs(
         [
-            "Executive Summary",
-            "Literature Intelligence",
-            "Methodology",
-            "Experimental Design",
-            "Benchmark Intelligence",
-            "Explainability",
-            "Failure Diagnostics",
-            "Multi-Agent Reasoning",
-            "Publication Readiness",
-            "System Limitations",
-            "Future Work",
+            "Executive summary & mission",
+            "Literature",
+            "Synthesis & governor report",
+            "Runtime",
+            "Benchmarks",
+            "Explainability & diagnostics",
+            "Agents & council",
+            "Publication",
+            "Constraints profile",
+            "Recency policy & raw fields",
         ]
     )
 
     with tabs[0]:
-        st.markdown(result.get("executive_summary", "Not available"))
-        st.markdown("### Mission Overview")
-        st.code(result.get("mission", "Not available"), language="text")
-        st.markdown("### Active Domains & Agents")
-        st.write(result.get("selected_domains", []))
-        st.write(result.get("routed_domain_agents", []))
+        st.markdown(result.get("executive_summary") or "_No executive summary._")
+        st.markdown("### Mission")
+        st.code(result.get("mission") or "", language="text")
+        st.markdown("### Goals")
+        st.code(str(result.get("goals") or ""), language="text")
+        st.markdown("### Routed agents")
+        st.write(result.get("routed_domain_agents") or [])
+        st.markdown("### Selected domains")
+        st.write(result.get("selected_domains") or [])
 
     with tabs[1]:
-        st.markdown("### Retrieved Research Papers (Recent 5 Years)")
-        if filtered_df.empty:
+        policy = recency if isinstance(recency, dict) else {}
+        st.caption(
+            f"Recency policy from run: min year ≥ {policy.get('min_publication_year', '—')} "
+            f"(window {policy.get('year_window', '—')} years)."
+        )
+        if refs_df.empty:
             st.info(
-                "No paper rows for this run. Check network access to Semantic Scholar and arXiv, "
-                "optional SEMANTIC_SCHOLAR_API_KEY, and ORION_LITERATURE_TIER1 / ORION_LITERATURE_TIER3."
+                "No reference rows. Check logs (`literature_retrieval metrics=`), OpenAlex mailto / git email, "
+                "Semantic Scholar (403 may mean invalid API key — ORION can retry without key), arXiv, and tier flags."
             )
-        st.dataframe(filtered_df, use_container_width=True, hide_index=True)
-        if not filtered_df.empty:
-            yearly = filtered_df.copy()
-            yearly["Year"] = pd.to_numeric(yearly["Year"], errors="coerce")
-            yearly = yearly.dropna(subset=["Year"])
-            if not yearly.empty:
-                trend = yearly.groupby("Year", as_index=False)["Citations"].sum()
-                st.altair_chart(
-                    alt.Chart(trend).mark_line(point=True).encode(
-                        x="Year:Q",
-                        y="Citations:Q",
-                        tooltip=["Year", "Citations"],
-                    ).properties(height=280),
-                    use_container_width=True,
-                )
-        st.markdown("### Literature Trends")
-        st.write(["Spatiotemporal forecasting growth", "Hybrid physics-ML trend", "Transformer + graph integration trend"])
-        lit_intel = result.get("literature_intelligence", {}) or {}
-        with st.expander("Literature Intelligence Signals", expanded=True):
-            st.write("Dominant Architectures:", lit_intel.get("dominant_architectures", []))
-            st.write("Research Saturation Estimate:", lit_intel.get("research_saturation_estimate", "NA"))
-            st.write("Oversaturated Methodologies:", lit_intel.get("oversaturated_methodologies", []))
-            st.write("Benchmark Weaknesses:", lit_intel.get("benchmark_weaknesses", []))
-            st.write("Unexplored Gaps:", lit_intel.get("unexplored_gaps", []))
+        st.dataframe(refs_df, use_container_width=True, hide_index=True)
+        trend_df = _literature_trends_df(lit_intel if isinstance(lit_intel, dict) else {})
+        if not trend_df.empty:
+            st.markdown("### Citations by publication year (from ranked metadata)")
+            st.altair_chart(
+                alt.Chart(trend_df).mark_bar().encode(x="year:O", y="count:Q", tooltip=["year", "count"]).properties(height=260),
+                use_container_width=True,
+            )
+        st.markdown("### Literature intelligence (JSON)")
+        st.json(lit_intel if isinstance(lit_intel, dict) else {})
 
     with tabs[2]:
-        formatted = result.get("formatted_report") or result.get("final_report") or ""
-        st.markdown(
-            """
-### How ORION builds the methodology (this run)
-
-1. **Mission & routing** — Infer domain agents from your topic and constraints; optional strict domain lock reduces cross-domain drift.
-2. **Evidence** — Semantic Scholar retrieval → relevance ranking → benchmark framing → gap and novelty checks.
-3. **Reasoning** — Specialist agents (citation, trends, graph-style retrieval context) plus debate/consensus synthesis.
-4. **Plan** — Experimental plan aligned to constraints; evaluated and reflected; integrity pass; optional self-critique revision.
-5. **Output** — Sections below are sliced directly from your generated report so methodology matches this topic (not a generic stub).
-            """.strip()
-        )
-        hyp_reason = _slice_report_between(formatted, "6. Hypothesis & Reasoning Framework", "7. Methodological Framework")
-        method_core = _slice_report_between(formatted, "7. Methodological Framework", "8. Experimental Design")
-        st.markdown("#### Hypothesis & reasoning framework")
-        if hyp_reason:
-            st.markdown(f"<pre style='white-space:pre-wrap;font-size:0.95rem;'>{html.escape(hyp_reason)}</pre>", unsafe_allow_html=True)
-        else:
-            st.info("Run completed before this section was available; rerun after a full pipeline success.")
-
-        st.markdown("#### Core methodological framework")
-        if method_core:
-            st.markdown(f"<pre style='white-space:pre-wrap;font-size:0.95rem;'>{html.escape(method_core)}</pre>", unsafe_allow_html=True)
-        else:
-            st.warning("Could not locate section **7. Methodological Framework** in the formatted report.")
-
-        with st.expander("Semantic consistency (quantum-inspired signal)", expanded=False):
+        formatted = (result.get("structured_synthesis") or result.get("formatted_report") or "").strip()
+        final_rep = (result.get("final_report") or "").strip()
+        st.markdown("### Research proposal (ORION schema)")
+        rp = (result.get("research_proposal_markdown") or "").strip()
+        if rp:
             st.markdown(
-                f"<pre style='white-space:pre-wrap;'>{html.escape(result.get('semantic_consistency_signal', 'Not available'))}</pre>",
+                f"<pre style='white-space:pre-wrap;font-size:0.92rem;'>{html.escape(rp[:80000])}</pre>",
                 unsafe_allow_html=True,
             )
-
-        with st.expander("Full report sections 1–7 (reference)", expanded=False):
-            st.markdown(
-                f"<pre style='white-space:pre-wrap;font-size:0.9rem;'>{html.escape(_slice_report_between(formatted, '1. Mission Overview', '8. Experimental Design'))}</pre>",
-                unsafe_allow_html=True,
-            )
+        else:
+            st.caption("No `research_proposal_markdown` in this result (re-run pipeline with current ORION).")
+        st.markdown("### Structured synthesis (dynamic)")
+        if formatted:
+            st.markdown(f"<pre style='white-space:pre-wrap;font-size:0.92rem;'>{html.escape(formatted)}</pre>", unsafe_allow_html=True)
+        else:
+            st.info("No structured synthesis in this result payload.")
+        st.markdown("### Governor / primary report")
+        if final_rep:
+            st.markdown(f"<pre style='white-space:pre-wrap;font-size:0.92rem;'>{html.escape(final_rep[:50000])}</pre>", unsafe_allow_html=True)
+        else:
+            st.info("No final report text.")
+        sections = _split_h2_sections(formatted)
+        if len(sections) > 1:
+            st.markdown("### Browse structured sections (H2)")
+            titles = [s[0] for s in sections]
+            pick = st.selectbox("Section", titles, index=min(len(titles) - 1, 0))
+            for title, body in sections:
+                if title == pick:
+                    st.markdown(f"<pre style='white-space:pre-wrap;font-size:0.9rem;'>{html.escape(body[:30000])}</pre>", unsafe_allow_html=True)
+                    break
 
     with tabs[3]:
-        st.markdown("### Runtime Metrics")
-        stage_df = pd.DataFrame(
-            [{"Component": k, "Execution Time (s)": v} for k, v in stages.items() if k != "total"]
-        )
+        stage_df = pd.DataFrame([{"Component": k, "Seconds": v} for k, v in stages.items()])
         st.dataframe(stage_df, use_container_width=True, hide_index=True)
-        if not stage_df.empty:
-            fig = px.bar(stage_df, x="Component", y="Execution Time (s)", title="Pipeline Runtime by Component")
+        if not stage_df.empty and "Seconds" in stage_df.columns:
+            fig = px.bar(stage_df, x="Component", y="Seconds", title="Stage timings (this run)")
             st.plotly_chart(fig, use_container_width=True)
+        st.json({"memory_mb": profiling.get("memory_mb"), "cpu_percent": profiling.get("cpu_percent"), "api_latency": profiling.get("api_latency_seconds")})
 
     with tabs[4]:
-        st.markdown("### Baseline Comparison")
-        baselines = benchmark_intel.get("mandatory_baselines", [])
-        if baselines:
-            baseline_df = pd.DataFrame(
-                {
-                    "Baseline": baselines,
-                    "Strength": ["Strong temporal structure", "Spatial-temporal dynamics", "Long-horizon context", "Physical consistency", "Sequence robustness"][: len(baselines)],
-                    "Weakness": ["Extreme-event weakness", "Compute cost", "Data hunger", "Rigid assumptions", "Potential overfit"][: len(baselines)],
-                }
-            )
-            st.dataframe(baseline_df, use_container_width=True, hide_index=True)
-            radar = go.Figure()
-            radar.add_trace(
-                go.Scatterpolar(
-                    r=[78, 74, 72, 69, 75][: len(baselines)],
-                    theta=baselines,
-                    fill="toself",
-                    name="Expected Comparative Strength",
-                )
-            )
-            radar.update_layout(polar=dict(radialaxis=dict(visible=True, range=[0, 100])), showlegend=False)
-            st.plotly_chart(radar, use_container_width=True)
-        st.markdown("### Benchmark Risks")
-        st.write(benchmark_intel.get("benchmark_risks", []))
+        st.markdown("### Mandatory baselines (from run)")
+        st.write(bench.get("mandatory_baselines") or [])
+        st.markdown("### Benchmark risks (from run)")
+        st.write(bench.get("benchmark_risks") or [])
 
     with tabs[5]:
-        st.markdown("### Explainability Trace")
-        st.code(result.get("explainability_trace", "Not available"), language="text")
-        st.markdown("### Feature Influence (Indicative)")
-        feat_df = pd.DataFrame(
-            {
-                "Feature": ["Rainfall", "Soil Moisture", "River Level", "Temperature", "Topography"],
-                "Influence": [0.31, 0.24, 0.20, 0.13, 0.12],
-            }
-        )
-        st.altair_chart(
-            alt.Chart(feat_df).mark_bar().encode(x="Influence:Q", y=alt.Y("Feature:N", sort="-x")),
-            use_container_width=True,
-        )
+        st.markdown("### Semantic consistency")
+        st.code(result.get("semantic_consistency_signal") or "", language="text")
+        st.markdown("### Explainability trace")
+        st.code(result.get("explainability_trace") or "", language="text")
+        st.markdown("### Failure diagnostics")
+        st.code(result.get("failure_diagnostics") or "", language="text")
 
     with tabs[6]:
-        st.markdown("### Failure Diagnostics")
-        st.code(result.get("failure_diagnostics", "Not available"), language="text")
-        risk_df = pd.DataFrame(
-            {
-                "Risk Type": ["Extreme Event", "Sensor Corruption", "Distribution Shift", "Latency Breach"],
-                "Severity": [0.88, 0.71, 0.79, 0.63],
-            }
-        )
-        fig_risk = px.imshow([risk_df["Severity"].tolist()], x=risk_df["Risk Type"], y=["Risk Heatmap"], color_continuous_scale="Reds")
-        st.plotly_chart(fig_risk, use_container_width=True)
+        st.markdown("### Scientific council")
+        st.code(result.get("scientific_council") or "", language="text")
+        st.markdown("### Integrity")
+        st.code(result.get("integrity_report") or "", language="text")
+        st.markdown("### Hallucination prevention")
+        st.code(result.get("hallucination_report") or "", language="text")
 
     with tabs[7]:
-        st.markdown("### Agent Debate & Consensus")
-        consensus_text = (result.get("integrity_report", "") + "\n" + result.get("hallucination_report", "")).strip()
-        st.code(consensus_text[:2500] if consensus_text else "Consensus not available", language="text")
-        agent_df = pd.DataFrame(
-            {
-                "Agent": ["Literature Agent", "Gap Agent", "Benchmark Agent", "Integrity Agent"],
-                "Confidence": [0.82, 0.78, 0.74, 0.80],
-            }
-        )
-        st.dataframe(agent_df, use_container_width=True, hide_index=True)
-        fig_conf = px.bar(agent_df, x="Agent", y="Confidence", range_y=[0, 1], title="Agent Confidence Voting")
-        st.plotly_chart(fig_conf, use_container_width=True)
+        st.markdown(result.get("publication_readiness") or "_No publication readiness text._")
+        st.markdown("### Venue / index recommendations")
+        st.markdown(result.get("scopus_recommendations") or "_None._")
+        st.markdown("### Impact estimate")
+        st.markdown(result.get("impact_estimate") or "_None._")
+        st.markdown("### Novelty validation (text)")
+        st.code(result.get("novelty_validation") or "", language="text")
 
     with tabs[8]:
-        st.markdown("### Publication Readiness Assessment")
-        st.markdown(result.get("publication_readiness", "Not available"))
-        st.markdown("### Venue Recommendations")
-        st.markdown(result.get("scopus_recommendations", "Not available"))
-        st.markdown("### Impact Estimate")
-        st.markdown(result.get("impact_estimate", "Not available"))
+        if isinstance(combined, dict):
+            st.json(combined)
+        else:
+            st.write(combined)
 
     with tabs[9]:
-        st.markdown("### Identified Limitations")
-        st.warning("Critical: literature grounding can degrade under API rate limits.")
-        st.warning("Moderate: novelty confidence still depends on retrieval quality.")
-        st.info("Minor: compute constraints may reduce hypothesis breadth.")
-
-    with tabs[10]:
-        st.markdown("### Continuation Roadmap")
-        st.write(
-            [
-                "Priority 1: literature intelligence refinement",
-                "Priority 2: autonomous self-correction loops",
-                "Priority 3: collaborative multi-agent reasoning",
-                "Priority 4: failure diagnostics and robustness analysis",
-                "Priority 5: runtime and retrieval optimization",
-            ]
-        )
-        st.code(result.get("formatted_report", result.get("final_report", "Not available")), language="text")
+        st.json(recency if isinstance(recency, dict) else {})
+        with st.expander("Full `literature_intelligence`"):
+            st.json(lit_intel if isinstance(lit_intel, dict) else {})
 
     if show_raw_json:
-        st.subheader("Raw JSON")
+        st.subheader("Raw result JSON")
         st.code(json.dumps(result, indent=2, ensure_ascii=True), language="json")

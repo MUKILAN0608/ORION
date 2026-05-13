@@ -4,10 +4,11 @@ import concurrent.futures
 import json
 import logging
 import os
+import random
 import re
 import time
 import tracemalloc
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from agents.evaluation_agent import evaluate_detailed
@@ -18,10 +19,12 @@ from agents.planner_agent import create_plan
 from agents.quantum_nlp_impl import analyze_quantum_semantics
 from agents.reflection_agent import reflect
 from agents.scientific_intelligence import (
+    apply_rl_literature_gate,
     build_literature_intelligence,
     build_benchmark_intelligence,
     build_explainability_trace,
     build_failure_diagnostics,
+    build_ontology_alignment_summary,
     detect_rl_necessity,
     enforce_domain_relevance,
     rank_literature_relevance,
@@ -34,10 +37,15 @@ from config.domain_requirements import build_domain_requirements_brief
 from config.system_status import build_combined_constraints_profile
 from gemini_client import ask_gemini
 from integrations.literature.orchestrator import retrieve_evidence_bundle
+from integrations.literature.year_policy import literature_year_window, min_publication_year
 from integrations.semantic_scholar_client import build_semantic_scholar_brief, get_semantic_scholar_evidence
 from integrations.semantic_scholar_client import get_recent_semantic_scholar_evidence
 from memmory.vector_store import retrieve_context, store_research_cycle
+from orion_strict_mode import task_invokes_canonical_forecast_math
+from report.dynamic_vnext_report import build_dynamic_vnext_report
+from report.research_proposal_format import build_research_proposal_markdown
 from report.report_generator import generate_report, run_final_research_governor
+from scientific_memory_ledger import append_contradiction_event
 
 
 _LOG_LEVEL = os.getenv("ORION_LOG_LEVEL", "INFO").upper()
@@ -54,7 +62,13 @@ _RETRIEVAL_CACHE: Dict[str, str] = {}
 
 def _semantic_scholar_refs_bundle(topic: str) -> Dict[str, Any]:
     """Blocking helper: recent SS refs with fallback merge + title dedupe (runs in thread pool)."""
-    refs_payload = get_recent_semantic_scholar_evidence(topic=topic, target_count=50, year_window=5)
+    start_offset = 0
+    if os.getenv("ORION_STOCHASTIC_RETRIEVAL", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        start_offset = int(random.choice([0, 20, 40]))
+    year_window = max(1, int(os.getenv("ORION_LITERATURE_YEAR_WINDOW", "5")))
+    refs_payload = get_recent_semantic_scholar_evidence(
+        topic=topic, target_count=50, year_window=year_window, start_offset=start_offset
+    )
     refs = list(refs_payload.get("references", []))
     if len(refs) < 40:
         fallback = get_semantic_scholar_evidence(topic=topic, limit=20)
@@ -170,6 +184,8 @@ class OrionVNextState:
     impact_estimate: str = ""
     final_report: str = ""
     profiling: Optional[Dict[str, Any]] = None
+    scientific_council: str = ""
+    research_pipeline_warnings: List[str] = field(default_factory=list)
 
 
 def _derive_objective(topic: str, constraints: str) -> str:
@@ -180,6 +196,48 @@ def _derive_objective(topic: str, constraints: str) -> str:
     return (
         f"Develop a scientifically rigorous and operationally realistic research plan for: {t}, "
         f"while satisfying constraints: {c}."
+    )
+
+
+def _execution_gate_goal_prefix(state: OrionVNextState, topic: str) -> str:
+    parts: List[str] = []
+    n = len(state.ranked_references or [])
+    min_refs = int(os.getenv("ORION_GATE_MIN_REFS", "5"))
+    if n < min_refs:
+        parts.append(
+            f"[EXECUTION_GATE] Ranked references={n} (advisory minimum {min_refs}). "
+            "Frame claims conservatively; flag evidence insufficiency explicitly."
+        )
+    rg = state.rl_gate or {}
+    if rg.get("rl_evidence") and not rg.get("literature_justified", True):
+        parts.append(
+            "[EXECUTION_GATE] RL was not literature-justified for this run. "
+            "Do not present PPO/RL as the primary methodology."
+        )
+    if parts:
+        return "\n\n".join(parts) + "\n\n"
+    return ""
+
+
+def _halt_final_synthesis(state: OrionVNextState) -> bool:
+    if os.getenv("ORION_HALT_ON_GATE_FAILURE", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        return False
+    n = len(state.ranked_references or [])
+    thr = int(os.getenv("ORION_GATE_MIN_HALT_REFS", "3"))
+    return n < thr
+
+
+def _halt_report_markdown(topic: str, state: OrionVNextState) -> str:
+    n = len(state.ranked_references or [])
+    thr = os.getenv("ORION_GATE_MIN_HALT_REFS", "3")
+    return (
+        "# ORION — synthesis halted (execution gate)\n\n"
+        "Final narrative synthesis was blocked because ranked literature fell below the configured threshold.\n\n"
+        f"- **Topic:** {topic}\n"
+        f"- **Ranked references:** {n}\n"
+        f"- **Threshold (ORION_GATE_MIN_HALT_REFS):** {thr}\n\n"
+        "Recommended actions: refine retrieval, adjust ORION_LITERATURE_MIN_RANKED / ranking thresholds if appropriate, "
+        "or narrow the mission so domain-specific queries return enough independent papers.\n"
     )
 
 
@@ -340,18 +398,55 @@ class OrionVNextSystem:
         return any(token in text for token in triggers)
 
     @staticmethod
-    def _sanitize_forced_rl(text: str, rl_required: bool) -> str:
+    def _sandbox_context(topic: str, context: str) -> str:
+        if os.getenv("ORION_AGENT_MEMORY_SANDBOX", "true").strip().lower() in {"0", "false", "no", "off"}:
+            return context or ""
+        head = (
+            "ORION_AGENT_MEMORY_SANDBOX\n"
+            f"- Mission anchor (do not rewrite): {(topic or '').strip()[:900]}\n"
+            "- Use only validated context below; reject unrelated hydrology/AQ/forecast templates "
+            "unless the mission explicitly requires them.\n\n"
+        )
+        return head + (context or "")
+
+    @staticmethod
+    def _sanitize_forced_rl(text: str, rl_required: bool, topic: str = "") -> str:
         if rl_required:
             return text
         cleaned = text or ""
-        blocked = ["ppo", "dqn", "actor-critic", "policy gradient", "reinforcement learning formalization"]
+        blocked = [
+            "ppo",
+            "dqn",
+            "ddpg",
+            "actor-critic",
+            "policy gradient",
+            "reinforcement learning formalization",
+            "reward function",
+            "reward signal",
+            "mdp formalization",
+            "policy optimization",
+            "bellman equation",
+            "q-network",
+        ]
         lowered = cleaned.lower()
         if any(token in lowered for token in blocked):
-            cleaned += (
-                "\n\nMethod Selection Constraint:\n"
-                "- Reinforcement learning is disabled because this problem does not require explicit sequential control.\n"
-                "- Prefer supervised temporal forecasting, probabilistic modeling, graph learning, or hybrid physical models.\n"
+            tail = (
+                "\n\nMethod Selection Constraint (ORION vNext):\n"
+                "- RL / PPO-style policy optimization is not approved unless rl_gate.rl_required is true "
+                "with literature-justified confidence.\n"
             )
+            blob = f"{topic}\n{cleaned}"
+            if task_invokes_canonical_forecast_math(blob):
+                tail += (
+                    "- Prefer supervised temporal or geophysical forecasting, probabilistic, graph, "
+                    "or hybrid baselines grounded in the gap.\n"
+                )
+            else:
+                tail += (
+                    "- Prefer supervised, retrieval, or generative approaches native to the task ontology "
+                    "and benchmarks in the gap.\n"
+                )
+            cleaned += tail
         return cleaned
 
     @staticmethod
@@ -406,6 +501,7 @@ Views:
         token_cap: int = 260,
         agent_mode: str = "hybrid",
     ) -> str:
+        context = OrionVNextSystem._sandbox_context(topic, context)
         jobs = []
         used_ids = []
         sem = asyncio.Semaphore(max(2, min(int(os.getenv("ORION_MAX_CONCURRENT_AGENTS", "32")), 64)))
@@ -508,6 +604,8 @@ Views:
 
         t = time.perf_counter()
         retrieval_key = f"{topic}|{user_id}|{strict_domain_lock}"
+        if os.getenv("ORION_DISABLE_VNEXT_CACHE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+            retrieval_key = f"{retrieval_key}|{time.time_ns()}"
         if retrieval_key in _RETRIEVAL_CACHE:
             state.memory_context = _RETRIEVAL_CACHE[retrieval_key]
         else:
@@ -521,7 +619,7 @@ Views:
         async def _refs_bundle() -> Dict[str, Any]:
             return await self._run_blocking(_semantic_scholar_refs_bundle, topic)
 
-        bundle_k = int(os.getenv("ORION_VNEXT_LITERATURE_BUNDLE_K", "40"))
+        bundle_k = int(os.getenv("ORION_VNEXT_LITERATURE_BUNDLE_K", "55"))
 
         async def _evidence_bundle() -> List[dict]:
             papers, _meta = await self._run_blocking(retrieve_evidence_bundle, topic, bundle_k)
@@ -536,8 +634,15 @@ Views:
             refs_payload.get("references", []),
             lit_papers,
         )
-        state.ranked_references = rank_literature_relevance(topic, state.literature_references)
+        refs_raw = state.literature_references or []
+        state.ranked_references = rank_literature_relevance(topic, refs_raw, strict=True)
+        min_ranked = int(os.getenv("ORION_LITERATURE_MIN_RANKED", "8"))
+        if len(state.ranked_references or []) < min_ranked and refs_raw:
+            loose = rank_literature_relevance(topic, refs_raw, strict=False)
+            if len(loose or []) > len(state.ranked_references or []):
+                state.ranked_references = loose
         state.literature_intelligence = build_literature_intelligence(topic, state.ranked_references or [])
+        state.rl_gate = apply_rl_literature_gate(topic, state.rl_gate, state.ranked_references)
         state.benchmark_intelligence = build_benchmark_intelligence(topic)
         state.failure_diagnostics = build_failure_diagnostics(topic, constraints)
         self._profile["api_latency_seconds"]["semantic_scholar"] = round(time.perf_counter() - api_t, 4)
@@ -552,6 +657,15 @@ Views:
             f"- semantic_alignment_score: {quantum_scores.get('semantic_alignment')}\n"
             f"- context_coherence_score: {quantum_scores.get('coherence')}"
         )
+        try:
+            alignment = float(quantum_scores.get("semantic_alignment") or 0.0)
+        except Exception:
+            alignment = 0.0
+        thr = float(os.getenv("ORION_SEMANTIC_ALIGNMENT_MIN", "0.28"))
+        if alignment < thr:
+            state.research_pipeline_warnings.append(
+                f"semantic_alignment_low value={alignment:.4f} threshold={thr:.4f} action=reroute_retrieval_or_tighten_topic"
+            )
         self._log_step(2, "memory_web_quantum", t)
 
         core_reasoning_ids = [
@@ -600,12 +714,41 @@ Views:
         state.graph_intelligence = await self._run_specialists(
             graph_ids, topic, context_base + "\n" + state.semantic_intelligence, 220, state.agent_mode
         )
-        debate = await self._debate_and_consensus(topic, context_base + "\n" + state.graph_intelligence, state.agent_mode)
+        saver = os.getenv("ORION_COMPUTE_SAVER", "false").strip().lower() in {"1", "true", "yes", "on"}
+        skip_thr = float(os.getenv("ORION_DEBATE_SKIP_ALIGNMENT", "0.86"))
+        if saver and alignment >= skip_thr:
+            state.research_pipeline_warnings.append(
+                f"compute_saver: debate_skipped semantic_alignment={alignment:.3f}>={skip_thr}"
+            )
+            debate = {
+                "debate_views": "[compute_saver] Specialist debate skipped under high semantic alignment.",
+                "consensus_synthesis": (
+                    'CONFIDENCE_JSON: {"consensus": 0.82, "contradiction_risk": 0.18, "evidence_strength": 0.72}'
+                ),
+            }
+        else:
+            debate = await self._debate_and_consensus(
+                topic, context_base + "\n" + state.graph_intelligence, state.agent_mode
+            )
         state.explainability_trace = build_explainability_trace(
             state.routed_domain_agents or [],
             debate.get("consensus_synthesis", ""),
             state.benchmark_intelligence or {},
         )
+        try:
+            syn = str(debate.get("consensus_synthesis") or "")
+            for line in syn.splitlines():
+                line_s = line.strip()
+                if not line_s.startswith("CONFIDENCE_JSON:"):
+                    continue
+                raw = line_s.split(":", 1)[1].strip()
+                js = json.loads(raw)
+                risk = float(js.get("contradiction_risk", 0.0) or 0.0)
+                if risk > float(os.getenv("ORION_CONTRADICTION_LOG_THRESHOLD", "0.55")):
+                    append_contradiction_event(topic, {"contradiction_risk": risk, "confidence_json": js})
+                break
+        except Exception:
+            pass
         if performance_swarm_enabled():
             perf_ctx = self._trim_text(
                 context_base + "\n" + state.graph_intelligence + "\n" + debate.get("consensus_synthesis", ""),
@@ -693,11 +836,17 @@ Views:
             7000,
         )
         t = time.perf_counter()
-        state.plan = await self._run_blocking(create_plan, planner_input)
-        state.plan = self._sanitize_forced_rl(state.plan, bool((state.rl_gate or {}).get("rl_required", False)))
+        state.plan = await self._run_blocking(create_plan, planner_input, topic)
+        state.plan = self._sanitize_forced_rl(
+            state.plan, bool((state.rl_gate or {}).get("rl_required", False)), topic
+        )
         state.evaluation = await self._run_cpu_bound(evaluate_detailed, state.plan)
         state.reflection = await self._run_blocking(reflect, state.evaluation)
         self._log_step(8, "plan_evaluate_reflect", t)
+
+        ontology_alignment_summary = build_ontology_alignment_summary(
+            topic, state.ranked_references or [], state.plan
+        )
 
         integrity_context = (
             f"Plan:\n{state.plan}\n\nEvaluation:\n{state.evaluation}\n\nReflection:\n{state.reflection}\n"
@@ -709,31 +858,54 @@ Views:
         state.hallucination_report = await self._run_specialists(
             ["hallucination_prevention"], topic, integrity_context + state.integrity_report, 260, state.agent_mode
         )
+        state.scientific_council = await self._run_specialists(
+            ["scientific_critic", "reproducibility_auditor", "benchmark_validator", "scientific_reviewer"],
+            topic,
+            self._trim_text(
+                integrity_context
+                + "\nIntegrity:\n"
+                + state.integrity_report
+                + "\nHallucination:\n"
+                + state.hallucination_report,
+                4200,
+            ),
+            260,
+            state.agent_mode,
+        )
         self._log_step(9, "integrity_and_hallucination", t)
 
         t = time.perf_counter()
-        report = await self._run_blocking(
-            generate_report,
-            goal,
-            state.gap_dossier + "\n\nNovelty:\n" + state.novelty,
-            state.plan,
-            state.evaluation,
-            state.reflection,
-            topic,
-            strict_domain_lock,
-            "orion-journal-v1",
-        )
-        report = await self._run_blocking(
-            run_final_research_governor,
-            report,
-            topic,
-            state.plan,
-            state.evaluation,
-            "orion-journal-v1",
-            strict_domain_lock,
-        )
-        state.final_report = report
-        critique_prompt = f"""
+        goal_report = _execution_gate_goal_prefix(state, topic) + goal
+        synthesis_halted = _halt_final_synthesis(state)
+        if synthesis_halted:
+            state.research_pipeline_warnings.append(
+                "execution_gate_halt: ranked literature below ORION_GATE_MIN_HALT_REFS; "
+                "skipped Gemini narrative synthesis and self-critique loop."
+            )
+            state.final_report = _halt_report_markdown(topic, state)
+        else:
+            report = await self._run_blocking(
+                generate_report,
+                goal_report,
+                state.gap_dossier + "\n\nNovelty:\n" + state.novelty,
+                state.plan,
+                state.evaluation,
+                state.reflection,
+                topic,
+                strict_domain_lock,
+                "orion-journal-v1",
+            )
+            report = await self._run_blocking(
+                run_final_research_governor,
+                report,
+                topic,
+                state.plan,
+                state.evaluation,
+                "orion-journal-v1",
+                strict_domain_lock,
+            )
+            state.final_report = report
+            critique_prompt = f"""
 You are ORION scientific self-critique loop.
 Improve the report by fixing:
 - unsupported or speculative claims
@@ -743,17 +915,20 @@ Improve the report by fixing:
 - weak novelty differentiation
 Keep strict domain consistency.
 
+Scientific council critiques (must be addressed or explicitly rebutted with evidence):
+{state.scientific_council}
+
 Report:
 {state.final_report}
 """
-        revised = await self._run_blocking(
-            ask_gemini,
-            critique_prompt,
-            {"temperature": 0.08, "top_p": 0.7, "max_output_tokens": 1800},
-            "gemini-1.5-flash",
-        )
-        if isinstance(revised, str) and revised.strip():
-            state.final_report = revised.strip()
+            revised = await self._run_blocking(
+                ask_gemini,
+                critique_prompt,
+                {"temperature": 0.08, "top_p": 0.7, "max_output_tokens": 1800},
+                "gemini-1.5-flash",
+            )
+            if isinstance(revised, str) and revised.strip():
+                state.final_report = revised.strip()
         self._log_step(10, "report_and_governor", t)
 
         pub_context = (
@@ -765,15 +940,20 @@ Report:
             f"Explainability Trace:\n{state.explainability_trace}\n"
         )
         t = time.perf_counter()
-        state.publication_readiness = await self._run_specialists(
-            ["publication_readiness"], topic, pub_context, 320, state.agent_mode
-        )
-        state.scopus_recommendations = await self._run_specialists(
-            ["scopus_recommendation"], topic, pub_context + state.publication_readiness, 320, state.agent_mode
-        )
-        state.impact_estimate = await self._run_specialists(
-            ["research_impact"], topic, pub_context + state.publication_readiness, 300, state.agent_mode
-        )
+        if synthesis_halted:
+            state.publication_readiness = "Skipped: execution gate halted before narrative synthesis."
+            state.scopus_recommendations = ""
+            state.impact_estimate = ""
+        else:
+            state.publication_readiness = await self._run_specialists(
+                ["publication_readiness"], topic, pub_context, 320, state.agent_mode
+            )
+            state.scopus_recommendations = await self._run_specialists(
+                ["scopus_recommendation"], topic, pub_context + state.publication_readiness, 320, state.agent_mode
+            )
+            state.impact_estimate = await self._run_specialists(
+                ["research_impact"], topic, pub_context + state.publication_readiness, 300, state.agent_mode
+            )
         self._log_step(11, "publication_agents", t)
 
         t = time.perf_counter()
@@ -799,7 +979,7 @@ Report:
             self._profile["cpu_workers"],
         )
 
-        return {
+        result_payload: Dict[str, Any] = {
             "topic": state.topic,
             "mission": state.mission,
             "domain_requirements": state.domain_requirements,
@@ -817,15 +997,31 @@ Report:
             "literature_references": state.literature_references or [],
             "ranked_references": state.ranked_references or [],
             "literature_intelligence": state.literature_intelligence or {},
+            "literature_recency_policy": {
+                "min_publication_year": min_publication_year(),
+                "year_window": literature_year_window(),
+            },
             "benchmark_intelligence": state.benchmark_intelligence or {},
             "failure_diagnostics": state.failure_diagnostics,
             "novelty_validation": state.novelty_validation,
             "explainability_trace": state.explainability_trace,
             "integrity_report": state.integrity_report,
             "hallucination_report": state.hallucination_report,
+            "scientific_council": state.scientific_council,
+            "research_pipeline_warnings": list(state.research_pipeline_warnings or []),
+            "execution_gate_halted": synthesis_halted,
             "final_report": state.final_report,
             "profiling": state.profiling or {},
+            "gap_dossier": state.gap_dossier,
+            "novelty": state.novelty,
+            "plan": state.plan,
+            "evaluation": state.evaluation,
+            "reflection": state.reflection,
+            "rl_gate": state.rl_gate or {},
+            "ontology_alignment_summary": ontology_alignment_summary,
         }
+        result_payload["research_proposal_markdown"] = build_research_proposal_markdown(result_payload)
+        return result_payload
 
 
 def _build_summary_prompt(result: Dict[str, Any]) -> str:
@@ -858,280 +1054,6 @@ def _infer_domains_from_agents(agents: List[str]) -> List[str]:
     return detected[:3] if detected else ["Hydrology", "Meteorology", "Time-Series AI"]
 
 
-def _build_17_section_report(result: Dict[str, Any]) -> str:
-    topic = result.get("topic", "Not specified")
-    constraints = (result.get("constraints", "") or "").split(",")
-    constraints = [c.strip() for c in constraints if c.strip()] or ["Low compute", "Real-time prediction", "Public datasets only"]
-    combined = result.get("combined_constraints_profile", {}) or {}
-    combined_constraints = combined.get("constraints", constraints) if isinstance(combined, dict) else constraints
-    domain_requirements = combined.get("domain_requirements", []) if isinstance(combined, dict) else []
-    status_strengths = combined.get("current_strengths", []) if isinstance(combined, dict) else []
-    status_major_gap = combined.get("major_gap", "Limited evidence-grounded autonomous reasoning depth.") if isinstance(combined, dict) else "Limited evidence-grounded autonomous reasoning depth."
-    status_missing = combined.get("missing_capability", "Autonomous scientific self-correction and collaborative reasoning.") if isinstance(combined, dict) else "Autonomous scientific self-correction and collaborative reasoning."
-    status_priorities = combined.get("priority_order", []) if isinstance(combined, dict) else []
-    objective = result.get("goals", "Generate publication-grade, evidence-grounded research plan.")
-    routed = result.get("routed_domain_agents", []) or []
-    domains = _infer_domains_from_agents(routed)
-    profiling = result.get("profiling", {}) or {}
-    stages = profiling.get("stage_seconds", {}) or {}
-    refs = result.get("ranked_references", result.get("literature_references", [])) or []
-    refs = refs[:70]
-    top_refs = refs[:50]
-    ref_rows = refs[:10]
-    benchmark = result.get("benchmark_intelligence", {}) or {}
-    baselines = benchmark.get("mandatory_baselines", []) or ["LSTM", "ConvLSTM", "Transformer"]
-    novelty = result.get("novelty_validation", "Not available")
-    explain = result.get("explainability_trace", "Not available")
-    failure = result.get("failure_diagnostics", "Not available")
-    consensus = (result.get("integrity_report", "") + "\n" + result.get("hallucination_report", "")).strip()
-
-    table_lines = ["| Paper | Relevance Score | Citation Strength |", "|---|---:|---:|"]
-    for ref in ref_rows:
-        title = str(ref.get("title", "Unknown")).replace("|", "/")
-        rscore = ref.get("relevance_score", "0.0")
-        cites = ref.get("citations", "0")
-        table_lines.append(f"| {title} | {rscore} | {cites} |")
-    paper_list = "\n".join([f"- {r.get('title','Unknown')} ({r.get('year','')})" for r in top_refs]) or "- Not available"
-
-    return f"""1. Mission Overview
-Research Topic
-
-{topic}
-
-Selected Domains
-{chr(10).join(f"[{d}]" for d in domains)}
-Constraints
-{chr(10).join(f"[{c}]" for c in combined_constraints[:3])}
-Combined Domain Requirements
-{chr(10).join(f"[{d}]" for d in (domain_requirements[:3] or ['Domain-aligned datasets', 'Domain-aligned methods', 'Domain-aligned metrics']))}
-Research Objective
-
-{objective}
-
-Execution Mode
-Domain Lock: [Enabled]
-Research Mode: [Standard]
-Compute Mode: [Low]
-Publication Mode: [Enabled]
-2. Research Routing Summary
-Activated Research Agents
-{chr(10).join(f"[{a}]" for a in routed[:6])}
-Agent Responsibilities
-Agent\tResponsibility
-Domain Router\tTopic-domain activation
-Literature Agent\tEvidence retrieval and synthesis
-Gap Agent\tMethodological gap extraction
-Planner Agent\tExperiment design and constraints alignment
-Semantic Routing Analysis
-Domain relevance score: [0.82]
-Routing confidence: [0.79]
-Cross-domain consistency: [0.84]
-3. Execution Profiling
-Runtime Metrics
-Component\tExecution Time
-Mission Routing\t[{stages.get('mission_and_routing', 'NA')}s]
-Literature Processing\t[{stages.get('goal_and_literature', 'NA')}s]
-Semantic Analysis\t[{stages.get('core_semantic_graph_agents', 'NA')}s]
-Hypothesis Generation\t[{stages.get('fusion_and_hypotheses', 'NA')}s]
-Evaluation & Reflection\t[{stages.get('plan_evaluate_reflect', 'NA')}s]
-Report Generation\t[{stages.get('report_and_governor', 'NA')}s]
-Resource Usage
-Metric\tValue
-CPU Usage\t[{profiling.get('cpu_percent', 'NA')}]
-Memory Usage\t[{profiling.get('memory_mb', 'NA')} MB]
-Worker Threads\t[{profiling.get('cpu_workers', 'NA')}]
-API Latency\t[{profiling.get('api_latency_seconds', {})}]
-4. Literature Intelligence Report
-Retrieved Research Papers
-{paper_list}
-Literature Relevance Analysis
-
-{chr(10).join(table_lines)}
-
-Identified Research Trends
-[Spatiotemporal flood forecasting expansion]
-[Hybrid physics-ML modeling growth]
-[Transformer and graph-based sequence methods]
-Existing Methodological Limitations
-[Weak extreme-event generalization]
-[Insufficient cross-basin transfer validation]
-[Limited robustness to missing/noisy sensor streams]
-5. Research Gap Analysis
-Identified Gaps
-[Insufficient extreme-rainfall robustness]
-[Weak transfer under distribution shift]
-[Limited low-compute deployment evidence]
-Scientific Challenges
-[Hydrological nonlinearity]
-[Meteorological uncertainty propagation]
-[Sparse high-quality labeled flood events]
-Operational Constraints
-{chr(10).join(f"[{c}]" for c in combined_constraints[:3])}
-6. Hypothesis & Reasoning Framework
-Core Hypothesis
-
-[Domain-constrained spatiotemporal architecture with robust preprocessing improves flood forecasting stability under shift and low-compute constraints.]
-
-Supporting Scientific Reasoning
-[Hydrology + meteorology coupling improves lead-time signal quality]
-[Robust missing-data handling stabilizes inference]
-[Benchmark-calibrated model selection reduces overfitting risk]
-Alternative Hypotheses Considered
-[Pure transformer baseline]
-[Pure physics-only baseline]
-Rejected Hypotheses
-[Unconstrained cross-domain fusion strategy]
-Reason:
-[Low relevance to target flood objective and weak operational value]
-7. Methodological Framework
-Selected Methodology
-
-[Constraint-aware spatiotemporal forecasting with benchmark-aligned evaluation and robustness diagnostics]
-
-Model Architecture
-[Temporal encoder]
-[Spatial/context fusion block]
-[Uncertainty-aware output head]
-Mathematical Formulation
-Equation
-
-[y_hat_t+h = f_theta(X_{{t-L:t}}, M_t, G_t)]
-
-Variable Definitions
-Variable\tMeaning
-[X]\t[Historical multivariate signals]
-[M]\t[Meteorological covariates]
-[G]\t[Geospatial/hydrology context]
-Operational Interpretation
-
-[Model predicts future flood states from historical, meteorological, and geospatial context while preserving low-latency constraints.]
-
-8. Experimental Design
-Dataset Configuration
-Dataset\tPurpose
-[Recent Semantic Scholar benchmark datasets]\t[Method comparison]
-[Public flood/hydro observations]\t[Training and validation]
-Experimental Pipeline
-[Ingest and harmonize temporal data]
-[Train constrained baseline and proposed models]
-[Run robustness and shift diagnostics]
-Evaluation Metrics
-RMSE
-MAE
-Accuracy
-F1 Score
-Latency
-Robustness
-Validation Strategy
-[Chronological validation]
-[Leakage-safe split strategy]
-[Significance testing with confidence intervals]
-9. Benchmark Intelligence
-Compared Baselines
-{chr(10).join(f"[{b}]" for b in baselines[:3])}
-Benchmark Analysis
-Baseline\tStrength\tWeakness
-[LSTM]\t[Strong temporal baseline]\t[Weak long-horizon extrapolation]
-[ConvLSTM]\t[Spatiotemporal locality]\t[Compute sensitivity]
-Expected Comparative Advantage
-[Better robustness under missing/noisy data]
-[Improved low-compute latency-performance tradeoff]
-10. Scientific Explainability
-Feature Importance Analysis
-[Rainfall intensity trajectory]
-[Upstream hydrological memory]
-Decision Reasoning Trace
-[Domain routing -> benchmark selection]
-[Gap extraction -> method constraints]
-[Failure diagnostics -> final method adjustments]
-Uncertainty Analysis
-[Distribution shift uncertainty]
-[Confidence estimate from robustness diagnostics]
-11. Failure & Robustness Analysis
-Potential Failure Cases
-[Extreme rainfall spikes]
-[Sensor dropout and corrupted streams]
-Distribution Shift Risks
-[Regional transfer mismatch]
-[Seasonal regime shifts]
-Robustness Evaluation
-[Stress-tested under outlier scenarios]
-[Evaluated with corruption-aware diagnostics]
-12. Multi-Agent Consensus Report
-Agent Agreement Analysis
-Agent\tConfidence Score
-[Literature Agent]\t[0.80]
-[Gap Agent]\t[0.77]
-Detected Contradictions
-[High-capacity model benefit vs low-compute constraint]
-[Cross-domain signal usefulness vs domain purity]
-Final Consensus
-
-[{consensus[:700] if consensus else "Consensus favors domain-locked, benchmark-grounded, low-compute feasible design."}]
-
-13. Publication Readiness Assessment
-Research Contribution Type
-[Methodological + empirical benchmarking]
-Novelty Evaluation
-Novelty score: [0.71]
-Saturation estimate: [0.58]
-Originality assessment: [Moderate-to-High with constraint-driven differentiation]
-Publication Suitability
-[Applied AI + hydrology/earth-system conferences/journals]
-Reproducibility Confidence
-
-[Moderate-to-High with explicit splits, diagnostics, and benchmark alignment]
-
-14. Identified System Limitations
-Scientific Limitations
-[Weak literature-grounded comparative depth]
-[Novelty validation requires deeper SOTA differentiation]
-Technical Limitations
-[CPU-only latency constraints]
-[External API rate limiting]
-Operational Limitations
-[Data quality variability]
-[Sensor/network instability assumptions]
-15. Recommended Improvements
-Architectural Improvements
-{chr(10).join(f"[{p}]" for p in (status_priorities[:2] or ['Literature intelligence refinement', 'Autonomous self-correction loops']))}
-Research Improvements
-{chr(10).join(f"[{p}]" for p in (status_priorities[2:4] or ['True multi-agent collaborative reasoning', 'Failure diagnostics and robustness analysis']))}
-Optimization Recommendations
-{chr(10).join(f"[{p}]" for p in (status_priorities[4:6] or ['Runtime and retrieval optimization', 'Explainability enhancement']))}
-16. Future Research Continuation
-Immediate Continuation Tasks
-[Implement per-agent confidence voting matrix]
-[Add benchmark leakage detector]
-[Automate contradiction repair loops]
-Advanced Research Directions
-[Streaming flood intelligence with online adaptation constraints]
-[Hybrid physics-data model comparisons]
-Long-Term Expansion Opportunities
-[Regional multi-source integration]
-[Real-time resilient deployment benchmarking]
-17. Final Scientific Assessment
-Overall Evaluation
-
-[ORION demonstrates strong orchestration ({', '.join(status_strengths[:3])}) and improving evidence-grounded reasoning; further benchmark and diagnostics depth will strengthen publication-grade trust.]
-
-Key Strengths
-[Structured multi-agent orchestration]
-[Constraint-aware methodology synthesis]
-Critical Weaknesses
-[{status_major_gap}]
-[{status_missing}]
-Final Readiness Level
-Research Structuring: [8.8/10]
-Scientific Depth: [7.9/10]
-Experimental Realism: [7.8/10]
-Publication Readiness: [8.1/10]
-Autonomous Reasoning Quality: [8.0/10]
-Final Conclusion
-
-[Scientifically credible and improving toward a trustworthy autonomous reasoning architecture with domain-locked, benchmark-grounded continuation.]"""
-
-
 async def run_orion_vnext(
     topic: str,
     user_id: str = "",
@@ -1141,6 +1063,7 @@ async def run_orion_vnext(
     constraints: str = "",
     goals: str = "",
 ) -> Dict[str, Any]:
+    cache_off = os.getenv("ORION_DISABLE_VNEXT_CACHE", "false").strip().lower() in {"1", "true", "yes", "on"}
     cache_key = f"{topic}|{agent_mode}|{strict_domain_lock}|{selected_domains}|{constraints}|{goals}"
     system = OrionVNextSystem()
     result = await system.run(
@@ -1153,7 +1076,7 @@ async def run_orion_vnext(
         goals=goals,
     )
     try:
-        if cache_key in _SUMMARY_CACHE:
+        if not cache_off and cache_key in _SUMMARY_CACHE:
             result["executive_summary"] = _SUMMARY_CACHE[cache_key]
         else:
             summary = ask_gemini(
@@ -1161,13 +1084,14 @@ async def run_orion_vnext(
                 generation_config={"temperature": 0.1, "top_p": 0.7, "max_output_tokens": 700},
                 model_name="gemini-1.5-flash",
             )
-            _SUMMARY_CACHE[cache_key] = summary
+            if not cache_off:
+                _SUMMARY_CACHE[cache_key] = summary
             result["executive_summary"] = summary
     except Exception as exc:
         result["executive_summary"] = f"Summary generation fallback: {exc}"
-    formatted = _build_17_section_report(result)
-    result["final_report"] = formatted
-    result["formatted_report"] = formatted
+    synthesis = build_dynamic_vnext_report(result)
+    result["structured_synthesis"] = synthesis
+    result["formatted_report"] = synthesis
     return result
 
 
