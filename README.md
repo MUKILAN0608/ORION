@@ -4,6 +4,13 @@ ORION is an **agentic research system** that combines multi-agent reasoning, lit
 
 This README describes **what is implemented today**, how the pieces fit together, and how to run and configure the system.
 
+**Repository:** [github.com/MUKILAN0608/orion](https://github.com/MUKILAN0608/orion)
+
+```bash
+git clone https://github.com/MUKILAN0608/orion.git
+cd orion
+```
+
 ---
 
 ## Table of contents
