@@ -38,6 +38,25 @@ def create_symbol_registry() -> SymbolDefinitionRegistry:
     )
 
 
+def create_task_native_symbol_registry() -> SymbolDefinitionRegistry:
+    """Section-4 symbols when the mission is not comparative multi-horizon forecasting."""
+    return SymbolDefinitionRegistry(
+        eb_definition="Baselines: use benchmark-card comparators; define any custom score once and reuse.",
+        alpha_definition="alpha = 0.05 only when the evaluation protocol specifies frequentist hypothesis tests.",
+        psh_definition="PSH and horizon-wise Diebold–Mariano machinery apply only to comparative forecast-horizon studies.",
+        lmem_definition="Autocorrelation / memory-length diagnostics apply only when temporal geophysics is central.",
+    )
+
+
+def create_symbol_registry_for_topic(topic: str, extra: str = "") -> SymbolDefinitionRegistry:
+    from orion_strict_mode import task_invokes_canonical_forecast_math
+
+    blob = f"{topic}\n{extra}"
+    if task_invokes_canonical_forecast_math(blob):
+        return create_symbol_registry()
+    return create_task_native_symbol_registry()
+
+
 def build_immutable_domain_controller(topic: str) -> ImmutableDomainController:
     lowered = (topic or "").lower()
 
@@ -61,9 +80,9 @@ def build_immutable_domain_controller(topic: str) -> ImmutableDomainController:
 
     return ImmutableDomainController(
         primary_domain="Topic-defined domain",
-        sub_domain="Topic-defined sub-domain",
-        problem_type="Forecasting/evaluation task defined by topic",
-        target_system="Topic-defined target system",
+        sub_domain="Ontology-derived sub-domain",
+        problem_type="Benchmark-native evaluation objective (task card / protocol-defined)",
+        target_system="Mission-scoped target system (explicitly stated in topic)",
         blocked_terms=(),
     )
 
@@ -94,6 +113,11 @@ def _resolution_label(minutes: int) -> str:
 def extract_canonical_experiment_config(text: str, topic: str = "") -> CanonicalExperimentConfig:
     content = text or ""
     lowered = content.lower()
+
+    from orion_strict_mode import task_invokes_canonical_forecast_math
+
+    blob = f"{topic}\n{content}"
+    forecasting_mission = task_invokes_canonical_forecast_math(blob)
 
     resolution_tokens = re.findall(r"\b\d+\s*(?:min|minute|minutes|h|hr|hour|hours|d|day|days)\b", content, flags=re.IGNORECASE)
     resolution_minutes = [_minutes_from_resolution_token(token) for token in resolution_tokens]
@@ -129,12 +153,23 @@ def extract_canonical_experiment_config(text: str, topic: str = "") -> Canonical
         else:
             dataset_candidates.append("Not specified")
 
-    metrics = []
-    for metric in ["MAE", "RMSE", "MAPE", "R2"]:
-        if metric.lower() in lowered:
-            metrics.append(metric)
-    if not metrics:
-        metrics = ["MAE", "RMSE"]
+    metrics: List[str] = []
+    if forecasting_mission:
+        for metric in ["MAE", "RMSE", "MAPE", "R2"]:
+            if metric.lower() in lowered:
+                metrics.append(metric)
+        if not metrics:
+            metrics = ["MAE", "RMSE"]
+    else:
+        for metric in ("F1", "MCC", "ROC-AUC", "AUROC", "AUPRC", "Precision", "Recall", "accuracy", "ECE", "latency"):
+            if metric.lower() in lowered:
+                metrics.append(metric)
+        if not metrics:
+            tl = (topic or "").lower()
+            if any(k in tl for k in ("intrusion", "cyber", "ids", "malware", "threat", "siem", "firewall")):
+                metrics = ["F1-score", "ROC-AUC"]
+            else:
+                metrics = ["Macro-F1", "ROC-AUC"]
 
     return CanonicalExperimentConfig(
         dataset_sources=tuple(dataset_candidates[:3]),

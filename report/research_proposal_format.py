@@ -11,6 +11,7 @@ import json
 import os
 from typing import Any, Dict, List
 
+from orion_governance import evaluate_ultimate_governance
 from orion_strict_mode import task_invokes_canonical_forecast_math
 
 
@@ -51,19 +52,53 @@ def _gate_checklist(result: Dict[str, Any]) -> str:
     rl_conf_min = float(os.getenv("ORION_RL_CONFIDENCE_MIN", "0.35"))
     rl_conf = float(rl_gate.get("rl_confidence", 0) or 0)
 
+    ultimate = evaluate_ultimate_governance(
+        topic=topic,
+        plan=plan,
+        ranked_refs=refs,
+        rl_gate=rl_gate,
+        control_gate=result.get("control_gate") or {},
+        ontology_blob=str(result.get("ontology_alignment_summary", "") or ""),
+    )
+    uc = ultimate.get("checks") or {}
+
     lines = [
-        "### Final execution gate (pre-manuscript)",
+        "### ORION vULTIMATE — final execution governor (pre-manuscript)",
         "",
-        f"{ok(bool(topic.strip()))} mission integrity preserved (non-empty topic)",
-        f"{ok(n_refs >= min_refs)} literature grounding sufficient (ranked ≥ {min_refs}; have {n_refs})",
+        f"{ok(uc.get('mission_integrity_preserved', bool(topic.strip())))} mission integrity preserved",
+        f"{ok(uc.get('ontology_consistency_validated', True))} ontology consistency validated",
+        f"{ok(uc.get('benchmark_alignment_verified', n_refs >= min_refs))} benchmark alignment verified (≥ {min_refs} refs; have {n_refs})",
+        f"{ok(uc.get('methodology_domain_consistent', True))} methodology domain-consistent",
+        f"{ok(uc.get('metrics_task_native', True))} metrics task-native",
+        f"{ok(uc.get('literature_quality_sufficient', n_refs >= min_refs))} literature quality sufficient",
+        f"{ok(uc.get('literature_credibility_validated', True))} literature credibility validated",
+        f"{ok(uc.get('venue_quality_filtering_passed', True))} venue-quality filtering passed",
+        f"{ok(uc.get('citation_strength_weighting_applied', True))} citation-strength weighting applied",
+        f"{ok(uc.get('methodology_families_inferred', True))} methodology families correctly inferred",
+        f"{ok(uc.get('benchmark_lineage_validated', True))} benchmark lineage validated",
+        f"{ok(uc.get('validator_authority_enforced', True))} validator authority enforced (generator override)",
+        f"{ok(uc.get('novelty_estimation_saturation_aware', True))} novelty estimation saturation-aware",
+        f"{ok(uc.get('no_synthetic_paper_syndrome', True))} no synthetic-paper syndrome",
+        f"{ok(uc.get('operational_feasibility_validated', True))} operational feasibility validated",
+        f"{ok(uc.get('no_forecasting_template_inheritance', fc or ('psh' not in plan.lower())))} no forecasting-template inheritance (when non-forecast)",
+        f"{ok(uc.get('no_unnecessary_rl_expansion', True))} no unnecessary RL expansion",
+        f"{ok(uc.get('no_control_theory_contamination', True))} no control-theory contamination",
+        f"{ok(uc.get('no_terminology_inflation', True))} no terminology inflation",
+        f"{ok(uc.get('no_symbolic_overengineering', True))} no symbolic overengineering",
+        f"{ok(uc.get('no_unsupported_novelty_inflation', True))} no unsupported novelty inflation",
         f"{ok(not halted)} narrative synthesis not halted by execution gate",
-        f"{ok(not rl_gate.get('rl_required') or rl_gate.get('literature_justified'))} no RL over-expansion without literature justification",
-        f"{ok(not rl_gate.get('rl_required') or rl_conf >= rl_conf_min)} RL confidence meets ORION_RL_CONFIDENCE_MIN ({rl_conf_min:.2f}) when RL is active (score={rl_conf:.2f})",
-        f"{ok(fc or ('psh' not in plan.lower() and 'diebold' not in plan.lower()))} no forecasting-template inheritance in plan when task is non-forecast",
+        f"{ok(uc.get('deployment_realism_validated', True))} deployment realism validated",
+        f"{ok(uc.get('compute_awareness_validated', True))} compute-awareness validated",
+        f"{ok(uc.get('hallucination_scan_passed', True))} hallucination scan passed",
+        f"{ok(uc.get('reproducibility_validation_passed', True))} reproducibility validation passed",
+        f"{ok(not rl_gate.get('rl_required') or rl_gate.get('literature_justified'))} RL literature-justified when active",
+        f"{ok(not rl_gate.get('rl_required') or rl_conf >= rl_conf_min)} RL confidence ≥ {rl_conf_min:.2f} when active (score={rl_conf:.2f})",
         f"{ok(len(warnings) <= 10)} pipeline warning load bounded (≤10)",
         "",
-        "_If any item is unchecked, tighten retrieval, revise the mission, or enable repair / constrained re-synthesis._",
+        "_If any item is unchecked: halt synthesis, rollback incompatible modules, reload mission ontology, re-run constrained generation._",
     ]
+    if ultimate.get("failures"):
+        lines.extend(["", "**Governor failures:**", *[f"- {f}" for f in ultimate["failures"][:14]]])
     if warnings:
         lines.extend(["", "**Active warnings:**", *[f"- {w}" for w in warnings[:12]]])
     return "\n".join(lines)

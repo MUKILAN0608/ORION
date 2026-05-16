@@ -1,5 +1,5 @@
 from gemini_client import ask_gemini
-from orion_strict_mode import strict_mode_block
+from orion_strict_mode import strict_mode_block, task_invokes_canonical_forecast_math
 import os
 
 
@@ -7,34 +7,8 @@ _ENABLE_PLAN_REFINEMENT = os.getenv("ORION_ENABLE_PLAN_REFINEMENT", "false").str
 
 
 def _task_forecasting_signals(blob: str) -> bool:
-    b = (blob or "").lower()
-    keys = (
-        "forecast",
-        "forecasting",
-        "time series",
-        "timeseries",
-        "temporal prediction",
-        "nowcast",
-        "lead time",
-        "multi-horizon",
-        "h-step",
-        "rainfall",
-        "runoff",
-        "streamflow",
-        "flood",
-        "hydrology",
-        "watershed",
-        "air quality",
-        "air pollution",
-        "pm2.5",
-        "aqi",
-        "diebold",
-        "predictive superiority",
-        "psh",
-        "meteorological forecast",
-        "weather prediction",
-    )
-    return any(k in b for k in keys)
+    """Single source of truth with orion_strict_mode (avoids NLP 'forecast' false positives)."""
+    return task_invokes_canonical_forecast_math(blob or "")
 
 
 def _task_atmospheric_air(blob: str) -> bool:

@@ -25,6 +25,7 @@ from agents.scientific_intelligence import (
     build_explainability_trace,
     build_failure_diagnostics,
     build_ontology_alignment_summary,
+    detect_control_theory_necessity,
     detect_rl_necessity,
     enforce_domain_relevance,
     rank_literature_relevance,
@@ -46,6 +47,17 @@ from report.dynamic_vnext_report import build_dynamic_vnext_report
 from report.research_proposal_format import build_research_proposal_markdown
 from report.report_generator import generate_report, run_final_research_governor
 from scientific_memory_ledger import append_contradiction_event
+from orion_governance import (
+    memory_sandbox_prefix,
+    selective_agent_ids,
+    should_skip_reflection,
+    ultimate_governance_prompt_block,
+)
+from trust_execution_gate import (
+    evaluate_trust_execution_gate,
+    synthesis_halt_requested,
+    trust_gate_constraint_prefix,
+)
 
 
 _LOG_LEVEL = os.getenv("ORION_LOG_LEVEL", "INFO").upper()
@@ -162,6 +174,8 @@ class OrionVNextState:
     semantic_intelligence: str = ""
     semantic_consistency_signal: str = ""
     rl_gate: Optional[Dict[str, object]] = None
+    control_gate: Optional[Dict[str, object]] = None
+    trust_gate: Optional[Dict[str, Any]] = None
     ranked_references: Optional[List[Dict[str, object]]] = None
     benchmark_intelligence: Optional[Dict[str, List[str]]] = None
     failure_diagnostics: str = ""
@@ -303,7 +317,9 @@ class OrionVNextSystem:
     ) -> str:
         lock_mode = "strict" if strict_domain_lock else "relaxed"
         selected_domains = selected_domains or []
+        gov = ultimate_governance_prompt_block(topic)
         return (
+            f"{gov}\n\n"
             "ORION vNext Mission\n"
             f"- Topic: {topic}\n"
             f"- Selected Domains: {selected_domains if selected_domains else 'auto-routing'}\n"
@@ -383,30 +399,10 @@ class OrionVNextSystem:
         return unique
 
     @staticmethod
-    def _is_rl_required(topic: str, constraints: str, goals: str) -> bool:
-        text = f"{topic} {constraints} {goals}".lower()
-        triggers = [
-            "sequential decision",
-            "policy optimization",
-            "agent-environment",
-            "adaptive control",
-            "autonomous optimization",
-            "reinforcement learning",
-            "mdp",
-            "pomdp",
-        ]
-        return any(token in text for token in triggers)
-
-    @staticmethod
     def _sandbox_context(topic: str, context: str) -> str:
-        if os.getenv("ORION_AGENT_MEMORY_SANDBOX", "true").strip().lower() in {"0", "false", "no", "off"}:
+        head = memory_sandbox_prefix(topic)
+        if not head:
             return context or ""
-        head = (
-            "ORION_AGENT_MEMORY_SANDBOX\n"
-            f"- Mission anchor (do not rewrite): {(topic or '').strip()[:900]}\n"
-            "- Use only validated context below; reject unrelated hydrology/AQ/forecast templates "
-            "unless the mission explicitly requires them.\n\n"
-        )
         return head + (context or "")
 
     @staticmethod
@@ -466,6 +462,33 @@ class OrionVNextSystem:
         }
         filtered = [agent for agent in auto if agent in allowed]
         return filtered if filtered else auto[:6]
+
+    @staticmethod
+    def _sanitize_control_formalism(text: str, approved: bool, topic: str = "") -> str:
+        """
+        Reduce control-theory / POMDP boilerplate when the mission is not operational control or RL-gated.
+        """
+        if approved:
+            return text or ""
+        cleaned = text or ""
+        lowered = cleaned.lower()
+        markers = (
+            "pomdp",
+            "partially observable markov",
+            "belief-state",
+            "belief state mdp",
+            "state-action loop",
+            "optimal control formalization",
+        )
+        if not any(m in lowered for m in markers):
+            return cleaned
+        tail = (
+            "\n\nORION Control-Theory Constraint:\n"
+            "- POMDP / belief-state / generalized optimal-control scaffolding is not approved unless "
+            "control_gate.control_required is true or rl_gate.rl_required is true with literature support.\n"
+            "- Prefer lightweight, interpretable task-native orchestration and benchmark-aligned evaluation.\n"
+        )
+        return cleaned.rstrip() + tail
 
     async def _debate_and_consensus(self, topic: str, evidence_context: str, agent_mode: str) -> Dict[str, str]:
         debate_agents = ["citation_analysis", "trend_detection", "research_integrity"]
@@ -598,6 +621,7 @@ Views:
         state.routed_domain_agents = self._strict_domain_route(topic, selected_domains, strict_domain_lock)
         state.routed_domain_agents = enforce_domain_relevance(topic, state.routed_domain_agents, strict_domain_lock)
         state.rl_gate = detect_rl_necessity(topic, constraints, goals)
+        state.control_gate = detect_control_theory_necessity(topic, constraints, goals)
         if not state.selected_domains:
             state.selected_domains = _infer_domains_from_agents(state.routed_domain_agents)
         self._log_step(1, "mission_and_routing", t)
@@ -644,6 +668,13 @@ Views:
         state.literature_intelligence = build_literature_intelligence(topic, state.ranked_references or [])
         state.rl_gate = apply_rl_literature_gate(topic, state.rl_gate, state.ranked_references)
         state.benchmark_intelligence = build_benchmark_intelligence(topic)
+        from benchmark_lineage import format_benchmark_lineage_brief
+
+        state.research_pipeline_warnings.append(
+            "evidence_intelligence:"
+            + f" mean_cred={state.literature_intelligence.get('mean_credibility', 0)}"
+            + f" mean_ev={state.literature_intelligence.get('mean_evidence_strength', 0)}"
+        )
         state.failure_diagnostics = build_failure_diagnostics(topic, constraints)
         self._profile["api_latency_seconds"]["semantic_scholar"] = round(time.perf_counter() - api_t, 4)
 
@@ -708,11 +739,23 @@ Views:
 
         t = time.perf_counter()
         state.citation_trends = await self._run_specialists(core_reasoning_ids, topic, context_base, 220, state.agent_mode)
+        active_semantic = selective_agent_ids(
+            ["semantic_similarity", "concept_linking"],
+            ["quantum_nlp", "semantic_compression", "memory_intelligence"],
+            alignment=alignment,
+            trust_gate_passed=True,
+        )
+        active_graph = selective_agent_ids(
+            ["knowledge_graph", "retrieval_ranking"],
+            ["graph_reasoning", "graph_memory", "context_filtering"],
+            alignment=alignment,
+            trust_gate_passed=True,
+        )
         state.semantic_intelligence = await self._run_specialists(
-            semantic_ids, topic, context_base + "\n" + state.citation_trends, 220, state.agent_mode
+            active_semantic, topic, context_base + "\n" + state.citation_trends, 220, state.agent_mode
         )
         state.graph_intelligence = await self._run_specialists(
-            graph_ids, topic, context_base + "\n" + state.semantic_intelligence, 220, state.agent_mode
+            active_graph, topic, context_base + "\n" + state.semantic_intelligence, 220, state.agent_mode
         )
         saver = os.getenv("ORION_COMPUTE_SAVER", "false").strip().lower() in {"1", "true", "yes", "on"}
         skip_thr = float(os.getenv("ORION_DEBATE_SKIP_ALIGNMENT", "0.86"))
@@ -787,7 +830,12 @@ Views:
         t = time.perf_counter()
         state.gap_dossier = await self._run_blocking(find_gap, gap_input)
         state.novelty = await self._run_blocking(evaluate_novelty, gap_input, state.gap_dossier)
-        state.novelty_validation = validate_novelty_strength(state.gap_dossier, state.ranked_references or [])
+        state.novelty_validation = validate_novelty_strength(
+            state.gap_dossier,
+            state.ranked_references or [],
+            topic=topic,
+            literature_intelligence=state.literature_intelligence,
+        )
         self._log_step(5, "gap_and_novelty", t)
 
         domain_context = self._trim_text(
@@ -836,10 +884,42 @@ Views:
             7000,
         )
         t = time.perf_counter()
-        state.plan = await self._run_blocking(create_plan, planner_input, topic)
-        state.plan = self._sanitize_forced_rl(
-            state.plan, bool((state.rl_gate or {}).get("rl_required", False)), topic
+        bench_brief = format_benchmark_lineage_brief(
+            build_benchmark_intelligence(topic, "")
         )
+        planner_input = self._trim_text(
+            f"{bench_brief}\n\n"
+            f"Evidence anchors: {state.literature_intelligence.get('credible_anchors', [])}\n\n"
+            f"{planner_input}",
+            7500,
+        )
+        state.plan = await self._run_blocking(create_plan, planner_input, topic)
+        from validator_authority import deployment_realism_block, enforce_validator_over_generator
+
+        rl_req = bool((state.rl_gate or {}).get("rl_required", False))
+        ctrl_req = bool((state.control_gate or {}).get("control_required", False))
+        state.plan, val_report = enforce_validator_over_generator(
+            state.plan, rl_required=rl_req, control_required=ctrl_req, topic=topic
+        )
+        if val_report.get("enforced"):
+            state.research_pipeline_warnings.append(
+                f"validator_authority: removed {val_report.get('lines_removed', 0)} RL/control lines"
+            )
+        state.plan = deployment_realism_block(state.plan)
+        state.plan = self._sanitize_forced_rl(state.plan, rl_req, topic)
+        formal_ok = rl_req or ctrl_req
+        state.plan = self._sanitize_control_formalism(state.plan, formal_ok, topic)
+        state.benchmark_intelligence = build_benchmark_intelligence(topic, state.plan)
+        state.novelty_validation = validate_novelty_strength(
+            state.gap_dossier,
+            state.ranked_references or [],
+            topic=topic,
+            plan_text=state.plan or "",
+            literature_intelligence=state.literature_intelligence,
+        )
+        state.trust_gate = evaluate_trust_execution_gate(state, topic)
+        for fail in (state.trust_gate or {}).get("failures") or []:
+            state.research_pipeline_warnings.append(f"trust_gate:{fail}")
         state.evaluation = await self._run_cpu_bound(evaluate_detailed, state.plan)
         state.reflection = await self._run_blocking(reflect, state.evaluation)
         self._log_step(8, "plan_evaluate_reflect", t)
@@ -875,13 +955,26 @@ Views:
         self._log_step(9, "integrity_and_hallucination", t)
 
         t = time.perf_counter()
-        goal_report = _execution_gate_goal_prefix(state, topic) + goal
-        synthesis_halted = _halt_final_synthesis(state)
+        goal_report = (
+            trust_gate_constraint_prefix(getattr(state, "trust_gate", None))
+            + _execution_gate_goal_prefix(state, topic)
+            + goal
+        )
+        synthesis_halted_refs = _halt_final_synthesis(state)
+        synthesis_halted_trust = synthesis_halt_requested(getattr(state, "trust_gate", None))
+        synthesis_halted = synthesis_halted_refs or synthesis_halted_trust
         if synthesis_halted:
-            state.research_pipeline_warnings.append(
-                "execution_gate_halt: ranked literature below ORION_GATE_MIN_HALT_REFS; "
-                "skipped Gemini narrative synthesis and self-critique loop."
-            )
+            if synthesis_halted_refs:
+                state.research_pipeline_warnings.append(
+                    "execution_gate_halt: ranked literature below ORION_GATE_MIN_HALT_REFS; "
+                    "skipped Gemini narrative synthesis and self-critique loop."
+                )
+            if synthesis_halted_trust:
+                state.research_pipeline_warnings.append(
+                    "execution_gate_halt: trust/ontology execution gate failed "
+                    "(ORION_HALT_ON_TRUST_GATE_FAILURE and/or ORION_HALT_ON_ONTOLOGY_FAILURE); "
+                    "skipped Gemini narrative synthesis and self-critique loop."
+                )
             state.final_report = _halt_report_markdown(topic, state)
         else:
             report = await self._run_blocking(
@@ -905,7 +998,14 @@ Views:
                 strict_domain_lock,
             )
             state.final_report = report
-            critique_prompt = f"""
+            skip_self_critique = saver and should_skip_reflection(alignment)
+            critique_thr = float(os.getenv("ORION_CRITIQUE_SKIP_ALIGNMENT", "0.88"))
+            if skip_self_critique:
+                state.research_pipeline_warnings.append(
+                    f"compute_saver: self_critique_skipped semantic_alignment={alignment:.3f}>={critique_thr}"
+                )
+            else:
+                critique_prompt = f"""
 You are ORION scientific self-critique loop.
 Improve the report by fixing:
 - unsupported or speculative claims
@@ -921,14 +1021,14 @@ Scientific council critiques (must be addressed or explicitly rebutted with evid
 Report:
 {state.final_report}
 """
-            revised = await self._run_blocking(
-                ask_gemini,
-                critique_prompt,
-                {"temperature": 0.08, "top_p": 0.7, "max_output_tokens": 1800},
-                "gemini-1.5-flash",
-            )
-            if isinstance(revised, str) and revised.strip():
-                state.final_report = revised.strip()
+                revised = await self._run_blocking(
+                    ask_gemini,
+                    critique_prompt,
+                    {"temperature": 0.08, "top_p": 0.7, "max_output_tokens": 1800},
+                    "gemini-1.5-flash",
+                )
+                if isinstance(revised, str) and revised.strip():
+                    state.final_report = revised.strip()
         self._log_step(10, "report_and_governor", t)
 
         pub_context = (

@@ -3,15 +3,21 @@ from __future__ import annotations
 import math
 import os
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 
 def _tokens(text: str) -> set:
     return set(re.findall(r"[a-zA-Z]{3,}", (text or "").lower()))
 
 
-def _infer_methodology(title: str) -> str:
-    """Fine-grained, literature-facing label (no generic 'Other')."""
+def _infer_methodology(title: str, abstract: str = "", topic: str = "") -> str:
+    """Fine-grained methodology label from title + abstract (evidence intelligence)."""
+    if abstract or len(title) > 10:
+        from evidence_intelligence import infer_methodology_family
+
+        meta = infer_methodology_family(f"{title}\n{abstract}", topic)
+        if float(meta.get("methodology_confidence", 0) or 0) >= 0.4:
+            return str(meta["methodology_family"])
     t = (title or "").lower()
     if "retrieval" in t and ("augment" in t or "rag" in t):
         return "retrieval-augmented generation"
@@ -89,7 +95,17 @@ def _infer_methodology(title: str) -> str:
         return "transformer encoder-only architecture"
     if "decoder-only" in t or "decoder only" in t or "gpt-style" in t:
         return "transformer decoder-only architecture"
-    return "empirical neural architecture (specialize using venue + abstract; title-only taxonomy inconclusive)"
+    from evidence_intelligence import infer_methodology_family
+
+    return str(infer_methodology_family(title, topic).get("methodology_family", "empirical ML system"))
+
+
+def _survey_literature_bonus(title_l: str, cites: float) -> float:
+    if cites < 12:
+        return 0.0
+    if any(k in title_l for k in ("survey", "systematic review", "review article", "taxonomy", "benchmark landscape")):
+        return 0.045
+    return 0.0
 
 
 _RL_TITLE_TERMS = (
@@ -138,13 +154,17 @@ def apply_rl_literature_gate(
         x in topic_blob
         for x in (
             "reinforcement learning",
-            "policy optimization",
-            "mdp",
-            "pomdp",
+            "policy gradient",
+            "proximal policy",
             "ppo",
-            "sequential decision",
-            "online control",
-            "markov decision",
+            "actor-critic",
+            "actor critic",
+            "deep rl",
+            "offline rl",
+            "markov decision process",
+            "partially observable markov",
+            "pomdp",
+            "sequential decision making",
         )
     )
     literature_justified = (hits >= min_papers) or (strong_topic and hits >= min_weak)
@@ -179,25 +199,72 @@ def apply_rl_literature_gate(
 
 def detect_rl_necessity(topic: str, constraints: str, goals: str) -> Dict[str, object]:
     text = f"{topic} {constraints} {goals}".lower()
-    triggers = [
-        "sequential decision",
-        "policy optimization",
-        "adaptive control",
-        "agent-environment",
-        "online control",
-        "autonomous optimization",
+    primary = (
         "reinforcement learning",
-        "mdp",
+        "deep reinforcement",
+        "offline rl",
+        "policy gradient",
+        "proximal policy",
+        "actor-critic",
+        "actor critic",
+        "q-learning",
+        " dqn",
+        "dqn ",
+        "multi-armed bandit",
+        "contextual bandit",
+    )
+    control_rl_phrases = (
+        "markov decision process",
+        "partially observable markov",
         "pomdp",
-    ]
-    hits = [t for t in triggers if t in text]
+    )
+    hits: List[str] = []
+    for t in primary:
+        if t in text:
+            hits.append(t)
+    for t in control_rl_phrases:
+        if t in text:
+            hits.append(t)
+    if "sequential decision" in text and any(
+        x in text for x in ("policy", "reward", "bellman", "control policy", "mdp", "pomdp", "rl agent")
+    ):
+        hits.append("sequential_decision_explicit")
     return {
         "rl_required": len(hits) > 0,
         "rl_evidence": hits,
         "explanation": (
-            "RL activated due to explicit sequential-control/policy-optimization signals."
+            "RL activation requires explicit RL/control vocabulary (not generic 'optimization' or 'adaptive control')."
             if hits
-            else "RL disabled: no explicit sequential-control requirement detected."
+            else "RL disabled: no explicit reinforcement-learning or MDP/POMDP decision formalism detected."
+        ),
+    }
+
+
+def detect_control_theory_necessity(topic: str, constraints: str, goals: str) -> Dict[str, object]:
+    """True when operational control / estimation vocabulary is central (permits light POMDP-style wording)."""
+    text = f"{topic} {constraints} {goals}".lower()
+    triggers = (
+        "optimal control",
+        "model predictive control",
+        "mpc ",
+        " lqr",
+        "lqr ",
+        "feedback control",
+        "state estimation",
+        "kalman filter",
+        "robust control",
+        "adaptive controller",
+        "process control",
+        "setpoint tracking",
+    )
+    hits = [t for t in triggers if t in text]
+    return {
+        "control_required": len(hits) > 0,
+        "control_evidence": hits,
+        "explanation": (
+            "Control-theoretic framing allowed: explicit operational-control vocabulary present."
+            if hits
+            else "Control-theoretic framing not indicated: avoid POMDP/state-action boilerplate unless RL gate also applies."
         ),
     }
 
@@ -251,6 +318,8 @@ def build_ontology_alignment_summary(
     plan_excerpt: str,
 ) -> str:
     """Lightweight symbolic checks — complements embedding scores."""
+    from orion_strict_mode import mission_native_security_streaming_classification
+
     tl = (topic or "").lower()
     pl = (plan_excerpt or "").lower()
     refs_blob = " ".join(str(r.get("title", "")).lower() for r in (ranked_refs or [])[:12])
@@ -273,13 +342,47 @@ def build_ontology_alignment_summary(
     geo_forecast = any(
         k in tl for k in ("flood", "hydrology", "runoff", "rainfall", "air quality", "pm2.5", "forecast", "streamflow")
     )
-    leak_terms_dm = ("diebold", "predictive superiority", "horizon-wise")
+    econ_m = any(
+        k in tl for k in ("econometric", "economics", "finance", "macroeconom", "volatility", "stock", "portfolio")
+    )
+    leak_terms_dm = (
+        "diebold",
+        "predictive superiority",
+        "horizon-wise",
+        "persistence superiority",
+        "superiority across horizons",
+    )
+    if mission_native_security_streaming_classification(topic) and any(
+        t in pl for t in ("diebold", "psh", "predictive superiority", "l_mem", "atmospheric memory", "e-folding", "openaq", "era5")
+    ):
+        issues.append("Forecast or atmospheric-evaluation vocabulary appears under a security/IDS mission — remove inherited forecasting templates.")
     if nlp and (any(t in pl for t in leak_terms_dm) or re.search(r"\bpsh\b", pl)):
         issues.append("Forecast-comparison vocabulary in plan conflicts with NLP-oriented mission.")
+    if not econ_m and any(k in pl for k in ("garch", "vecm", "cointegration", "vector autoregression")):
+        issues.append("Econometric forecasting vocabulary without economics/finance mission anchor.")
+    if any(b in tl for b in ("glue", "squad", "commonsenseqa", "multiple choice")) and re.search(
+        r"\brmse\b|\bmae\b", pl
+    ):
+        issues.append("Regression-style metrics (RMSE/MAE) may be misaligned with classification / QA benchmark ontology.")
     if nlp and any(t in pl for t in ("openaq", "era5", "beijing multi-site")) and "air" not in tl and "pollution" not in tl:
         issues.append("Atmospheric monitoring corpora referenced without an air-quality mission anchor.")
     if geo_forecast and any(t in refs_blob for t in ("bert", "squad", "glue", "commonsenseqa")) and not nlp:
         issues.append("NLP-benchmark-heavy titles in references under geophysical mission — verify retrieval.")
+    cv = any(k in tl for k in ("computer vision", "object detection", "segmentation", "image classif", "coco", "imagenet"))
+    if cv and any(t in pl for t in ("diebold", "psh", "openaq", "era5", "streamflow")):
+        issues.append("Geophysical/forecast vocabulary under computer-vision mission — verify ontology.")
+    healthcare = any(k in tl for k in ("healthcare", "clinical", "ehr", "medical imaging", "diagnosis", "hipaa"))
+    if healthcare and any(t in pl for t in ("ppo", "proximal policy", "pomdp", "reward function")) and not any(
+        k in tl for k in ("reinforcement", "policy", "sequential treatment", "dosing")
+    ):
+        issues.append("RL/control formalism under healthcare mission without explicit sequential-decision anchor.")
+    robotics = any(k in tl for k in ("robot", "manipulation", "locomotion", "ros "))
+    if robotics and any(t in pl for t in ("glue", "squad", "bleu", "rouge")) and "language" not in tl:
+        issues.append("NLP evaluation metrics referenced without language-centric robotics mission.")
+    if any(k in pl for k in ("retrieval-augmented", "rag", "dense retrieval")) and any(
+        t in pl for t in ("rmse", "mae", "psh", "diebold")
+    ):
+        issues.append("Forecast/regression metrics paired with retrieval mission — align to MRR/Recall@k/NDCG.")
     if not issues:
         lines.append("- No hard ontology contradictions flagged between topic, plan excerpt, and top reference titles.")
     else:
@@ -324,12 +427,23 @@ def enforce_domain_relevance(topic: str, routed_agents: List[str], strict_lock: 
     return filtered if filtered else routed_agents[:6]
 
 
+def _literature_ranking_weights() -> Dict[str, float]:
+    return {
+        "overlap": float(os.getenv("ORION_LIT_WEIGHT_OVERLAP", "0.18")),
+        "credibility": float(os.getenv("ORION_LIT_WEIGHT_CREDIBILITY", "0.48")),
+        "survey": float(os.getenv("ORION_LIT_WEIGHT_SURVEY", "0.06")),
+        "foundation": float(os.getenv("ORION_LIT_WEIGHT_FOUNDATION", "0.08")),
+    }
+
+
 def rank_literature_relevance(
     topic: str,
     refs: List[Dict[str, str]],
     *,
     strict: bool = True,
 ) -> List[Dict[str, object]]:
+    from literature_governance import score_paper_credibility
+
     tks = _tokens(topic)
     ranked: List[Tuple[float, Dict[str, str]]] = []
     topic_l = (topic or "").lower()
@@ -342,8 +456,12 @@ def rank_literature_relevance(
         topic_domain = "air"
         blocked_terms = {"flood", "hydrology", "runoff", "watershed", "streamflow"}
     seen_titles = set()
-    min_score = 0.75 if strict else float(os.getenv("ORION_LITERATURE_RANK_MIN_SCORE_RELAXED", "0.38"))
-    overlap_min_cites = (10 if strict else 2)
+    min_score = float(os.getenv("ORION_LITERATURE_RANK_MIN_SCORE_STRICT", "0.34")) if strict else float(
+        os.getenv("ORION_LITERATURE_RANK_MIN_SCORE_RELAXED", "0.28")
+    )
+    min_cred = float(os.getenv("ORION_LIT_MIN_CREDIBILITY", "0.32"))
+    overlap_min_cites = (8 if strict else 2)
+    weights = _literature_ranking_weights()
     for ref in refs:
         title = str(ref.get("title", ""))
         venue = str(ref.get("venue", ""))
@@ -351,7 +469,6 @@ def rank_literature_relevance(
         if not title_l or title_l in seen_titles:
             continue
         seen_titles.add(title_l)
-        # Domain purity: reject obvious cross-domain titles when topic is narrow
         if topic_domain == "flood" and any(term in title_l for term in blocked_terms):
             continue
         if topic_domain == "air" and any(term in title_l for term in blocked_terms):
@@ -359,45 +476,56 @@ def rank_literature_relevance(
         text = f"{title} {venue}"
         overlap = len(_tokens(text).intersection(tks))
         cites = float(ref.get("citations", "0") or 0)
-        cite_score = min(1.0, math.log10(max(1.0, cites + 1.0)) / 3.0)
-        benchmark_bonus = 0.15 if any(k in title_l for k in ["benchmark", "sota", "state-of-the-art", "baseline"]) else 0.0
-        foundation_bonus = 0.1 if cites >= 100 else 0.0
-        venue_b = _venue_quality_bonus(venue)
-        repro_b = _reproducibility_title_bonus(title_l)
-        vl = (venue or "").strip().lower()
-        venue_penalty = (
-            0.04 if (not vl or vl in {"arxiv", "preprint", "unknown", "none"}) and cites < 5 else 0.0
-        )
+        from evidence_intelligence import enrich_reference_evidence
+
+        cred_meta = enrich_reference_evidence(ref, topic)
+        credibility = float(cred_meta.get("credibility_score", 0) or 0)
+        evidence_strength = float(cred_meta.get("evidence_strength", credibility) or credibility)
+        overlap_norm = min(1.0, overlap / 4.0)
+        benchmark_bonus = 0.12 if any(k in title_l for k in ["benchmark", "sota", "state-of-the-art", "baseline"]) else 0.0
+        foundation_bonus = weights["foundation"] if cites >= 100 else 0.0
+        survey_b = _survey_literature_bonus(title_l, cites) * weights["survey"]
+        w_ev = float(os.getenv("ORION_LIT_WEIGHT_EVIDENCE", "0.12"))
         score = round(
-            0.52 * overlap
-            + 0.2 * cite_score
+            weights["overlap"] * overlap_norm
+            + weights["credibility"] * credibility
+            + w_ev * evidence_strength
             + benchmark_bonus
             + foundation_bonus
-            + venue_b
-            + repro_b
-            - venue_penalty,
+            + survey_b,
             4,
         )
-        if overlap < 1 and cites < overlap_min_cites:
+        if credibility < 0.25 and cites < 15:
+            continue
+        if credibility < min_cred and overlap < 2 and cites < overlap_min_cites:
+            continue
+        if overlap < 1 and cites < overlap_min_cites and credibility < 0.45:
             continue
         if score < min_score:
             continue
-        enriched = dict(ref)
+        enriched = dict(cred_meta)
         enriched["relevance_score"] = score
-        enriched["methodology"] = _infer_methodology(title)
-        enriched["benchmark_importance"] = "High" if benchmark_bonus > 0 else "Medium"
+        enriched["topic_overlap"] = overlap
+        abs_txt = str(cred_meta.get("abstract") or cred_meta.get("summary") or "")
+        enriched["methodology"] = enriched.get("methodology_family") or _infer_methodology(title, abs_txt, topic)
+        enriched["benchmark_importance"] = (
+            "High" if float(cred_meta.get("benchmark_influence", 0) or 0) >= 0.5 else "Medium"
+        )
         enriched["domain_alignment"] = "High" if overlap >= 2 else "Moderate"
         ranked.append((score, enriched))
-    ranked.sort(key=lambda item: item[0], reverse=True)
+    ranked.sort(key=lambda item: (item[1].get("credibility_score", 0), item[0]), reverse=True)
     if ranked:
         return [item[1] for item in ranked]
     return _rank_literature_relaxed(topic, refs)
 
 
 def _rank_literature_relaxed(topic: str, refs: List[Dict[str, str]], max_n: int = 40) -> List[Dict[str, object]]:
-    """When strict gates drop every row, still surface retrievable papers for dashboards and downstream checks."""
+    """When strict gates drop every row, still surface retrievable papers — credibility-weighted, not overlap-only."""
+    from evidence_intelligence import enrich_reference_evidence
+
     tks = _tokens(topic)
     relaxed: List[Tuple[float, Dict[str, object]]] = []
+    weights = _literature_ranking_weights()
     topic_l = (topic or "").lower()
     topic_domain = ""
     blocked_terms: set[str] = set()
@@ -422,36 +550,30 @@ def _rank_literature_relaxed(topic: str, refs: List[Dict[str, str]], max_n: int 
         text = f"{title} {venue}"
         overlap = len(_tokens(text).intersection(tks))
         cites = float(ref.get("citations", "0") or 0)
-        cite_score = min(1.0, math.log10(max(1.0, cites + 1.0)) / 3.0)
-        benchmark_bonus = 0.15 if any(k in title_l for k in ["benchmark", "sota", "state-of-the-art", "baseline"]) else 0.0
-        foundation_bonus = 0.1 if cites >= 100 else 0.0
-        venue_b = _venue_quality_bonus(venue)
-        repro_b = _reproducibility_title_bonus(title_l)
-        vl = (venue or "").strip().lower()
-        venue_penalty = (
-            0.04 if (not vl or vl in {"arxiv", "preprint", "unknown", "none"}) and cites < 5 else 0.0
-        )
+        cred_meta = enrich_reference_evidence(ref, topic)
+        credibility = float(cred_meta.get("credibility_score", 0) or 0)
+        evidence_strength = float(cred_meta.get("evidence_strength", credibility) or credibility)
+        overlap_norm = min(1.0, overlap / 4.0)
+        benchmark_bonus = 0.1 if any(k in title_l for k in ["benchmark", "sota", "state-of-the-art", "baseline"]) else 0.0
         score = round(
-            0.52 * overlap
-            + 0.2 * cite_score
-            + benchmark_bonus
-            + foundation_bonus
-            + venue_b
-            + repro_b
-            - venue_penalty,
+            weights["overlap"] * overlap_norm
+            + weights["credibility"] * credibility
+            + float(os.getenv("ORION_LIT_WEIGHT_EVIDENCE", "0.12")) * evidence_strength
+            + benchmark_bonus,
             4,
         )
-        if overlap < 1 and cites < 2:
+        if overlap < 1 and cites < 2 and credibility < 0.25:
             continue
-        if score < 0.25 and overlap < 1:
+        if score < 0.25 and overlap < 1 and credibility < 0.3:
             continue
-        enriched = dict(ref)
+        enriched = dict(cred_meta)
         enriched["relevance_score"] = max(score, 0.35)
-        enriched["methodology"] = _infer_methodology(title)
+        abs_txt = str(cred_meta.get("abstract") or cred_meta.get("summary") or "")
+        enriched["methodology"] = enriched.get("methodology_family") or _infer_methodology(title, abs_txt, topic)
         enriched["benchmark_importance"] = "High" if benchmark_bonus > 0 else "Medium"
         enriched["domain_alignment"] = "High" if overlap >= 2 else "Moderate" if overlap >= 1 else "Low"
         relaxed.append((score, enriched))
-    relaxed.sort(key=lambda item: item[0], reverse=True)
+    relaxed.sort(key=lambda item: (item[1].get("credibility_score", 0), item[0]), reverse=True)
     if relaxed:
         return [item[1] for item in relaxed[:max_n]]
     last_resort: List[Dict[str, object]] = []
@@ -506,7 +628,10 @@ def _novelty_class_from_saturation(saturation: float) -> str:
 
 
 def build_literature_intelligence(topic: str, ranked_refs: List[Dict[str, object]]) -> Dict[str, object]:
-    refs = ranked_refs or []
+    from evidence_intelligence import build_evidence_intelligence_bundle
+
+    evidence = build_evidence_intelligence_bundle(topic, ranked_refs)
+    refs = evidence.get("enriched_references") or ranked_refs or []
     method_counts: Dict[str, int] = {}
     year_hist: Dict[str, int] = {}
     for ref in refs:
@@ -568,6 +693,11 @@ def build_literature_intelligence(topic: str, ranked_refs: List[Dict[str, object
         "oversaturated_methodologies": [k for k, c in dominant if c / total >= 0.35],
         "sota_ranking_titles": [str(r.get("title", "Unknown")) for r in refs[:5]],
         "topic": topic,
+        "evidence_intelligence": evidence,
+        "mean_evidence_strength": evidence.get("mean_evidence_strength", 0),
+        "mean_credibility": evidence.get("mean_credibility", 0),
+        "credible_anchors": evidence.get("credible_anchors", []),
+        "benchmark_families_detected": evidence.get("benchmark_families", []),
     }
 
 
@@ -578,30 +708,23 @@ def _trim_title(title: str, n: int = 48) -> str:
     return t[: max(1, n - 1)] + "…"
 
 
-def build_benchmark_intelligence(topic: str) -> Dict[str, List[str]]:
-    lowered = (topic or "").lower()
-    if any(x in lowered for x in ["flood", "hydrology", "rainfall", "runoff"]):
-        return {
-            "mandatory_baselines": [
-                "LSTM Flood Forecasting",
-                "ConvLSTM",
-                "Graph Flood Networks",
-                "Physics-Informed Hydrology Models",
-                "Transformer Forecasting Systems",
-            ],
-            "benchmark_risks": [
-                "Temporal leakage across train/validation/test split",
-                "Weak extreme-event coverage",
-                "Unfair comparison across different data horizons",
-            ],
-        }
+def build_benchmark_intelligence(topic: str, plan: str = "") -> Dict[str, Any]:
+    from benchmark_lineage import infer_mission_benchmark_ontology
+
+    card = infer_mission_benchmark_ontology(topic, plan)
     return {
-        "mandatory_baselines": [
-            "Strong statistical baseline",
-            "Strong neural temporal baseline",
-            "Domain-informed baseline",
+        "ontology": card.get("ontology"),
+        "benchmark_families": card.get("benchmark_families", []),
+        "mandatory_baselines": card.get("mandatory_baselines", []),
+        "native_metrics": card.get("native_metrics", []),
+        "evaluation_protocol": card.get("evaluation_protocol", ""),
+        "forbidden_inheritance": card.get("forbidden_inheritance", []),
+        "saturation_note": card.get("saturation_note", ""),
+        "benchmark_risks": [
+            "Temporal or document leakage across splits",
+            "Weak OOD / rare-regime coverage",
+            "Cross-domain metric inheritance",
         ],
-        "benchmark_risks": ["Leakage risk", "Selection bias", "Insufficient stress testing"],
     }
 
 
@@ -670,7 +793,7 @@ def build_failure_diagnostics(topic: str, constraints: str) -> str:
             [
                 "- Stress protocol:",
                 "  - Simulate extreme/outlier regimes and abrupt distribution shifts",
-                "  - Quantify uncertainty and instability by subgroup and forecast horizon where applicable",
+                "  - Quantify uncertainty and instability by subgroup and evaluation slice",
             ]
         )
     else:
@@ -706,12 +829,119 @@ def build_explainability_trace(
     )
 
 
-def validate_novelty_strength(gap_text: str, ranked_refs: List[Dict[str, object]]) -> str:
-    top_titles = [str(ref.get("title", "")) for ref in ranked_refs[:3]]
-    return (
-        "Novelty Validation\n"
-        "- Compare proposed method against top-ranked prior work.\n"
-        f"- Top reference anchors: {top_titles}\n"
-        "- Provide explicit capability difference, saturation risk, and originality confidence.\n"
-        f"- Gap anchor excerpt: {(gap_text or '')[:600]}"
+_SATURATED_ARCHITECTURE_COMBOS: Tuple[Tuple[str, str], ...] = (
+    (r"multi[- ]?agent", r"reinforcement|marl|\bppo\b|policy gradient"),
+    (r"\bppo\b|proximal policy", r"graph neural|\bgnn\b|graph convolution"),
+    (r"reinforcement learning|\bmarl\b", r"attention|transformer"),
+    (r"communication[- ]aware", r"reinforcement|multi[- ]?agent"),
+    (r"multimodal", r"reinforcement|ppo|actor-critic"),
+    (r"\bgnn\b|graph neural", r"reinforcement|\bppo\b"),
+)
+
+
+def detect_architecture_stacking_novelty(text: str) -> Tuple[float, List[str]]:
+    """Return saturation penalty in [0,1] and human-readable flags."""
+    blob = (text or "").lower()
+    flags: List[str] = []
+    hits = 0
+    for a, b in _SATURATED_ARCHITECTURE_COMBOS:
+        if re.search(a, blob) and re.search(b, blob):
+            hits += 1
+            flags.append(f"saturated_combo:{a[:24]}+{b[:24]}")
+    branded = len(re.findall(r"\b[A-Z]{2,5}(?:Net|Former|Flow|Guard|Core)\b", text or ""))
+    if branded >= 3:
+        hits += 1
+        flags.append("synthetic_module_branding")
+    penalty = min(1.0, hits * 0.22 + (0.12 if branded >= 2 else 0.0))
+    return penalty, flags
+
+
+def estimate_novelty_realism(
+    topic: str,
+    gap_text: str,
+    plan_text: str = "",
+    ranked_refs: Optional[List[Dict[str, object]]] = None,
+    literature_intelligence: Optional[Dict[str, object]] = None,
+) -> Dict[str, object]:
+    """Saturation-aware novelty estimate — penalizes architecture stacking and weak-literature SOTA."""
+    from literature_governance import literature_credibility_summary
+
+    blob = f"{topic}\n{gap_text}\n{plan_text}"
+    stack_penalty, stack_flags = detect_architecture_stacking_novelty(blob)
+    lit = literature_intelligence or {}
+    field_saturation = float(lit.get("research_saturation_estimate", 0) or 0)
+    cred = literature_credibility_summary(list(ranked_refs or []))
+
+    operational_signals = sum(
+        1
+        for k in (
+            "latency",
+            "throughput",
+            "deployment",
+            "robustness",
+            "rare-event",
+            "uncertainty",
+            "compute budget",
+            "scalability threshold",
+            "communication overhead",
+            "memory budget",
+            "inference cost",
+        )
+        if k in blob.lower()
     )
+    operational_bonus = min(0.25, operational_signals * 0.04)
+
+    base = max(0.0, 1.0 - field_saturation - stack_penalty)
+    realism = round(min(1.0, base + operational_bonus), 4)
+    if not cred.get("credible_for_sota", False):
+        realism = round(min(realism, 0.55), 4)
+
+    if realism >= 0.62:
+        label = "operationally differentiated"
+    elif realism >= 0.4:
+        label = "moderate — benchmark delta required"
+    else:
+        label = "incremental / saturated — conservative framing required"
+
+    return {
+        "novelty_realism_score": realism,
+        "novelty_realism_label": label,
+        "field_saturation": field_saturation,
+        "architecture_stacking_penalty": stack_penalty,
+        "stacking_flags": stack_flags,
+        "literature_credibility": cred,
+        "operational_signal_count": operational_signals,
+        "sota_from_weak_literature_blocked": not cred.get("credible_for_sota", False),
+    }
+
+
+def validate_novelty_strength(
+    gap_text: str,
+    ranked_refs: List[Dict[str, object]],
+    *,
+    topic: str = "",
+    plan_text: str = "",
+    literature_intelligence: Optional[Dict[str, object]] = None,
+) -> str:
+    estimate = estimate_novelty_realism(
+        topic, gap_text, plan_text, ranked_refs, literature_intelligence
+    )
+    credible_refs = [
+        r for r in (ranked_refs or []) if float(r.get("credibility_score", 0) or 0) >= 0.4
+    ]
+    top_titles = [str(ref.get("title", "")) for ref in (credible_refs or ranked_refs)[:3]]
+    lines = [
+        "Novelty Validation (ORION FINAL — saturation-aware, evidence-grounded)",
+        f"- Novelty realism score: {estimate['novelty_realism_score']} ({estimate['novelty_realism_label']})",
+        f"- Field saturation estimate: {estimate['field_saturation']}",
+        f"- Architecture-stacking penalty: {estimate['architecture_stacking_penalty']}",
+        f"- Mean literature credibility: {estimate['literature_credibility'].get('mean_credibility', 'n/a')}",
+        f"- SOTA from weak literature blocked: {estimate['sota_from_weak_literature_blocked']}",
+        "- Required differentiation axes: benchmark delta, deployment constraints, robustness, compute-aware adaptation.",
+        "- Forbidden: novelty from acronym changes, module stacking, or superficial MARL+CV+PPO recombination alone.",
+        f"- Credible reference anchors: {top_titles}",
+    ]
+    if estimate.get("stacking_flags"):
+        lines.append(f"- Saturation flags: {estimate['stacking_flags'][:6]}")
+    lines.append(f"- Gap anchor excerpt: {(gap_text or '')[:500]}")
+    return "\n".join(lines)

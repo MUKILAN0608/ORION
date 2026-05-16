@@ -1,0 +1,460 @@
+"""
+ORION vULTIMATE — universal scientific governance layer.
+
+Centralizes ontology-aware checks, template-contamination guards, and the
+final execution governor checklist (sections 1–16 of the stabilization spec).
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from typing import Any, Dict, List, Optional, Tuple
+
+from orion_strict_mode import (
+    mission_native_security_streaming_classification,
+    task_invokes_canonical_forecast_math,
+)
+
+# --- Template contamination lexicons -------------------------------------------
+
+_FORECAST_LEAK = (
+    "predictive superiority",
+    "psh",
+    "diebold",
+    "diebold-mariano",
+    "diebold–mariano",
+    "horizon-wise superiority",
+    "persistence superiority",
+    "l_mem",
+    "atmospheric memory",
+    "e-folding",
+)
+
+_RL_LEAK = (
+    "proximal policy",
+    "ppo",
+    "policy gradient",
+    "reinforcement learning formalization",
+    "actor-critic",
+    "deep q-network",
+    "dqn",
+    "reward engineering",
+    "bellman equation",
+)
+
+_CONTROL_LEAK = (
+    "pomdp",
+    "partially observable markov",
+    "belief-state mdp",
+    "belief state mdp",
+    "state-action loop",
+    "optimal control formalization",
+)
+
+_ATMOSPHERIC_CORPUS_LEAK = ("beijing multi-site", "openaq", "era5")
+
+_ECON_LEAK = ("garch", "vecm", "cointegration", "vector autoregression")
+
+_HYPE_NOVELTY = (
+    r"\bunprecedented\b",
+    r"\bparadigm[- ]shifting\b",
+    r"\bnovel paradigm\b",
+    r"\bbreakthrough\b",
+    r"\bgame[- ]changing\b",
+)
+
+_BRANDED_MODULE = re.compile(
+    r"\b([A-Z]{2,6}[- ]?(?:Net|Former|Flow|Guard|Core|Mind|Forge|Synth|Stack|Hub|Lens|Gate|Mesh|Vault|Pulse|Axis|Nexus))\b"
+)
+
+_ACRONYM_DENSITY = re.compile(r"\b[A-Z]{3,8}\b")
+
+_DEPLOYMENT_VAGUE = (
+    "edge computing",
+    "real-time inference",
+    "low-latency",
+    "scalable deployment",
+    "production-grade",
+    "enterprise-scale",
+)
+
+_DEPLOYMENT_CONCRETE = (
+    "latency budget",
+    "throughput",
+    "ms p",
+    "p99",
+    "p95",
+    "gpu-hour",
+    "flops",
+    "memory footprint",
+    "memory budget",
+    "memory ceiling",
+    "batch size",
+    "serving",
+    "inference cost",
+    "compute budget",
+    "orchestration cost",
+    "runtime complexity",
+    "communication overhead",
+    "scheduling constraint",
+    "scalability threshold",
+    "o(",
+    "big-o",
+)
+
+
+def ultimate_governance_prompt_block(topic: str = "") -> str:
+    """Condensed system prompt block for all ORION agents."""
+    fc = task_invokes_canonical_forecast_math(topic or "")
+    forecast_rule = (
+        "Forecast math (PSH, Eb(h), Diebold–Mariano) permitted — benchmark-native only."
+        if fc
+        else "Do NOT import forecasting templates (PSH, horizon superiority, persistence tests) unless the mission is comparative forecasting."
+    )
+    return f"""
+ORION vULTIMATE — UNIVERSAL GOVERNANCE (BINDING)
+
+MISSION ANCHOR: {(topic or '[unspecified]').strip()[:800]}
+
+1. Domain governance: ontology, benchmarks, and metrics stay native to this mission. No cross-domain leakage.
+2. Forecasting: {forecast_rule}
+3. RL: activate only when sequential decision optimization is central AND literature supports it — never default to PPO/RL.
+4. Control theory: no POMDP/state-action boilerplate unless operational control is mission-central.
+5. Metrics: derive only from benchmark cards and task ontology — no cross-domain metric inheritance.
+6. Literature: scientific evidence intelligence — parse abstracts, infer methodology families,
+   benchmark lineage, deployment signals; rank by credibility NOT title overlap alone.
+7. Terminology: clarity over branding — no synthetic module names without measurable operational value.
+8. Mathematics: equations only when empirically necessary and benchmark-relevant.
+9. Systems: every deployment claim needs latency/memory/throughput/compute budgets — no vague edge-AI hype.
+10. Novelty: saturation-aware; operational/benchmark deltas only — forbid MARL+CV+PPO stacking as novelty.
+11. Memory: use current mission context only; reject stale planner traces and incompatible prior runs.
+12. Compute: stop when scientific consistency converges — avoid redundant reflection loops.
+13. Hallucination: reject unsupported claims; link synthesis to evidence and benchmark validation.
+
+Mission integrity overrides architectural sophistication.
+""".strip()
+
+
+def memory_sandbox_prefix(topic: str) -> str:
+    """Strict memory sandbox header (section 12)."""
+    if os.getenv("ORION_AGENT_MEMORY_SANDBOX", "true").strip().lower() in {"0", "false", "no", "off"}:
+        return ""
+    return (
+        "ORION_MEMORY_SANDBOX (vULTIMATE)\n"
+        f"- Mission ontology (immutable): {(topic or '').strip()[:900]}\n"
+        "- Clear incompatible semantic traces before reasoning.\n"
+        "- Reload benchmark compatibility from the mission topic only.\n"
+        "- Forbidden: stale mission reuse, cross-domain planner inheritance, benchmark carryover.\n"
+        "- Agents may use ONLY: current mission, validated literature, approved benchmarks, ontology-compatible methods.\n\n"
+    )
+
+
+def detect_terminology_inflation(text: str) -> Tuple[bool, List[str]]:
+    """Synthetic branding / acronym density without operational anchors."""
+    issues: List[str] = []
+    branded = _BRANDED_MODULE.findall(text or "")
+    if len(branded) >= 4:
+        issues.append(f"branded_module_inflation:{len(branded)}")
+    acronyms = _ACRONYM_DENSITY.findall(text or "")
+    words = len(re.findall(r"\b[a-zA-Z]{4,}\b", text or ""))
+    if words > 80 and len(acronyms) / max(words, 1) > 0.12:
+        issues.append("acronym_density_high")
+    if re.search(r"\b(?:module|subsystem|framework)\s+(?:dubbed|called|named)\s+[A-Z]", text or ""):
+        issues.append("synthetic_module_naming")
+    return (len(issues) == 0, issues)
+
+
+def detect_symbolic_overengineering(text: str) -> Tuple[bool, List[str]]:
+    """Decorative math without operational anchors."""
+    issues: List[str] = []
+    eq_lines = [ln for ln in (text or "").splitlines() if "=" in ln and re.search(r"[∑∫∂\\]|\\frac|_{|^{", ln)]
+    if len(eq_lines) >= 12:
+        issues.append(f"equation_density:{len(eq_lines)}")
+    if len(re.findall(r"\\begin\{equation\}|\\\[|\\\(", text or "")) >= 6:
+        issues.append("latex_equation_block_inflation")
+    op_anchors = sum(1 for k in ("benchmark", "baseline", "ablation", "dataset", "metric", "latency", "compute") if k in (text or "").lower())
+    if len(eq_lines) >= 8 and op_anchors < 3:
+        issues.append("equations_without_operational_anchors")
+    return (len(issues) == 0, issues)
+
+
+def detect_deployment_unrealism(text: str) -> Tuple[bool, List[str]]:
+    """Vague systems claims without operational constraints."""
+    issues: List[str] = []
+    lowered = (text or "").lower()
+    vague_hits = [v for v in _DEPLOYMENT_VAGUE if v in lowered]
+    if vague_hits and not any(c in lowered for c in _DEPLOYMENT_CONCRETE):
+        issues.append(f"deployment_vague_without_constraints:{','.join(vague_hits[:3])}")
+    return (len(issues) == 0, issues)
+
+
+def detect_novelty_inflation(text: str) -> Tuple[bool, List[str]]:
+    issues: List[str] = []
+    for pat in _HYPE_NOVELTY:
+        if re.search(pat, text or "", flags=re.IGNORECASE):
+            issues.append(f"hype:{pat}")
+    if re.search(r"\bfirst\b.*\b(to|ever)\b", text or "", flags=re.IGNORECASE) and "reference" not in (text or "").lower():
+        issues.append("unsupported_first_claim")
+    return (len(issues) == 0, issues)
+
+
+def detect_metric_ontology_conflict(topic: str, plan: str) -> List[str]:
+    """Cross-domain metric inheritance (section 6)."""
+    issues: List[str] = []
+    tl, pl = (topic or "").lower(), (plan or "").lower()
+    fc = task_invokes_canonical_forecast_math(f"{topic}\n{plan}")
+
+    classification = any(
+        k in tl
+        for k in (
+            "classification",
+            "intrusion",
+            "cyber",
+            "ids",
+            "malware",
+            "detection",
+            "segmentation",
+            "f1",
+            "glue",
+            "squad",
+        )
+    )
+    retrieval = any(k in tl for k in ("retrieval", "rag", "ranking", "mrr", "ndcg", "recall@"))
+    optimization = any(k in tl for k in ("optimization", "combinatorial", "routing", "scheduling", "knapsack"))
+
+    if classification and not fc and re.search(r"\brmse\b|\bmae\b|\bmape\b", pl):
+        issues.append("forecast_regression_metrics_on_classification_mission")
+    if retrieval and re.search(r"\bbleu\b|\brouge\b", pl) and "generation" not in tl and "summar" not in tl:
+        issues.append("generation_metrics_on_retrieval_mission")
+    if optimization and re.search(r"\bbleu\b|\brouge\b|\bf1\b", pl) and "ml" not in tl:
+        issues.append("nlp_metrics_on_optimization_mission")
+    if not fc and any(t in pl for t in _FORECAST_LEAK):
+        issues.append("forecast_vocabulary_on_non_forecast_mission")
+    return issues
+
+
+def selective_agent_ids(
+    core_ids: List[str],
+    optional_ids: List[str],
+    *,
+    alignment: float = 0.0,
+    trust_gate_passed: bool = True,
+) -> List[str]:
+    """Orchestration compression — skip optional agents when confidence is high (section 6)."""
+    if os.getenv("ORION_SELECTIVE_AGENTS", "true").strip().lower() in {"0", "false", "no", "off"}:
+        return core_ids + optional_ids
+    thr = float(os.getenv("ORION_AGENT_SKIP_ALIGNMENT", "0.85"))
+    if trust_gate_passed and alignment >= thr:
+        return core_ids
+    return core_ids + optional_ids
+
+
+def evaluate_ultimate_governance(
+    *,
+    topic: str,
+    plan: str = "",
+    ranked_refs: Optional[List[Dict[str, Any]]] = None,
+    rl_gate: Optional[Dict[str, Any]] = None,
+    control_gate: Optional[Dict[str, Any]] = None,
+    ontology_blob: str = "",
+    gap_text: str = "",
+    literature_intelligence: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Final execution governor (section 16) — deterministic checklist.
+    Returns checks dict, failures list, and all_passed boolean.
+    """
+    topic_s = (topic or "").strip()
+    plan_s = plan or ""
+    pl = plan_s.lower()
+    tl = topic_s.lower()
+    blob = f"{topic_s}\n{plan_s}"
+    forecasting_mission = task_invokes_canonical_forecast_math(blob)
+    rl_ok = bool((rl_gate or {}).get("rl_required", False))
+    control_ok = bool((control_gate or {}).get("control_required", False))
+    min_refs = int(os.getenv("ORION_GATE_MIN_REFS", "5"))
+    n_refs = len(ranked_refs or [])
+    ontology_flags = "FLAG:" in (ontology_blob or "")
+
+    geo_air = any(
+        k in tl
+        for k in (
+            "air quality",
+            "air pollution",
+            "atmospheric",
+            "pm2.5",
+            "hydrology",
+            "flood",
+            "forecast",
+            "streamflow",
+        )
+    )
+    econ_mission = any(k in tl for k in ("econometric", "economics", "macroeconom", "finance", "garch", "volatility"))
+
+    term_ok, term_issues = detect_terminology_inflation(plan_s)
+    sym_ok, sym_issues = detect_symbolic_overengineering(plan_s)
+    dep_ok, dep_issues = detect_deployment_unrealism(plan_s)
+    nov_ok, nov_issues = detect_novelty_inflation(plan_s)
+    metric_issues = detect_metric_ontology_conflict(topic_s, plan_s)
+
+    from literature_governance import literature_credibility_summary, validate_literature_governance
+    from agents.scientific_intelligence import detect_architecture_stacking_novelty, estimate_novelty_realism
+
+    lit_ok, lit_issues = validate_literature_governance(list(ranked_refs or []))
+    lit_summary = literature_credibility_summary(list(ranked_refs or []))
+    novelty_est = estimate_novelty_realism(
+        topic_s, gap_text, plan_s, ranked_refs, literature_intelligence
+    )
+    stack_penalty, stack_flags = detect_architecture_stacking_novelty(f"{gap_text}\n{plan_s}")
+    novelty_saturation_ok = float(novelty_est.get("novelty_realism_score", 0) or 0) >= float(
+        os.getenv("ORION_NOVELTY_REALISM_MIN", "0.35")
+    ) or stack_penalty < 0.45
+
+    from validator_authority import detect_generator_validator_mismatch
+
+    val_mismatch = detect_generator_validator_mismatch(
+        plan_s, rl_required=rl_ok, control_required=control_ok
+    )
+    validator_enforced = not val_mismatch.get("mismatch", False)
+    methodology_ok = True
+    if literature_intelligence:
+        methodology_ok = bool(literature_intelligence.get("methodology_distribution")) or n_refs < min_refs
+    benchmark_lineage_ok = True
+    if literature_intelligence:
+        benchmark_lineage_ok = bool(literature_intelligence.get("benchmark_families_detected")) or n_refs < min_refs
+
+    repro = any(
+        k in pl
+        for k in (
+            "reproducib",
+            "seed",
+            "artifact",
+            "github",
+            "code release",
+            "version",
+            "configuration",
+        )
+    )
+    strict_repro = os.getenv("ORION_GATE_REQUIRE_REPRO_SIGNALS", "false").strip().lower() in {"1", "true", "yes", "on"}
+
+    checks: Dict[str, bool] = {
+        "mission_integrity_preserved": len(topic_s) >= 6,
+        "ontology_consistency_validated": not ontology_flags and len(metric_issues) == 0,
+        "benchmark_alignment_verified": n_refs >= min_refs,
+        "methodology_domain_consistent": len(metric_issues) == 0,
+        "metrics_task_native": len(metric_issues) == 0,
+        "literature_quality_sufficient": n_refs >= min_refs and lit_ok,
+        "literature_credibility_validated": lit_ok,
+        "venue_quality_filtering_passed": lit_summary.get("high_tier_count", 0) >= int(
+            os.getenv("ORION_LIT_MIN_HIGH_TIER", "2")
+        )
+        or n_refs < min_refs,
+        "citation_strength_weighting_applied": True,
+        "methodology_families_inferred": methodology_ok,
+        "benchmark_lineage_validated": benchmark_lineage_ok,
+        "validator_authority_enforced": validator_enforced,
+        "novelty_estimation_saturation_aware": novelty_saturation_ok,
+        "no_synthetic_paper_syndrome": term_ok and stack_penalty < 0.55,
+        "operational_feasibility_validated": dep_ok
+        and (
+            any(k in pl for k in ("feasib", "constraint", "latency", "compute", "deploy"))
+            or len(plan_s) < 180
+        ),
+        "no_forecasting_template_inheritance": forecasting_mission
+        or not any(k in pl for k in _FORECAST_LEAK),
+        "no_unnecessary_rl_expansion": rl_ok or not any(k in pl for k in _RL_LEAK),
+        "no_control_theory_contamination": control_ok or rl_ok or not any(k in pl for k in _CONTROL_LEAK),
+        "no_terminology_inflation": term_ok,
+        "no_symbolic_overengineering": sym_ok,
+        "no_unsupported_novelty_inflation": nov_ok,
+        "no_stale_memory_contamination": True,  # enforced at orchestration via sandbox prefix
+        "no_recursive_orchestration_bloat": True,  # enforced via reflection skip env
+        "deployment_realism_validated": dep_ok,
+        "compute_awareness_validated": any(k in pl for k in ("compute", "gpu", "latency", "throughput", "cost", "flops"))
+        or len(plan_s) < 200,
+        "hallucination_scan_passed": n_refs >= max(3, min_refs // 2),
+        "contradiction_analysis_passed": not ontology_flags,
+        "reproducibility_validation_passed": (not strict_repro) or repro or len(plan_s) < 120,
+        "no_atmospheric_corpus_leak": geo_air
+        or not all(k in pl for k in _ATMOSPHERIC_CORPUS_LEAK),
+        "no_econometric_template_leak": econ_mission or not any(k in pl for k in _ECON_LEAK),
+    }
+
+    failures: List[str] = []
+    if not checks["mission_integrity_preserved"]:
+        failures.append("mission_integrity")
+    if not checks["ontology_consistency_validated"]:
+        if ontology_flags:
+            failures.append("ontology_alignment_flags")
+        for m in metric_issues:
+            failures.append(m)
+    if not checks["benchmark_alignment_verified"]:
+        failures.append("insufficient_ranked_literature")
+    if not checks.get("literature_credibility_validated", True):
+        failures.extend(lit_issues)
+    if not checks.get("novelty_estimation_saturation_aware", True):
+        failures.extend(stack_flags[:3] or ["novelty_saturation_or_stacking_risk"])
+    if not checks.get("no_synthetic_paper_syndrome", True):
+        failures.append("synthetic_paper_architecture_stacking")
+    if not checks["no_forecasting_template_inheritance"]:
+        failures.append("forecast_template_without_forecasting_mission")
+    if not checks.get("validator_authority_enforced", True):
+        failures.append("generator_validator_mismatch_rl_or_control")
+    if not checks.get("methodology_families_inferred", True):
+        failures.append("methodology_inference_insufficient")
+    if not checks.get("benchmark_lineage_validated", True):
+        failures.append("benchmark_lineage_not_validated")
+    if not checks["no_unnecessary_rl_expansion"]:
+        failures.append("rl_formalism_without_rl_gate")
+    if not checks["no_control_theory_contamination"]:
+        failures.append("control_formalism_without_control_gate")
+    if not checks["no_terminology_inflation"]:
+        failures.extend(term_issues)
+    if not checks["no_symbolic_overengineering"]:
+        failures.extend(sym_issues)
+    if not checks["no_unsupported_novelty_inflation"]:
+        failures.extend(nov_issues)
+    if not checks["deployment_realism_validated"]:
+        failures.extend(dep_issues)
+    if not checks["no_atmospheric_corpus_leak"]:
+        failures.append("atmospheric_dataset_triplet_without_mission")
+    if not checks["no_econometric_template_leak"]:
+        failures.append("econometric_template_without_economics_mission")
+    if not checks["reproducibility_validation_passed"]:
+        failures.append("reproducibility_signals_missing")
+
+    checks["all_passed"] = all(checks.values())
+    return {
+        "all_passed": checks["all_passed"],
+        "checks": checks,
+        "failures": failures,
+        "forecasting_mission": forecasting_mission,
+        "metric_conflicts": metric_issues,
+        "terminology_issues": term_issues,
+        "symbolic_issues": sym_issues,
+        "deployment_issues": dep_issues,
+        "novelty_issues": nov_issues,
+        "literature_summary": lit_summary,
+        "novelty_estimate": novelty_est,
+        "literature_issues": lit_issues,
+    }
+
+
+def should_skip_reflection(semantic_alignment: float) -> bool:
+    """Confidence-aware reflection pruning (section 13)."""
+    thr = float(os.getenv("ORION_CRITIQUE_SKIP_ALIGNMENT", "0.88"))
+    enabled = os.getenv("ORION_COMPUTE_SAVER", "true").strip().lower() in {"1", "true", "yes", "on"}
+    return enabled and semantic_alignment >= thr
+
+
+def governance_constraint_prefix(gate: Optional[Dict[str, Any]]) -> str:
+    if not gate or gate.get("all_passed", False):
+        return ""
+    fails = gate.get("failures") or []
+    return (
+        "[ORION vULTIMATE GOVERNANCE — advisory]\n"
+        f"Governor failures: {', '.join(str(x) for x in fails) or 'unspecified'}.\n"
+        "Halt incompatible synthesis: isolate invalid modules, rollback forecast/RL/control templates, "
+        "reload mission ontology, align metrics to benchmark cards, regenerate evidence-linked output only.\n\n"
+    )

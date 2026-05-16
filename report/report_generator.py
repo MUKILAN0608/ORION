@@ -1,11 +1,18 @@
 import re
 import os
+from typing import List
+
 from gemini_client import ask_gemini
-from orion_strict_mode import canonical_math_block, strict_mode_block, task_invokes_canonical_forecast_math
+from orion_strict_mode import (
+    canonical_math_block,
+    mission_native_security_streaming_classification,
+    strict_mode_block,
+    task_invokes_canonical_forecast_math,
+)
 from research_guardrails import (
 	apply_final_consistency_repairs,
 	build_immutable_domain_controller,
-	create_symbol_registry,
+	create_symbol_registry_for_topic,
 	enforce_canonical_registry_and_config,
 	extract_canonical_experiment_config,
 	run_final_consistency_audit,
@@ -94,10 +101,88 @@ def _patch_dataset_consistency(text: str) -> str:
 	return text
 
 
-def _patch_symbol_and_notation(text: str) -> str:
+def _strip_psh_scaffolding_non_forecast(text: str, topic: str) -> str:
+	"""Remove hallucinated PSH / predictive-superiority scaffolding when mission is not comparative forecasting."""
+	fc = task_invokes_canonical_forecast_math(f"{topic}\n{text}")
+	if fc:
+		return text
+	if not re.search(r"\bPSH\b|Predictive\s+Superiority\s+Horizon", text, flags=re.IGNORECASE):
+		return text
+	cleaned = re.sub(
+		r"(?im)^[^\n]*(?:\bPSH\b|Predictive\s+Superiority\s+Horizon)[^\n]*\n?",
+		"",
+		text,
+	)
+	note = (
+		"\n\n### Domain Governance (ORION vFINAL)\n"
+		"- Removed forecast-superiority scaffolding because the mission is not comparative multi-horizon forecasting.\n"
+	)
+	return cleaned.rstrip() + note
+
+
+def _governor_purge_inherited_forecasting_templates(text: str, topic: str) -> str:
+	"""
+	Strip geophysical / forecast-superiority / atmospheric-memory scaffolding from non-forecast missions.
+	Critical for cybersecurity IDS classification where 'time series' + 'temporal' must not trigger forecast ontology.
+	"""
+	blob = f"{topic}\n{text}"
+	if task_invokes_canonical_forecast_math(blob):
+		return text
+	out_lines: List[str] = []
+	for line in (text or "").splitlines():
+		low = line.lower()
+		if any(
+			k in low
+			for k in (
+				"diebold",
+				"diebold–mariano",
+				"diebold-mariano",
+				"predictive superiority",
+				"predictive skill horizon",
+				"atmospheric memory",
+				"e-folding",
+				"autocorrelation e-folding",
+				"forecast superiority",
+				"forecast skill decay",
+				"forecast horizon",
+				"horizon-wise superiority",
+				"persistence superiority",
+			)
+		):
+			continue
+		if re.search(r"\bpsh\b", low) and ("=" in line or "max" in low or "horizon" in low):
+			continue
+		if re.search(r"\bp_dm\b", low):
+			continue
+		if "l_mem" in low and any(x in low for x in ("denotes", "discrete lag", "autocorrelation", "e-folding")):
+			continue
+		if re.search(r"\bE_b\s*\(\s*h\s*\)|\bEb\s*\(\s*h\s*\)", line, flags=re.IGNORECASE):
+			continue
+		out_lines.append(line)
+	out = re.sub(r"\n{3,}", "\n\n", "\n".join(out_lines))
+	if mission_native_security_streaming_classification(topic) and "mission-native evaluation (security" not in out.lower():
+		out = out.rstrip() + (
+			"\n\n### Mission-native evaluation (security / streaming classification)\n"
+			"- Prefer concept drift robustness, streaming classification stability, adversarial resilience, "
+			"online calibration stability, and detection consistency under temporal shift — not forecast superiority.\n"
+			"- Primary metrics: F1, MCC, precision, recall, ROC-AUC, detection latency, calibration error (e.g., ECE), "
+			"false-positive rate, and OOD robustness slices aligned to the benchmark card.\n"
+			"- Do not reinterpret IDS as atmospheric or econometric forecasting; avoid Diebold–Mariano / PSH unless "
+			"the benchmark protocol explicitly requires horizon-wise forecast comparison.\n"
+		)
+	return out
+
+
+def _patch_symbol_and_notation(text: str, topic: str = "") -> str:
 	text = re.sub(r"\bτ_c\b", "tau", text)
 	text = re.sub(r"\bτ\b", "tau", text)
-	if "L_mem denotes the discrete lag corresponding to tau derived from the autocorrelation e-folding criterion." not in text:
+	topic_l = (topic or "").lower()
+	fc = task_invokes_canonical_forecast_math(f"{topic}\n{text}")
+	airish = any(
+		k in topic_l
+		for k in ("air quality", "air pollution", "atmospheric", "pm2.5", "pm10", "aqi", "no2", "o3")
+	)
+	if (fc or airish) and "L_mem denotes the discrete lag corresponding to tau derived from the autocorrelation e-folding criterion." not in text:
 		if re.search(r"\bL_mem\b|\btau\b|autocorrelation|e-folding", text, flags=re.IGNORECASE):
 			text += (
 				"\n\n### Notation Consistency\n"
@@ -106,7 +191,11 @@ def _patch_symbol_and_notation(text: str) -> str:
 	return text
 
 
-def _patch_metric_definitions(text: str) -> str:
+def _patch_metric_definitions(text: str, topic: str = "") -> str:
+	text = _strip_psh_scaffolding_non_forecast(text, topic)
+	fc = task_invokes_canonical_forecast_math(f"{topic}\n{text}")
+	if not fc:
+		return text
 	if re.search(r"\bPSH\b|Predictive Superiority Horizon", text, flags=re.IGNORECASE):
 		text = re.sub(
 			r"PSH\s*=\s*[^\n]+",
@@ -127,47 +216,66 @@ def _patch_metric_definitions(text: str) -> str:
 	return text
 
 
-def _patch_baseline_rule(text: str) -> str:
+def _patch_baseline_rule(text: str, topic: str = "") -> str:
+	fc = task_invokes_canonical_forecast_math(f"{topic}\n{text}")
 	text = re.sub(
 		r"E\s*_?b\s*\(\s*h\s*\)\s*=\s*min\s*E\s*_?b\s*\(\s*h\s*\)",
 		"E_b(h) = min_{b in B} E_b^(b)(h)",
 		text,
 		flags=re.IGNORECASE,
 	)
+	if not fc:
+		return text
 	if "E_b(h) = min_{b in B} E_b^(b)(h)" not in text and re.search(r"baseline", text, flags=re.IGNORECASE):
 		text += "\n\n- Deterministic baseline rule: E_b(h) = min_{b in B} E_b^(b)(h)."
 	return text
 
 
-def _ensure_reproducibility_completion(text: str) -> str:
+def _ensure_reproducibility_completion(text: str, topic: str = "") -> str:
+	blob = f"{topic}\n{text}"
+	forecasting = task_invokes_canonical_forecast_math(blob)
 	required = {
-		"dataset source": re.search(r"dataset|data source|source institution|openaq|era5|uci|ecmwf", text, flags=re.IGNORECASE),
-		"time span": re.search(r"\b(19|20)\d{2}\b\s*(?:-|to|–)\s*\b(19|20)\d{2}\b|time span|study period", text, flags=re.IGNORECASE),
-		"resolution": re.search(r"resolution|\b\d+\s*(?:min|minute|minutes|h|hour|hours|day|days)\b", text, flags=re.IGNORECASE),
-		"missing-data policy": re.search(r"missing[-\s]?data|imputation|interpolation|dropout policy", text, flags=re.IGNORECASE),
-		"split strategy": re.search(r"train|validation|test|split strategy|rolling-origin|blocked split", text, flags=re.IGNORECASE),
-		"statistical testing": re.search(r"diebold|mann[-\s]?whitney|wilcoxon|bootstrap|confidence interval|p-value|p_dm", text, flags=re.IGNORECASE),
+		"dataset source": re.search(r"dataset|data source|source institution|corpus|openaq|era5|uci|ecmwf|huggingface|hf datasets", text, flags=re.IGNORECASE),
+		"time span": re.search(r"\b(19|20)\d{2}\b\s*(?:-|to|–)\s*\b(19|20)\d{2}\b|time span|study period|snapshot date|corpus version", text, flags=re.IGNORECASE),
+		"resolution": re.search(r"resolution|\b\d+\s*(?:min|minute|minutes|h|hour|hours|day|days)\b|tokenization|sampling policy", text, flags=re.IGNORECASE),
+		"missing-data policy": re.search(r"missing[-\s]?data|imputation|interpolation|dropout policy|unknown label", text, flags=re.IGNORECASE),
+		"split strategy": re.search(r"train|validation|test|split strategy|rolling-origin|blocked split|document-level split", text, flags=re.IGNORECASE),
+		"statistical testing": re.search(r"diebold|mann[-\s]?whitney|wilcoxon|bootstrap|confidence interval|p-value|p_dm|mcnemar|paired test", text, flags=re.IGNORECASE),
 	}
 
 	missing = [k for k, v in required.items() if not v]
 	if not missing:
 		return text
 
-	addon = [
-		"### Reproducibility Statement",
-		"- Dataset source: domain-native public repositories and institutional archives as specified in the methodology.",
-		"- Time span: multi-year continuous record aligned with the forecasting study window.",
-		"- Resolution: raw high-frequency observations are harmonized to the modeling interval through deterministic resampling.",
-		"- Missing-data policy: short gaps are imputed with temporally local interpolation; long gaps are excluded with complete logging.",
-		"- Split strategy: chronological train/validation/test split with leakage prevention and rolling-origin validation.",
-		"- Statistical testing: Diebold–Mariano testing with alpha = 0.05 and confidence intervals from bootstrap resampling.",
-	]
+	if forecasting:
+		addon = [
+			"### Reproducibility Statement",
+			"- Dataset source: domain-native public repositories and institutional archives as specified in the methodology.",
+			"- Time span: multi-year continuous record aligned with the forecasting study window.",
+			"- Resolution: raw high-frequency observations are harmonized to the modeling interval through deterministic resampling.",
+			"- Missing-data policy: short gaps are imputed with temporally local interpolation; long gaps are excluded with complete logging.",
+			"- Split strategy: chronological train/validation/test split with leakage prevention and rolling-origin validation.",
+			"- Statistical testing: Diebold–Mariano testing with alpha = 0.05 and confidence intervals from bootstrap resampling.",
+		]
+	else:
+		addon = [
+			"### Reproducibility Statement",
+			"- Dataset or corpus sources: name public artifacts, access paths, and versions or freeze dates.",
+			"- Scope window: declare study period, corpus snapshot, or benchmark revision used.",
+			"- Preprocessing and units: document tokenization, featurization, or sensor harmonization consistent with the task ontology.",
+			"- Missing-data / filtering policy: prespecify exclusions, imputation, or label handling per benchmark standards.",
+			"- Split strategy: benchmark-aligned train/validation/test with documented leakage checks.",
+			"- Statistical testing: use tests matched to primary metrics (bootstrap, paired tests, or benchmark protocol); "
+			"do not default to Diebold–Mariano unless comparative forecast horizons are in scope.",
+		]
 
 	text += "\n\n" + "\n".join(addon)
 	return text
 
 
-def _validate_temporal_logic(text: str) -> str:
+def _validate_temporal_logic(text: str, topic: str = "") -> str:
+	if not task_invokes_canonical_forecast_math(f"{topic}\n{text}"):
+		return text
 	res_match = re.search(r"(\d+)\s*(min|minute|minutes|h|hour|hours)", text, flags=re.IGNORECASE)
 	horizon_match = re.search(r"forecast(?:ing)?\s+horizon\s*(?:of|=|:)\s*(\d+)\s*(step|steps|h|hour|hours)", text, flags=re.IGNORECASE)
 	if not res_match or not horizon_match:
@@ -225,7 +333,9 @@ def _patch_domain_purity(text: str, topic: str) -> str:
 	return "\n".join(filtered)
 
 
-def _patch_contiguous_nonmonotonic(text: str) -> str:
+def _patch_contiguous_nonmonotonic(text: str, topic: str = "") -> str:
+	if not task_invokes_canonical_forecast_math(f"{topic}\n{text}"):
+		return text
 	if re.search(r"\bPSH\b|Predictive Superiority Horizon", text, flags=re.IGNORECASE):
 		if "contiguous" not in text.lower() or "non-monotonic" not in text.lower():
 			text += (
@@ -234,11 +344,12 @@ def _patch_contiguous_nonmonotonic(text: str) -> str:
 	return text
 
 
-def _final_math_sanity_patch(text: str) -> str:
-	if re.search(r"\bL_mem\b", text) and "L_mem denotes the discrete lag corresponding to tau derived from the autocorrelation e-folding criterion." not in text:
+def _final_math_sanity_patch(text: str, topic: str = "") -> str:
+	fc = task_invokes_canonical_forecast_math(f"{topic}\n{text}")
+	if fc and re.search(r"\bL_mem\b", text) and "L_mem denotes the discrete lag corresponding to tau derived from the autocorrelation e-folding criterion." not in text:
 		text += "\n\n- L_mem denotes the discrete lag corresponding to tau derived from the autocorrelation e-folding criterion."
 
-	if re.search(r"\bp_DM\b", text) and not re.search(r"alpha\s*=\s*0\.05|alpha\s*\(0\.05\)|alpha\s*=\s*5%", text, flags=re.IGNORECASE):
+	if fc and re.search(r"\bp_DM\b", text) and not re.search(r"alpha\s*=\s*0\.05|alpha\s*\(0\.05\)|alpha\s*=\s*5%", text, flags=re.IGNORECASE):
 		text += "\n- Statistical threshold is fixed at alpha = 0.05 for p_DM-based hypothesis testing."
 
 	text = re.sub(r"\s+\n", "\n", text)
@@ -247,18 +358,19 @@ def _final_math_sanity_patch(text: str) -> str:
 
 def _run_auto_consistency_cycle(report_text: str, topic: str) -> str:
 	current = report_text or ""
-	for _ in range(3):
+	max_passes = max(1, int(os.getenv("ORION_GOVERNOR_MAX_CONSISTENCY_PASSES", "3")))
+	for _ in range(max_passes):
 		patched = current
 		patched = _patch_dataset_consistency(patched)
-		patched = _patch_symbol_and_notation(patched)
-		patched = _patch_metric_definitions(patched)
-		patched = _patch_baseline_rule(patched)
-		patched = _ensure_reproducibility_completion(patched)
-		patched = _validate_temporal_logic(patched)
+		patched = _patch_symbol_and_notation(patched, topic)
+		patched = _patch_metric_definitions(patched, topic)
+		patched = _patch_baseline_rule(patched, topic)
+		patched = _ensure_reproducibility_completion(patched, topic)
+		patched = _validate_temporal_logic(patched, topic)
 		patched = _patch_claim_calibration(patched)
 		patched = _patch_domain_purity(patched, topic)
-		patched = _patch_contiguous_nonmonotonic(patched)
-		patched = _final_math_sanity_patch(patched)
+		patched = _patch_contiguous_nonmonotonic(patched, topic)
+		patched = _final_math_sanity_patch(patched, topic)
 		if patched == current:
 			break
 		current = patched
@@ -342,16 +454,38 @@ def _validate_release_gate(report_text: str, topic: str) -> dict:
 			r"\b(19|20)\d{2}\b|time span|study period|version|snapshot",
 			r"split|validation|test|cross-validation|dev set|held-out",
 			r"missing|preprocess|token|annotation|label",
-			r"metric|accuracy|f1|bleu|rouge|perplexity|recall|precision|mrr|ndcg|auroc|rmse|mae",
+			r"metric|accuracy|f1|mcc|bleu|rouge|perplexity|recall|precision|mrr|ndcg|auroc|auprc|latency|ece",
 			r"significance|bootstrap|permutation|confidence interval|p-value|hypothesis|statistical test",
 		]
 
-	checks = {
-		"dataset_consistency": not _has_resolution_conflict(text),
-		"symbol_notation_unification": (
+	if fc:
+		symbol_notation_unification = (
 			not re.search(r"\bL_mem\b|\btau\b|\bτ\b|\bτ_c\b|autocorrelation|e-folding", text, flags=re.IGNORECASE)
 			or "L_mem denotes the discrete lag corresponding to tau derived from the autocorrelation e-folding criterion." in text
-		),
+		)
+	else:
+		symbol_notation_unification = not re.search(
+			r"\bL_mem\b|\btau\b|\bpsh\b|diebold|predictive superiority|autocorrelation|e-folding",
+			text,
+			flags=re.IGNORECASE,
+		)
+
+	final_math_sanity_check = True
+	if fc or is_air:
+		if re.search(r"\bL_mem\b", text) and "L_mem denotes the discrete lag corresponding to tau derived from the autocorrelation e-folding criterion." not in text:
+			final_math_sanity_check = False
+		if fc and re.search(r"\bp_DM\b", text) and not re.search(
+			r"alpha\s*=\s*0\.05|significance level \(0\.05\)", text, flags=re.IGNORECASE
+		):
+			final_math_sanity_check = False
+	else:
+		final_math_sanity_check = not re.search(
+			r"\bL_mem\b|\bp_DM\b|\bpsh\b|diebold|predictive superiority", text, flags=re.IGNORECASE
+		)
+
+	checks = {
+		"dataset_consistency": not _has_resolution_conflict(text),
+		"symbol_notation_unification": symbol_notation_unification,
 		"metric_definitions_patch": metric_definitions_patch,
 		"baseline_rule_correction": baseline_rule_correction,
 		"reproducibility_completion": all(
@@ -361,31 +495,28 @@ def _validate_release_gate(report_text: str, topic: str) -> dict:
 		"claim_calibration_patch": not re.search(r"\bnovel paradigm\b|\bunprecedented\b|\bparadigm-shifting\b", lowered),
 		"domain_purity_check": True,
 		"contiguity_non_monotonicity": contiguity_non_monotonicity,
-		"final_math_sanity_check": True,
+		"final_math_sanity_check": final_math_sanity_check,
 	}
 
-	horizon_match = re.search(r"forecast(?:ing)?\s+horizon\s*(?:of|=|:)\s*(\d+)\s*(step|steps|h|hour|hours)", text, flags=re.IGNORECASE)
-	res_match = re.search(r"(\d+)\s*(min|minute|minutes|h|hour|hours)", text, flags=re.IGNORECASE)
-	if horizon_match and res_match:
-		res_value = int(res_match.group(1))
-		res_unit = res_match.group(2).lower()
-		res_minutes = res_value * 60 if res_unit.startswith("h") else res_value
-		h_value = int(horizon_match.group(1))
-		h_unit = horizon_match.group(2).lower()
-		if h_unit in {"h", "hour", "hours"}:
-			h_minutes = h_value * 60
-			checks["temporal_logic_validation"] = (h_minutes % res_minutes == 0)
+	if fc:
+		horizon_match = re.search(
+			r"forecast(?:ing)?\s+horizon\s*(?:of|=|:)\s*(\d+)\s*(step|steps|h|hour|hours)", text, flags=re.IGNORECASE
+		)
+		res_match = re.search(r"(\d+)\s*(min|minute|minutes|h|hour|hours)", text, flags=re.IGNORECASE)
+		if horizon_match and res_match:
+			res_value = int(res_match.group(1))
+			res_unit = res_match.group(2).lower()
+			res_minutes = res_value * 60 if res_unit.startswith("h") else res_value
+			h_value = int(horizon_match.group(1))
+			h_unit = horizon_match.group(2).lower()
+			if h_unit in {"h", "hour", "hours"}:
+				h_minutes = h_value * 60
+				checks["temporal_logic_validation"] = (h_minutes % res_minutes == 0)
 
 	if is_air and re.search(r"\bswmm\b|drainage network|runoff routing", lowered):
 		checks["domain_purity_check"] = False
 	if is_flood and re.search(r"\bpm2\.5\b|\baqi\b|\bno2\b|\bo3\b", lowered):
 		checks["domain_purity_check"] = False
-
-	if re.search(r"\bL_mem\b", text) and "L_mem denotes the discrete lag corresponding to tau derived from the autocorrelation e-folding criterion." not in text:
-		if fc or is_air:
-			checks["final_math_sanity_check"] = False
-	if fc and re.search(r"\bp_DM\b", text) and not re.search(r"alpha\s*=\s*0\.05|significance level \(0\.05\)", text, flags=re.IGNORECASE):
-		checks["final_math_sanity_check"] = False
 
 	checks["all_passed"] = all(checks.values())
 	return checks
@@ -393,7 +524,8 @@ def _validate_release_gate(report_text: str, topic: str) -> dict:
 
 def _enforce_release_gate(report_text: str, topic: str) -> str:
 	current = report_text or ""
-	for _ in range(3):
+	max_passes = max(1, int(os.getenv("ORION_GOVERNOR_MAX_CONSISTENCY_PASSES", "3")))
+	for _ in range(max_passes):
 		if _ENABLE_SECTION_SELF_REPAIR:
 			current = _run_governance_self_repair(current, topic)
 		current = _run_auto_consistency_cycle(current, topic)
@@ -403,18 +535,18 @@ def _enforce_release_gate(report_text: str, topic: str) -> str:
 
 	# Hard deterministic fallback to close remaining gaps before release.
 	current = _patch_dataset_consistency(current)
-	current = _patch_symbol_and_notation(current)
-	current = _patch_metric_definitions(current)
-	current = _patch_baseline_rule(current)
-	current = _ensure_reproducibility_completion(current)
-	current = _validate_temporal_logic(current)
+	current = _patch_symbol_and_notation(current, topic)
+	current = _patch_metric_definitions(current, topic)
+	current = _patch_baseline_rule(current, topic)
+	current = _ensure_reproducibility_completion(current, topic)
+	current = _validate_temporal_logic(current, topic)
 	current = _patch_claim_calibration(current)
 	current = _patch_domain_purity(current, topic)
-	current = _patch_contiguous_nonmonotonic(current)
-	current = _final_math_sanity_patch(current)
+	current = _patch_contiguous_nonmonotonic(current, topic)
+	current = _final_math_sanity_patch(current, topic)
 
 	if not _validate_release_gate(current, topic).get("all_passed"):
-		current = _rewrite_reproducibility_section(current)
+		current = _rewrite_reproducibility_section(current, topic)
 		current = _enforce_canonical_definitions_once(current, topic)
 		current = _strip_template_artifacts(current)
 		current = _deduplicate_lines(current)
@@ -519,8 +651,11 @@ def _extract_theoretical_framework(goal: str, gap: str, plan: str) -> str:
 	return "\n".join(theory_parts)
 
 
-def _extract_reproducibility_config(text: str):
+def _extract_reproducibility_config(text: str, topic: str = ""):
 	content = text or ""
+	lowered = content.lower()
+	blob = f"{topic}\n{content}"
+	fc = task_invokes_canonical_forecast_math(blob)
 
 	resolution_tokens = re.findall(r"\b\d+\s*(?:min|minute|minutes|h|hr|hour|hours|d|day|days)\b", content, flags=re.IGNORECASE)
 	resolution_minutes = [_minutes_from_resolution_token(token) for token in resolution_tokens]
@@ -562,9 +697,19 @@ def _extract_reproducibility_config(text: str):
 			break
 	if split_value == "Not specified" and re.search(r"train|validation|test|split", content, flags=re.IGNORECASE):
 		split_value = "Chronological train/validation/test split with leakage prevention."
+	if (not fc) and mission_native_security_streaming_classification(topic) and "chronological" in split_value.lower():
+		split_value = (
+			"Protocol-aligned train/validation/test with session or time-based blocking for streaming IDS "
+			"(not geophysical forecast evaluation)."
+		)
 
-	if re.search(r"diebold", content, flags=re.IGNORECASE):
+	if fc and re.search(r"diebold", content, flags=re.IGNORECASE):
 		test_value = "Diebold–Mariano test with alpha = 0.05"
+	elif (not fc) and re.search(r"diebold", content, flags=re.IGNORECASE):
+		test_value = (
+			"Benchmark-native tests (bootstrap / McNemar / paired methods); "
+			"Diebold–Mariano is not in scope unless the mission is comparative horizon forecasting."
+		)
 	elif re.search(r"wilcoxon|mann[-\s]?whitney|bootstrap", content, flags=re.IGNORECASE):
 		test_value = "Configured statistical comparison test with alpha = 0.05"
 	else:
@@ -585,8 +730,8 @@ def _extract_reproducibility_config(text: str):
 	}
 
 
-def _rewrite_reproducibility_section(text: str) -> str:
-	config = _extract_reproducibility_config(text)
+def _rewrite_reproducibility_section(text: str, topic: str = "") -> str:
+	config = _extract_reproducibility_config(text, topic)
 	section = (
 		"## 8. Reproducibility Statement\n\n"
 		f"- Dataset source: {config['source']}.\n"
@@ -1023,7 +1168,7 @@ def _final_compiler_and_sanitization_engine(report_text: str, topic: str) -> str
 	else:
 		cleaned = _enforce_clean_rl_formalization(cleaned)
 		cleaned = _enforce_medical_evaluation_consistency(cleaned)
-		cleaned = _rewrite_reproducibility_section(cleaned)
+		cleaned = _rewrite_reproducibility_section(cleaned, topic)
 		cleaned = _ensure_linear_domain_proposal_structure(cleaned, topic)
 	cleaned = _remove_duplicate_sections(cleaned)
 	cleaned = _deduplicate_lines(cleaned)
@@ -1114,29 +1259,31 @@ def run_final_research_governor(
 
 	current = _remove_planning_text(current)
 	current = _strip_template_artifacts(current)
+	current = _governor_purge_inherited_forecasting_templates(current, topic)
 	if task_invokes_canonical_forecast_math(f"{topic}\n{current}"):
 		current = _remove_incompatible_metric_lines(current)
 	current = _deduplicate_lines(current)
 	current = _remove_duplicate_sections(current)
 
 	domain_controller = build_immutable_domain_controller(topic)
-	symbol_registry = create_symbol_registry()
+	symbol_registry = create_symbol_registry_for_topic(topic, current)
 	current = _apply_global_content_audit(current, evaluation, topic)
 	current = _run_auto_consistency_cycle(current, topic)
-	for _ in range(3):
+	max_passes = max(1, int(os.getenv("ORION_GOVERNOR_MAX_CONSISTENCY_PASSES", "3")))
+	for _ in range(max_passes):
 		status = _validate_release_gate(current, topic)
 		if status.get("all_passed", False):
 			break
 		current = _patch_dataset_consistency(current)
-		current = _patch_symbol_and_notation(current)
-		current = _patch_metric_definitions(current)
-		current = _patch_baseline_rule(current)
-		current = _ensure_reproducibility_completion(current)
-		current = _validate_temporal_logic(current)
+		current = _patch_symbol_and_notation(current, topic)
+		current = _patch_metric_definitions(current, topic)
+		current = _patch_baseline_rule(current, topic)
+		current = _ensure_reproducibility_completion(current, topic)
+		current = _validate_temporal_logic(current, topic)
 		current = _patch_claim_calibration(current)
 		current = _patch_domain_purity(current, topic)
-		current = _patch_contiguous_nonmonotonic(current)
-		current = _final_math_sanity_patch(current)
+		current = _patch_contiguous_nonmonotonic(current, topic)
+		current = _final_math_sanity_patch(current, topic)
 		current = _strip_template_artifacts(current)
 		current = _deduplicate_lines(current)
 
@@ -1167,6 +1314,7 @@ def run_final_research_governor(
 	current = _strip_template_artifacts(current)
 	current = _deduplicate_lines(current)
 	current = _final_compiler_and_sanitization_engine(current, topic)
+	current = _governor_purge_inherited_forecasting_templates(current, topic)
 
 	return current
 
@@ -1256,7 +1404,7 @@ def _apply_global_content_audit(report_text: str, evaluation, topic: str = "") -
 	if "conservative" not in lowered and "protocol-level" not in lowered and "not a theoretical breakthrough" not in lowered:
 		text += "\n\n- Novelty calibration: contributions are framed as protocol-level and evidence-bounded, not as theoretical breakthroughs."
 
-	text = _rewrite_reproducibility_section(text)
+	text = _rewrite_reproducibility_section(text, topic)
 	text = _enforce_canonical_definitions_once(text, topic)
 	text = _strip_template_artifacts(text)
 	text = _deduplicate_lines(text)
@@ -1281,9 +1429,9 @@ def _extract_domain_profile(topic: str):
 		}
 	return {
 		"primary_domain": "Topic-defined domain",
-		"sub_domain": "Topic-defined sub-domain",
-		"problem_type": "Forecasting/evaluation task defined by topic",
-		"target_system": "Topic-defined target system",
+		"sub_domain": "Ontology-derived sub-domain",
+		"problem_type": "Benchmark-native evaluation objective (protocol-defined)",
+		"target_system": "Mission-scoped target system",
 	}
 
 
@@ -1538,7 +1686,7 @@ def generate_report(
 
 	if not strict_domain_lock:
 		domain_controller = build_immutable_domain_controller(topic)
-		symbol_registry = create_symbol_registry()
+		symbol_registry = create_symbol_registry_for_topic(topic, raw_report)
 
 		final_report = _apply_global_content_audit(raw_report, evaluation, topic)
 		final_report = _run_auto_consistency_cycle(final_report, topic)
@@ -1591,7 +1739,7 @@ def generate_report(
 			final_report = _enforce_release_gate(final_report, topic)
 
 			domain_controller = build_immutable_domain_controller(topic)
-			symbol_registry = create_symbol_registry()
+			symbol_registry = create_symbol_registry_for_topic(topic, final_report)
 			canonical_config = extract_canonical_experiment_config(final_report, topic)
 
 			final_report = enforce_canonical_registry_and_config(
@@ -1733,7 +1881,7 @@ Provide the refined report in markdown format, maintaining the exact section str
 		final_report = _enforce_release_gate(final_report, topic)
 
 		domain_controller = build_immutable_domain_controller(topic)
-		symbol_registry = create_symbol_registry()
+		symbol_registry = create_symbol_registry_for_topic(topic, final_report)
 		canonical_config = extract_canonical_experiment_config(final_report, topic)
 
 		final_report = enforce_canonical_registry_and_config(
@@ -1780,7 +1928,7 @@ Provide the refined report in markdown format, maintaining the exact section str
 		fallback = _enforce_release_gate(fallback, topic)
 
 		domain_controller = build_immutable_domain_controller(topic)
-		symbol_registry = create_symbol_registry()
+		symbol_registry = create_symbol_registry_for_topic(topic, fallback)
 		canonical_config = extract_canonical_experiment_config(fallback, topic)
 
 		fallback = enforce_canonical_registry_and_config(

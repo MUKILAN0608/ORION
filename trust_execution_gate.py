@@ -1,0 +1,105 @@
+"""
+ORION vULTIMATE — trust / execution gate (scientific governance + final synthesis gate).
+
+Delegates core checklist to orion_governance.evaluate_ultimate_governance and merges
+legacy check aliases for downstream consumers.
+
+- ORION_HALT_ON_TRUST_GATE_FAILURE: halt on any failed check below.
+- ORION_HALT_ON_ONTOLOGY_FAILURE: halt only when ontology symbolic FLAGS fire.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Any, Dict, Optional
+
+from agents.scientific_intelligence import build_ontology_alignment_summary
+from orion_governance import evaluate_ultimate_governance
+
+
+def evaluate_trust_execution_gate(state: Any, topic: str) -> Dict[str, Any]:
+    """
+    Return structured gate status. Intended for logging, warnings, and optional synthesis halt.
+    """
+    topic_s = (topic or "").strip()
+    plan = str(getattr(state, "plan", "") or "")
+    ranked = list(getattr(state, "ranked_references", None) or [])
+    rl_gate = getattr(state, "rl_gate", None) or {}
+    control_gate = getattr(state, "control_gate", None) or {}
+
+    ontology_blob = build_ontology_alignment_summary(topic, ranked, plan)
+    ultimate = evaluate_ultimate_governance(
+        topic=topic_s,
+        plan=plan,
+        ranked_refs=ranked,
+        rl_gate=rl_gate,
+        control_gate=control_gate,
+        ontology_blob=ontology_blob,
+        gap_text=str(getattr(state, "gap_dossier", "") or getattr(state, "novelty", "") or ""),
+        literature_intelligence=getattr(state, "literature_intelligence", None),
+    )
+
+    checks = dict(ultimate.get("checks") or {})
+    failures = list(ultimate.get("failures") or [])
+
+    # Legacy aliases consumed by research_proposal_format and logging
+    checks["mission_integrity"] = checks.get("mission_integrity_preserved", len(topic_s) >= 6)
+    checks["literature_floor"] = checks.get("benchmark_alignment_verified", len(ranked) >= int(os.getenv("ORION_GATE_MIN_REFS", "5")))
+    checks["ontology_consistency"] = checks.get("ontology_consistency_validated", "FLAG:" not in ontology_blob)
+    checks["forecast_template_alignment"] = checks.get("no_forecasting_template_inheritance", True)
+    checks["rl_expansion_alignment"] = checks.get("no_unnecessary_rl_expansion", True)
+    checks["control_theory_alignment"] = checks.get("no_control_theory_contamination", True)
+    checks["no_atmospheric_corpus_template_leak"] = checks.get("no_atmospheric_corpus_leak", True)
+    checks["no_econometric_template_leak"] = checks.get("no_econometric_template_leak", True)
+    checks["reproducibility_signals"] = checks.get("reproducibility_validation_passed", True)
+    checks["novelty_not_inflated"] = checks.get("no_unsupported_novelty_inflation", True)
+
+    if not checks["mission_integrity"] and "mission_integrity" not in failures:
+        failures.append("mission_topic_too_short_or_empty")
+    if not checks["literature_floor"] and "insufficient_ranked_literature" not in failures:
+        failures.append("insufficient_ranked_literature")
+    if not checks["ontology_consistency"] and "ontology_alignment_flags_present" not in failures:
+        failures.append("ontology_alignment_flags_present")
+    if not checks["forecast_template_alignment"] and "forecast_template_without_forecasting_mission" not in failures:
+        failures.append("forecast_math_vocabulary_without_forecasting_mission")
+    if not checks["rl_expansion_alignment"] and "rl_formalism_without_rl_gate" not in failures:
+        failures.append("rl_formalism_without_rl_gate")
+    if not checks["control_theory_alignment"] and "control_formalism_without_control_gate" not in failures:
+        failures.append("pomdp_style_formalism_without_control_gate")
+
+    return {
+        "all_passed": ultimate.get("all_passed", False),
+        "checks": checks,
+        "failures": failures,
+        "forecasting_mission": ultimate.get("forecasting_mission", False),
+        "ontology_summary_excerpt": ontology_blob[:1200],
+        "ultimate_governance": ultimate,
+    }
+
+
+def trust_gate_halt_requested(gate: Optional[Dict[str, Any]]) -> bool:
+    if not gate:
+        return False
+    return os.getenv("ORION_HALT_ON_TRUST_GATE_FAILURE", "false").strip().lower() in {"1", "true", "yes", "on"} and not gate.get(
+        "all_passed", False
+    )
+
+
+def ontology_halt_requested(gate: Optional[Dict[str, Any]]) -> bool:
+    if not gate:
+        return False
+    if os.getenv("ORION_HALT_ON_ONTOLOGY_FAILURE", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        return False
+    return "ontology_alignment_flags_present" in (gate.get("failures") or [])
+
+
+def synthesis_halt_requested(gate: Optional[Dict[str, Any]]) -> bool:
+    """Halt final Gemini narrative if full trust gate fails, or ontology-only halt is configured."""
+    return trust_gate_halt_requested(gate) or ontology_halt_requested(gate)
+
+
+def trust_gate_constraint_prefix(gate: Optional[Dict[str, Any]]) -> str:
+    """Non-blocking prefix injected into goal/report context when the gate failed but halt is off."""
+    from orion_governance import governance_constraint_prefix
+
+    return governance_constraint_prefix(gate)
