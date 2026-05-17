@@ -560,7 +560,15 @@ def rank_literature_relevance(
     refs: List[Dict[str, str]],
     *,
     strict: bool = True,
+    ontology_lock: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, object]]:
+    if os.getenv("ORION_LIT_STABILIZATION", "true").strip().lower() in {"1", "true", "yes", "on"}:
+        from literature_intelligence_engine import rank_literature_stabilized
+
+        return rank_literature_stabilized(
+            topic, list(refs or []), strict=strict, ontology_lock=ontology_lock
+        )
+
     from literature_governance import score_paper_credibility
 
     tks = _tokens(topic)
@@ -764,6 +772,7 @@ def build_literature_intelligence(
     topic: str,
     ranked_refs: List[Dict[str, object]],
     methodology_bundle: Optional[Dict[str, Any]] = None,
+    literature_stabilization: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, object]:
     from evidence_intelligence import build_evidence_intelligence_bundle
 
@@ -857,6 +866,11 @@ def build_literature_intelligence(
         "methodology_qipsr_backend": (methodology_bundle or {}).get("backend", ""),
         "underrepresented_methodologies": (methodology_bundle or {}).get("underrepresented_methodologies", []),
         "saturated_methodologies_qipsr": (methodology_bundle or {}).get("saturated_methodologies", []),
+        "literature_stabilization": literature_stabilization or {},
+        "duplicate_resolution": (literature_stabilization or {}).get("duplicate_resolution", {}),
+        "cross_paper_consistency": (literature_stabilization or {}).get("cross_paper_consistency", {}),
+        "methodology_family_collapse": (literature_stabilization or {}).get("methodology_families", {}),
+        "scoring_hierarchy": "benchmark>ontology>reproducibility>deployment>semantic",
     }
 
 

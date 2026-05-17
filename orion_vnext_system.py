@@ -210,6 +210,7 @@ class OrionVNextState:
     explainability_trace: str = ""
     novelty_validation: str = ""
     literature_intelligence: Optional[Dict[str, Any]] = None
+    literature_stabilization: Optional[Dict[str, Any]] = None
     methodology_bundle: Optional[Dict[str, Any]] = None
     graph_intelligence: str = ""
     gap_dossier: str = ""
@@ -301,16 +302,22 @@ class OrionVNextSystem:
         return asyncio.to_thread(func, *args, **kwargs)
 
     @staticmethod
-    async def _run_cpu_bound(func, *args):
+    async def _run_cpu_bound(func, *args, **kwargs):
         # Windows + Streamlit reruns can kill process pools unexpectedly.
         # Use process pool only when explicitly enabled, with safe fallback.
         if _USE_PROCESS_POOL and _PROCESS_POOL is not None:
             try:
                 loop = asyncio.get_running_loop()
+                if kwargs:
+                    from functools import partial
+
+                    return await loop.run_in_executor(
+                        _PROCESS_POOL, partial(func, *args, **kwargs)
+                    )
                 return await loop.run_in_executor(_PROCESS_POOL, func, *args)
             except Exception as exc:
                 logger.warning("Process pool failed, falling back to thread execution: %s", exc)
-        return await asyncio.to_thread(func, *args)
+        return await asyncio.to_thread(func, *args, **kwargs)
 
     @staticmethod
     def _trim_text(text: str, max_chars: int = 4000) -> str:
@@ -662,15 +669,54 @@ Views:
             lit_papers,
         )
         refs_raw = state.literature_references or []
+        if not refs_raw:
+            state.research_pipeline_warnings.append(
+                "literature_retrieval_empty: no papers from Semantic Scholar or evidence bundle — "
+                "check ORION_LITERATURE_S2_ENABLED, API keys, and network"
+            )
+            logger.warning("literature_retrieval_empty topic=%s", topic[:80])
+        else:
+            logger.info(
+                "literature_retrieved raw=%s ss=%s bundle=%s",
+                len(refs_raw),
+                len(refs_payload.get("references") or []),
+                len(lit_papers or []),
+            )
         from agents.scientific_intelligence import (
             ensure_all_references_have_methodology,
             ensure_minimum_ranked_refs,
         )
 
-        state.ranked_references = rank_literature_relevance(topic, refs_raw, strict=True)
+        from literature_intelligence_engine import stabilize_literature_corpus
+
+        lit_bundle = stabilize_literature_corpus(
+            topic, refs_raw, ontology_lock=state.ontology_lock, strict=True
+        )
+        state.literature_stabilization = lit_bundle
+        from literature_intelligence_engine import hydrate_ranked_references_metadata
+
+        state.ranked_references = hydrate_ranked_references_metadata(
+            lit_bundle.get("ranked_refs") or [], refs_raw
+        )
+        if not state.ranked_references and refs_raw:
+            from agents.scientific_intelligence import rank_literature_relevance
+
+            logger.warning(
+                "literature_stabilization_empty: falling back to rank_literature_relevance (%s raw refs)",
+                len(refs_raw),
+            )
+            state.ranked_references = rank_literature_relevance(
+                topic, refs_raw, strict=False, ontology_lock=state.ontology_lock
+            )
+            state.research_pipeline_warnings.append(
+                "literature_fallback: stabilization returned 0 papers; used legacy ranking"
+            )
         min_ranked = int(os.getenv("ORION_LITERATURE_MIN_RANKED", "15"))
         if len(state.ranked_references or []) < min_ranked and refs_raw:
-            loose = rank_literature_relevance(topic, refs_raw, strict=False)
+            loose_bundle = stabilize_literature_corpus(
+                topic, refs_raw, ontology_lock=state.ontology_lock, strict=False
+            )
+            loose = loose_bundle.get("ranked_refs") or []
             if len(loose or []) > len(state.ranked_references or []):
                 state.ranked_references = loose
         state.ranked_references = ensure_minimum_ranked_refs(
@@ -698,6 +744,18 @@ Views:
             analysis,
         )
         state.ranked_references = list(state.methodology_bundle.get("enriched_refs") or state.ranked_references or [])
+        from literature_intelligence_engine import refresh_literature_rank_scores
+
+        state.ranked_references, lit_refresh = refresh_literature_rank_scores(
+            topic, state.ranked_references or [], ontology_lock=state.ontology_lock
+        )
+        from literature_intelligence_engine import hydrate_ranked_references_metadata
+
+        state.ranked_references = hydrate_ranked_references_metadata(
+            state.ranked_references or [], refs_raw
+        )
+        if lit_refresh:
+            state.literature_stabilization = {**(state.literature_stabilization or {}), **lit_refresh}
         state.literature_references = ensure_all_references_have_methodology(
             state.literature_references or [], topic, session_analysis=analysis
         )
@@ -705,7 +763,15 @@ Views:
             topic,
             state.ranked_references or [],
             methodology_bundle=state.methodology_bundle,
+            literature_stabilization=state.literature_stabilization,
         )
+        dup_removed = (state.literature_stabilization or {}).get("duplicate_resolution", {}).get(
+            "duplicates_removed", 0
+        )
+        if dup_removed:
+            state.research_pipeline_warnings.append(
+                f"literature_dedupe: merged {dup_removed} duplicate paper variants"
+            )
         state.rl_gate = apply_rl_literature_gate(topic, state.rl_gate, state.ranked_references)
         state.benchmark_intelligence = build_benchmark_intelligence(topic)
         self._profile["methodology_qipsr_seconds"] = round(time.perf_counter() - meth_t, 4)
@@ -785,8 +851,22 @@ Views:
         collapse_block = collapse_prompt_block(
             state.ontology_lock or {}, state.semantic_collapse or {}
         )
+        precision_block = ""
+        try:
+            from precision_stabilization import precision_prompt_block, precision_stabilization_enabled
+
+            if precision_stabilization_enabled():
+                precision_block = precision_prompt_block(
+                    state.ontology_lock or {},
+                    state.semantic_collapse or {},
+                    state.semantic_collapse.get("semantic_coherence") or {},
+                    state.semantic_collapse.get("confidence_stabilized") or {},
+                )
+        except ImportError:
+            pass
         context_base = self._trim_text(
             (
+            f"{precision_block}"
             f"{collapse_block}"
             f"{state.mission}\n"
             f"{state.domain_requirements}\n"
@@ -918,10 +998,25 @@ Views:
             "methodology_bundle": state.methodology_bundle,
             "literature_summary": literature,
         }
-        state.gap_dossier = await self._run_blocking(find_gap_quantum, gap_input, **gap_kw)
-        state.novelty = await self._run_blocking(
-            evaluate_novelty_quantum, gap_input, state.gap_dossier, **gap_kw
+        from vstrict_lite import synthesis_blocked
+
+        gap_blocked, gap_block_reason = synthesis_blocked(
+            state.preventive_gate,
+            state.trust_gate,
+            semantic_collapse=state.semantic_collapse,
         )
+        if gap_blocked:
+            state.research_pipeline_warnings.append(f"vstrict_gap_blocked:{gap_block_reason}")
+            state.gap_dossier = (
+                f"[GAP SYNTHESIS BLOCKED — {gap_block_reason}]\n\n"
+                "Resolve ontology/benchmark contamination before gap discovery.\n"
+            )
+            state.novelty = "[NOVELTY BLOCKED — preventive governance]"
+        else:
+            state.gap_dossier = await self._run_blocking(find_gap_quantum, gap_input, **gap_kw)
+            state.novelty = await self._run_blocking(
+                evaluate_novelty_quantum, gap_input, state.gap_dossier, **gap_kw
+            )
         state.novelty_validation = validate_novelty_strength(
             state.gap_dossier,
             state.ranked_references or [],
@@ -978,9 +1073,22 @@ Views:
         t = time.perf_counter()
         from benchmark_lineage import format_benchmark_lineage_brief, infer_mission_benchmark_ontology
 
-        bench_card = infer_mission_benchmark_ontology(topic, "")
+        bench_card = (state.ontology_lock or {}).get("benchmark_card") or infer_mission_benchmark_ontology(
+            topic, ""
+        )
         bench_brief = format_benchmark_lineage_brief(bench_card)
         state.benchmark_lineage_card = bench_card
+        if preventive_mode_enabled():
+            from vstrict_lite import preventive_validate
+
+            state.preventive_gate = preventive_validate(
+                topic=topic,
+                ranked_refs=state.ranked_references or [],
+                ontology_lock=state.ontology_lock or {},
+                semantic_collapse=state.semantic_collapse or {},
+                rl_gate=state.rl_gate,
+                plan="",
+            )
         planner_input = self._trim_text(
             f"{bench_brief}\n\n"
             f"Evidence anchors: {state.literature_intelligence.get('credible_anchors', [])}\n\n"
@@ -1015,6 +1123,33 @@ Views:
         replan_max = max(0, int(os.getenv("ORION_GOVERNANCE_REPLAN_MAX", "1")))
         if not plan_blocked:
             state.plan = await self._run_blocking(create_plan, planner_input, topic)
+            if preventive_mode_enabled():
+                from vstrict_lite import preventive_validate, synthesis_blocked
+
+                state.preventive_gate = preventive_validate(
+                    topic=topic,
+                    ranked_refs=state.ranked_references or [],
+                    ontology_lock=state.ontology_lock or {},
+                    semantic_collapse=state.semantic_collapse or {},
+                    rl_gate=state.rl_gate,
+                    plan=state.plan or "",
+                )
+                pre_blocked, pre_reason = synthesis_blocked(
+                    state.preventive_gate,
+                    state.trust_gate,
+                    semantic_collapse=state.semantic_collapse,
+                )
+                if pre_blocked and not plan_blocked:
+                    plan_blocked = True
+                    plan_block_reason = pre_reason
+                    state.plan = (
+                        f"[PLAN SYNTHESIS BLOCKED — {pre_reason}]\n\n"
+                        "Regenerate using ontology-native benchmarks only; "
+                        "remove template boilerplate and cross-domain baselines.\n"
+                    )
+                    state.research_pipeline_warnings.append(
+                        f"vstrict_pre_synthesis_block:{pre_reason}"
+                    )
         for attempt in range(replan_max + 1):
             if plan_blocked:
                 break
@@ -1064,7 +1199,18 @@ Views:
             state.research_pipeline_warnings.append(
                 "trust_gate: critical failures — narrative synthesis will halt if ORION_HALT_ON_TRUST_GATE_FAILURE is on"
             )
-        state.evaluation = await self._run_cpu_bound(evaluate_detailed, state.plan)
+        try:
+            from scientific_scoring_calibration import evaluate_calibrated_plan
+
+            state.evaluation = await self._run_cpu_bound(
+                evaluate_calibrated_plan,
+                state.plan or "",
+                ontology_lock=state.ontology_lock,
+                semantic_collapse=state.semantic_collapse,
+                preventive_gate=state.preventive_gate,
+            )
+        except ImportError:
+            state.evaluation = await self._run_cpu_bound(evaluate_detailed, state.plan)
         state.reflection = await self._run_blocking(reflect, state.evaluation)
         self._log_step(8, "plan_evaluate_reflect", t)
 
@@ -1277,6 +1423,14 @@ Report:
             "literature_references": state.literature_references or [],
             "ranked_references": state.ranked_references or [],
             "literature_intelligence": state.literature_intelligence or {},
+            "universal_governance": {
+                "collapsed_ontology": (state.semantic_collapse or {}).get("collapsed_ontology"),
+                "mission_native_ontology": (state.semantic_collapse or {}).get("mission_native_ontology"),
+                "synthesis_authority": (state.semantic_collapse or {}).get("synthesis_authority"),
+                "semantic_coherence": (state.semantic_collapse or {}).get("semantic_coherence"),
+                "preventive_critical": (state.preventive_gate or {}).get("critical_failures"),
+                "registry_key": (state.ontology_lock or {}).get("registry_key"),
+            },
             "literature_recency_policy": recency_policy_summary(),
             "benchmark_intelligence": state.benchmark_intelligence or {},
             "failure_diagnostics": state.failure_diagnostics,

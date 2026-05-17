@@ -58,6 +58,81 @@ def infer_mission_benchmark_ontology(topic: str, plan: str = "") -> Dict[str, An
             "saturation_note": "Encoder-decoder CNNs dominate — novelty requires data shift or deployment constraints.",
         }
 
+    if any(
+        k in tl
+        for k in (
+            "anti-spoof",
+            "antispoof",
+            "liveness",
+            "presentation attack",
+            "pad detection",
+            "face spoof",
+        )
+    ):
+        return {
+            "ontology": "anti_spoofing_biometrics",
+            "benchmark_families": ["CASIA-FASD", "Replay-Attack", "OULU-NPU", "SiW", "face_anti_spoofing"],
+            "mandatory_baselines": [
+                "texture-based PAD baseline",
+                "CNN+LBP or multi-scale spatial baseline",
+                "published CNN/Transformer anti-spoofing from benchmark paper",
+                "fusion with depth/IR if multimodal sensors available",
+            ],
+            "native_metrics": ["ACER", "APCER", "BPCER", "HTER", "EER", "AUC"],
+            "evaluation_protocol": "cross-dataset generalization; report attack-type slices; no retrieval ranking metrics",
+            "forbidden_inheritance": ["BM25", "DPR", "MRR", "nDCG", "RMSE forecasting", "COCO mAP as primary"],
+            "saturation_note": "PAD CNNs saturate on lab sets — require cross-dataset and deployment lighting stress.",
+        }
+
+    if any(
+        k in tl
+        for k in (
+            "attendance",
+            "time attendance",
+            "employee check-in",
+            "workforce recognition",
+            "access control attendance",
+        )
+    ):
+        return {
+            "ontology": "biometric_attendance_ai",
+            "benchmark_families": ["LFW", "CFP-FP", "IJB-C", "attendance_edge_benchmark"],
+            "mandatory_baselines": [
+                "classical face detector + embedding matcher",
+                "mobile-friendly CNN/Transformer face pipeline",
+                "liveness/anti-spoof gate if security-critical",
+                "latency-bounded edge inference baseline",
+            ],
+            "native_metrics": ["TAR@FAR", "verification accuracy", "EER", "latency p99", "false accept rate"],
+            "evaluation_protocol": "operational FAR/FRR tradeoffs; report lighting/pose OOD; edge latency mandatory",
+            "forbidden_inheritance": ["BM25", "DPR", "rerankers", "GLUE", "forecast RMSE"],
+            "saturation_note": "Face verification is saturated on clean sets — stress spoofing and deployment drift.",
+        }
+
+    if any(
+        k in tl
+        for k in (
+            "face recognition",
+            "facial recognition",
+            "face verification",
+            "face identification",
+            "frvt",
+        )
+    ):
+        return {
+            "ontology": "face_recognition_security_systems",
+            "benchmark_families": ["LFW", "CFP-FP", "IJB-B", "IJB-C", "MegaFace", "face_recognition"],
+            "mandatory_baselines": [
+                "ArcFace/CosFace-class embedding baseline",
+                "lightweight mobile face model if edge deployment",
+                "anti-spoofing gate when security context stated",
+            ],
+            "native_metrics": ["TAR@FAR", "Rank-1", "verification accuracy", "EER"],
+            "evaluation_protocol": "report FAR operating points; cross-pose/cross-age slices; no IR ranking metrics",
+            "forbidden_inheritance": ["BM25", "DPR", "MRR", "nDCG", "BLEU", "RMSE"],
+            "saturation_note": "Embedding FR is mature — novelty requires robustness, spoof resistance, or edge SLOs.",
+        }
+
     if any(k in tl for k in ("object detection", "yolo", "detr", "bounding box")):
         return {
             "ontology": "object_detection",

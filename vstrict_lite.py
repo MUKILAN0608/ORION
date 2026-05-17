@@ -67,9 +67,37 @@ BENCHMARK_REGISTRY: Dict[str, Dict[str, Any]] = {
         "metrics": ["latency p50/p99", "throughput", "accuracy delta", "memory MB"],
         "forbidden": ["leaderboard-only accuracy without latency"],
     },
+    "face_recognition": {
+        "ontology": "face_recognition_security_systems",
+        "datasets": ["LFW", "CFP-FP", "IJB-C", "MegaFace"],
+        "metrics": ["TAR@FAR", "Rank-1", "EER", "verification accuracy"],
+        "forbidden": ["BM25", "DPR", "MRR", "nDCG", "RMSE", "BLEU", "mIoU as sole metric"],
+    },
+    "biometric_attendance": {
+        "ontology": "biometric_attendance_ai",
+        "datasets": ["LFW", "CFP-FP", "attendance_edge_benchmark"],
+        "metrics": ["TAR@FAR", "false accept rate", "latency p99", "EER"],
+        "forbidden": ["BM25", "DPR", "reranker", "GLUE", "forecast RMSE"],
+    },
+    "biometric_spoofing": {
+        "ontology": "anti_spoofing_biometrics",
+        "datasets": ["CASIA-FASD", "Replay-Attack", "OULU-NPU", "SiW"],
+        "metrics": ["ACER", "APCER", "BPCER", "HTER", "EER", "AUC"],
+        "forbidden": ["BM25", "DPR", "MRR", "nDCG", "COCO mAP", "RMSE forecast"],
+    },
 }
 
 ONTOLOGY_KEYWORDS: Dict[str, Tuple[str, ...]] = {
+    "face_recognition": (
+        "face recognition",
+        "facial recognition",
+        "face verification",
+        "frvt",
+        "arcface",
+        "cosface",
+    ),
+    "biometric_attendance": ("attendance", "check-in", "workforce", "access control", "time attendance"),
+    "biometric_spoofing": ("anti-spoof", "liveness", "presentation attack", "pad", "spoof"),
     "forecasting": ("forecast", "horizon", "pm2.5", "streamflow", "hydrology", "time series", "temporal"),
     "vision_segmentation": ("segmentation", "semantic mask", "coco", "cityscapes", "unet"),
     "vision_detection": ("object detection", "yolo", "detr", "bounding box", "detection"),
@@ -146,6 +174,10 @@ BLOCKING_FAILURE_CODES = frozenset(
         "retrieval_contamination_in_plan",
         "retrieval_contamination_detected",
         "ontology_conflict_halt",
+        "broad_ontology_fallback_blocked",
+        "template_boilerplate_detected",
+        "recurring_benchmark_boilerplate",
+        "synthesis_confidence_unstable",
     }
 )
 
@@ -172,6 +204,7 @@ class SemanticBranch:
     benchmark_confidence: float = 0.0
     methodology_confidence: float = 0.0
     synthesis_confidence: float = 0.0
+    mission_confidence: float = 0.0
     composite_confidence: float = 0.0
     suppressed: bool = False
     suppression_reason: str = ""
@@ -182,10 +215,11 @@ class SemanticBranch:
             4,
         )
         self.composite_confidence = round(
-            0.40 * self.ontology_confidence
-            + 0.30 * self.benchmark_confidence
-            + 0.15 * self.methodology_confidence
-            + 0.15 * self.synthesis_confidence,
+            0.32 * self.ontology_confidence
+            + 0.26 * self.benchmark_confidence
+            + 0.14 * self.methodology_confidence
+            + 0.14 * self.synthesis_confidence
+            + 0.14 * self.mission_confidence,
             4,
         )
 
@@ -195,8 +229,8 @@ def ontology_native_benchmark_registry() -> Dict[str, Dict[str, Any]]:
     return dict(BENCHMARK_REGISTRY)
 
 
-def route_benchmarks_for_ontology(ontology_lock: Dict[str, Any]) -> Dict[str, Any]:
-    """Lineage-aware benchmark routing from locked mission ontology only."""
+def _route_benchmarks_core(ontology_lock: Dict[str, Any]) -> Dict[str, Any]:
+    """Base ontology-native routing (no precision wrapper)."""
     reg_key = str(ontology_lock.get("registry_key", "general_ml"))
     reg = BENCHMARK_REGISTRY.get(reg_key, {})
     card = ontology_lock.get("benchmark_card") or {}
@@ -208,6 +242,18 @@ def route_benchmarks_for_ontology(ontology_lock: Dict[str, Any]) -> Dict[str, An
         "forbidden": list(reg.get("forbidden") or card.get("forbidden_inheritance") or []),
         "routing": "ontology_native",
     }
+
+
+def route_benchmarks_for_ontology(ontology_lock: Dict[str, Any]) -> Dict[str, Any]:
+    """Lineage-aware benchmark routing from locked mission ontology only."""
+    try:
+        from precision_stabilization import ontology_native_benchmark_router, precision_stabilization_enabled
+
+        if precision_stabilization_enabled():
+            return ontology_native_benchmark_router(ontology_lock)
+    except ImportError:
+        pass
+    return _route_benchmarks_core(ontology_lock)
 
 
 def classify_gate_failures(failures: Optional[List[str]]) -> Tuple[List[str], List[str]]:
@@ -225,6 +271,10 @@ def classify_gate_failures(failures: Optional[List[str]]) -> Tuple[List[str], Li
                 "generator_validator",
                 "retrieval_contamination",
                 "semantic_instability",
+                "semantic_drift",
+                "broad_ontology",
+                "template_",
+                "synthesis_confidence",
             )
         ):
             critical.append(code)
@@ -275,9 +325,17 @@ def _infer_branch_ontology(text: str, mission_ontology: Dict[str, Any]) -> Tuple
         scores["intrusion_detection"] = scores.get("intrusion_detection", 0) + 0.2
 
     if not scores:
-        return "general_ml", 0.35
+        native = (mission_ontology or {}).get("_mission_native_registry")
+        if native:
+            return str(native), 0.62
+        return "general_ml", 0.28
     best = max(scores.items(), key=lambda kv: kv[1])
-    return best[0], round(min(1.0, 0.4 + best[1]), 4)
+    conf = round(min(1.0, 0.4 + best[1]), 4)
+    if conf < float(os.getenv("ORION_BRANCH_ONTOLOGY_MIN_CONF", "0.38")):
+        native = (mission_ontology or {}).get("_mission_native_registry")
+        if native:
+            return str(native), max(conf, 0.55)
+    return best[0], conf
 
 
 def _benchmark_confidence(ontology: str, benchmark_card: Dict[str, Any]) -> float:
@@ -308,15 +366,39 @@ def lock_ontology(
     """Immutable mission ontology lock after routing — benchmarks, metrics, terminology frozen."""
     card = infer_mission_benchmark_ontology(topic, plan)
     reg_key = _map_card_to_registry_key(card.get("ontology", ""))
+    mission_ont = dict(mission_ontology)
+    try:
+        from precision_stabilization import enrich_ontology_lock, infer_mission_native_ontology
+
+        native = infer_mission_native_ontology(topic, mission_ontology, plan=plan)
+        if native.get("broad_fallback_forbidden") and native.get("registry_key"):
+            reg_key = str(native["registry_key"])
+        mission_ont["_mission_native_registry"] = reg_key
+        mission_ont["mission_native_ontology"] = native.get("mission_native_ontology", "")
+    except ImportError:
+        native = {}
     reg = BENCHMARK_REGISTRY.get(reg_key, {})
-    bench_route = route_benchmarks_for_ontology(
-        {"registry_key": reg_key, "benchmark_card": card}
-    )
+    lock_stub = {
+        "registry_key": reg_key,
+        "benchmark_card": card,
+        "mission_ontology": mission_ont,
+        "mission_native": native,
+    }
+    try:
+        from precision_stabilization import enrich_ontology_lock
+
+        lock_stub = enrich_ontology_lock(topic, lock_stub, plan=plan)
+        bench_route = lock_stub.get("benchmark_routing") or route_benchmarks_for_ontology(lock_stub)
+        reg_key = str(lock_stub.get("registry_key", reg_key))
+    except ImportError:
+        bench_route = route_benchmarks_for_ontology(lock_stub)
     return {
         "locked": True,
         "immutable": True,
         "topic_excerpt": (topic or "")[:500],
-        "mission_ontology": dict(mission_ontology),
+        "mission_ontology": mission_ont,
+        "mission_native": native,
+        "mission_native_ontology": native.get("mission_native_ontology", ""),
         "benchmark_card": card,
         "registry_key": reg_key,
         "benchmark_routing": bench_route,
@@ -336,12 +418,16 @@ def _map_card_to_registry_key(card_ontology: str) -> str:
     mapping = {
         "geophysical_forecasting": "forecasting",
         "semantic_segmentation": "vision_segmentation",
+        "segmentation": "vision_segmentation",
         "object_detection": "vision_detection",
         "nlp_language_modeling": "nlp_understanding",
         "information_retrieval": "information_retrieval",
         "intrusion_detection_classification": "intrusion_detection",
         "rl_sequential_decision": "reinforcement_learning",
         "edge_systems_ml": "edge_systems",
+        "anti_spoofing_biometrics": "biometric_spoofing",
+        "biometric_attendance_ai": "biometric_attendance",
+        "face_recognition_security_systems": "face_recognition",
     }
     return mapping.get(card_ontology, card_ontology if card_ontology in BENCHMARK_REGISTRY else "general_ml")
 
@@ -355,6 +441,9 @@ def _ontology_compatible(ontology: str, registry_key: str) -> bool:
         "vision_detection": {"vision_detection", "object_detection"},
         "intrusion_detection": {"intrusion_detection", "intrusion_detection_classification"},
         "nlp_understanding": {"nlp_understanding", "nlp_language_modeling"},
+        "face_recognition": {"face_recognition", "face_recognition_security_systems", "biometric_attendance"},
+        "biometric_attendance": {"biometric_attendance", "face_recognition", "biometric_attendance_ai"},
+        "biometric_spoofing": {"biometric_spoofing", "anti_spoofing_biometrics", "face_recognition"},
     }
     allowed = compat.get(registry_key, {registry_key, "general_ml"})
     return ontology in allowed
@@ -373,6 +462,9 @@ def stable_ontology_collapse(
     mission_ont = ontology_lock.get("mission_ontology") or {}
     benchmark_card = ontology_lock.get("benchmark_card") or {}
     registry_key = str(ontology_lock.get("registry_key", "general_ml"))
+    mission_conf = float(
+        (ontology_lock.get("mission_native") or {}).get("mission_native_confidence", 0.55)
+    )
     infl = qipsr_analysis.get("hypothesis_influence") or []
     alts = qipsr_analysis.get("alternative_hypotheses") or []
     branches: List[SemanticBranch] = []
@@ -391,6 +483,7 @@ def stable_ontology_collapse(
             ontology_confidence=o_conf,
             benchmark_confidence=b_conf,
             methodology_confidence=m_conf,
+            mission_confidence=mission_conf,
         )
         br.update_composite()
         branches.append(br)
@@ -407,6 +500,7 @@ def stable_ontology_collapse(
             ontology_confidence=o_conf,
             benchmark_confidence=_benchmark_confidence(ont, benchmark_card),
             methodology_confidence=prob,
+            mission_confidence=mission_conf,
         )
         br.update_composite()
         branches.append(br)
@@ -420,6 +514,7 @@ def stable_ontology_collapse(
             ontology_confidence=0.75,
             benchmark_confidence=0.75,
             methodology_confidence=0.65,
+            mission_confidence=mission_conf,
         )
         br.update_composite()
         branches.append(br)
@@ -449,6 +544,19 @@ def stable_ontology_collapse(
             br.suppression_reason = "cross_domain_ontology_interference"
             br.composite_confidence = 0.0
             filtered_count += 1
+
+    trajectory_meta: Dict[str, Any] = {}
+    try:
+        from precision_stabilization import (
+            precision_stabilization_enabled,
+            trajectory_dominance_controller,
+        )
+
+        if precision_stabilization_enabled():
+            branches, trajectory_meta = trajectory_dominance_controller(branches, ontology_lock)
+            filtered_count += int(trajectory_meta.get("suppressed_weak", 0) or 0)
+    except ImportError:
+        pass
 
     # Phase 2: confidence_weighting + semantic_decoherence
     thr = collapse_confidence_threshold()
@@ -480,21 +588,72 @@ def stable_ontology_collapse(
     if not _ontology_compatible(collapsed_ontology, registry_key):
         collapsed_ontology = registry_key
 
+    mission_native_label = str(ontology_lock.get("mission_native_ontology") or "")
+    if mission_native_label and registry_key != "general_ml":
+        collapsed_ontology = registry_key
+
     dominant = max(survivors, key=lambda b: b.probability * b.composite_confidence)
+    dominant.synthesis_confidence = round(
+        min(1.0, max(dominant.synthesis_confidence, mission_conf * 0.72)), 4
+    )
     suppressed = [b for b in branches if b.suppressed or b not in survivors]
 
     bench_route = route_benchmarks_for_ontology(ontology_lock)
+
+    coherence: Dict[str, Any] = {}
+    confidence_gen: Dict[str, Any] = {}
+    try:
+        from precision_stabilization import (
+            confidence_stabilized_generation,
+            precision_stabilization_enabled,
+            semantic_coherence_enforcer,
+        )
+
+        if precision_stabilization_enabled():
+            collapse_stub = {
+                "collapsed_ontology": collapsed_ontology,
+                "collapse_confidence": round(dominant.composite_confidence, 4),
+                "synthesis_confidence": round(dominant.synthesis_confidence, 4),
+                "semantic_instability": semantic_instability,
+                "survivors": [
+                    {
+                        "id": b.branch_id,
+                        "ontology": b.ontology,
+                        "probability": b.probability,
+                        "ontology_confidence": b.ontology_confidence,
+                        "benchmark_confidence": b.benchmark_confidence,
+                        "methodology_confidence": b.methodology_confidence,
+                        "synthesis_confidence": b.synthesis_confidence,
+                        "composite_confidence": b.composite_confidence,
+                    }
+                    for b in survivors[:6]
+                ],
+            }
+            coherence = semantic_coherence_enforcer(
+                str(ontology_lock.get("topic_excerpt", "")),
+                ontology_lock,
+                collapse_stub,
+            )
+            confidence_gen = confidence_stabilized_generation(collapse_stub, coherence)
+            if not coherence.get("coherence_ok", True):
+                semantic_instability = True
+    except ImportError:
+        pass
 
     return {
         "phase": "stable_collapsed",
         "pipeline": [
             "semantic_superposition",
             "ontology_filtering",
+            "trajectory_dominance_control",
             "confidence_weighting",
             "semantic_decoherence",
             "stable_ontology_collapse",
+            "semantic_coherence_enforcer",
+            "confidence_stabilized_generation",
         ],
         "collapsed_ontology": collapsed_ontology,
+        "mission_native_ontology": mission_native_label or collapsed_ontology,
         "locked_registry_key": registry_key,
         "dominant_interpretation": dominant.text[:300],
         "collapse_confidence": round(dominant.composite_confidence, 4),
@@ -521,6 +680,15 @@ def stable_ontology_collapse(
         "allowed_metrics": bench_route.get("metrics", []),
         "forbidden_patterns": bench_route.get("forbidden", []),
         "benchmark_routing": bench_route,
+        "trajectory_dominance": trajectory_meta,
+        "semantic_coherence": coherence,
+        "confidence_stabilized": confidence_gen,
+        "synthesis_authority": confidence_gen.get("synthesis_authority"),
+        "mission_confidence": round(mission_conf, 4),
+        "methodology_native_ontology": str(
+            ontology_lock.get("mission_native_ontology")
+            or (ontology_lock.get("mission_native") or {}).get("methodology_native_ontology", "")
+        ),
     }
 
 
@@ -663,6 +831,30 @@ def preventive_validate(
             checks["literature_retrieval_clean"] = bad == 0
             if bad:
                 failures.append("retrieval_contamination_detected")
+
+    try:
+        from precision_stabilization import precision_stabilization_enabled, pre_synthesis_preventive_gate
+
+        if precision_stabilization_enabled():
+            pre = pre_synthesis_preventive_gate(
+                topic=topic,
+                ontology_lock=ontology_lock,
+                semantic_collapse=semantic_collapse,
+                coherence=semantic_collapse.get("semantic_coherence") or {},
+                confidence=semantic_collapse.get("confidence_stabilized") or {},
+                ranked_refs=ranked_refs,
+                plan=plan,
+            )
+            for f in pre.get("failures") or []:
+                if f not in failures:
+                    failures.append(f)
+            checks.update(pre.get("checks") or {})
+    except ImportError:
+        pass
+
+    if plan and detect_template_residue(plan):
+        if "template_boilerplate_detected" not in failures:
+            failures.append("template_boilerplate_detected")
 
     critical, advisory = classify_gate_failures(failures)
     if precision_governance_mode():

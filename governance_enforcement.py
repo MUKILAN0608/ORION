@@ -201,6 +201,18 @@ def mission_ontology_profile(topic: str, routed_agents: Optional[List[str]] = No
         k in tl for k in ("classification", "detection", "intrusion", "ids", "cyber", "malware", "f1-score", "f1 ")
     )
     edge = any(k in tl for k in ("edge", "embedded", "real-time", "latency", "on-device", "webcam"))
+    biometrics = any(
+        k in tl
+        for k in (
+            "face recognition",
+            "facial recognition",
+            "biometric",
+            "attendance",
+            "anti-spoof",
+            "liveness",
+            "face verification",
+        )
+    )
     return {
         "topic_excerpt": (topic or "")[:500],
         "forecasting_mission": forecasting,
@@ -209,6 +221,7 @@ def mission_ontology_profile(topic: str, routed_agents: Optional[List[str]] = No
         "retrieval_mission": retrieval,
         "classification_mission": classification,
         "edge_deployment": edge,
+        "biometrics_mission": biometrics,
         "routed_agents": list(agents)[:12],
         "forbid_rl_by_default": not any(
             k in tl
