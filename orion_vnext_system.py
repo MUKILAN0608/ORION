@@ -37,8 +37,16 @@ from agents.normal_agents import run_normal_agent
 from config.domain_requirements import build_domain_requirements_brief
 from config.system_status import build_combined_constraints_profile
 from gemini_client import ask_gemini
+from integrations.literature.env_bootstrap import load_literature_env
 from integrations.literature.orchestrator import retrieve_evidence_bundle
-from integrations.literature.year_policy import literature_year_window, min_publication_year
+
+load_literature_env()
+from integrations.literature.year_policy import (
+    filter_refs_by_recency,
+    literature_year_window,
+    min_publication_year,
+    recency_policy_summary,
+)
 from integrations.semantic_scholar_client import build_semantic_scholar_brief, get_semantic_scholar_evidence
 from integrations.semantic_scholar_client import get_recent_semantic_scholar_evidence
 from memmory.vector_store import retrieve_context, store_research_cycle
@@ -78,12 +86,13 @@ def _semantic_scholar_refs_bundle(topic: str) -> Dict[str, Any]:
     if os.getenv("ORION_STOCHASTIC_RETRIEVAL", "false").strip().lower() in {"1", "true", "yes", "on"}:
         start_offset = int(random.choice([0, 20, 40]))
     year_window = max(1, int(os.getenv("ORION_LITERATURE_YEAR_WINDOW", "5")))
+    target = int(os.getenv("ORION_SS_BUNDLE_TARGET", "70"))
     refs_payload = get_recent_semantic_scholar_evidence(
-        topic=topic, target_count=50, year_window=year_window, start_offset=start_offset
+        topic=topic, target_count=target, year_window=year_window, start_offset=start_offset
     )
     refs = list(refs_payload.get("references", []))
-    if len(refs) < 40:
-        fallback = get_semantic_scholar_evidence(topic=topic, limit=20)
+    if len(refs) < max(40, target - 20):
+        fallback = get_semantic_scholar_evidence(topic=topic, limit=30)
         refs.extend(fallback.get("references", []))
     seen: set[str] = set()
     deduped: List[Dict[str, Any]] = []
@@ -114,9 +123,11 @@ def _bundle_papers_to_refs(papers: List[dict]) -> List[Dict[str, Any]]:
             {
                 "title": title,
                 "year": _year_from_published(p.get("published")),
-                "venue": str(p.get("source") or ""),
+                "venue": str(p.get("source") or p.get("venue") or ""),
                 "citations": str(p.get("citations") or "0"),
                 "url": str(p.get("url") or ""),
+                "summary": str(p.get("summary") or p.get("abstract") or ""),
+                "abstract": str(p.get("abstract") or p.get("summary") or ""),
             }
         )
     return out
@@ -150,7 +161,10 @@ def _merge_literature_display_refs(ss_refs: List[Any], bundle_papers: List[dict]
             continue
         seen.add(tkey)
         merged.append(rd)
-    return merged
+    filtered, dropped = filter_refs_by_recency(merged)
+    if dropped:
+        logger.info("literature_merge_recency_dropped=%s min_year=%s", dropped, min_publication_year())
+    return filtered
 
 
 @dataclass
@@ -175,6 +189,7 @@ class OrionVNextState:
     semantic_consistency_signal: str = ""
     rl_gate: Optional[Dict[str, object]] = None
     control_gate: Optional[Dict[str, object]] = None
+    mission_ontology: Optional[Dict[str, Any]] = None
     trust_gate: Optional[Dict[str, Any]] = None
     ranked_references: Optional[List[Dict[str, object]]] = None
     benchmark_intelligence: Optional[Dict[str, List[str]]] = None
@@ -216,7 +231,7 @@ def _derive_objective(topic: str, constraints: str) -> str:
 def _execution_gate_goal_prefix(state: OrionVNextState, topic: str) -> str:
     parts: List[str] = []
     n = len(state.ranked_references or [])
-    min_refs = int(os.getenv("ORION_GATE_MIN_REFS", "5"))
+    min_refs = int(os.getenv("ORION_GATE_MIN_REFS", "12"))
     if n < min_refs:
         parts.append(
             f"[EXECUTION_GATE] Ranked references={n} (advisory minimum {min_refs}). "
@@ -234,11 +249,11 @@ def _execution_gate_goal_prefix(state: OrionVNextState, topic: str) -> str:
 
 
 def _halt_final_synthesis(state: OrionVNextState) -> bool:
-    if os.getenv("ORION_HALT_ON_GATE_FAILURE", "false").strip().lower() not in {"1", "true", "yes", "on"}:
-        return False
     n = len(state.ranked_references or [])
-    thr = int(os.getenv("ORION_GATE_MIN_HALT_REFS", "3"))
-    return n < thr
+    thr = int(os.getenv("ORION_GATE_MIN_HALT_REFS", "8"))
+    if os.getenv("ORION_HALT_ON_GATE_FAILURE", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        return n < thr
+    return False
 
 
 def _halt_report_markdown(topic: str, state: OrionVNextState) -> str:
@@ -406,43 +421,18 @@ class OrionVNextSystem:
         return head + (context or "")
 
     @staticmethod
-    def _sanitize_forced_rl(text: str, rl_required: bool, topic: str = "") -> str:
+    def _sanitize_forced_rl(text: str, rl_required: bool, topic: str = "", ontology: Optional[Dict[str, Any]] = None) -> str:
         if rl_required:
-            return text
-        cleaned = text or ""
-        blocked = [
-            "ppo",
-            "dqn",
-            "ddpg",
-            "actor-critic",
-            "policy gradient",
-            "reinforcement learning formalization",
-            "reward function",
-            "reward signal",
-            "mdp formalization",
-            "policy optimization",
-            "bellman equation",
-            "q-network",
-        ]
-        lowered = cleaned.lower()
-        if any(token in lowered for token in blocked):
-            tail = (
-                "\n\nMethod Selection Constraint (ORION vNext):\n"
-                "- RL / PPO-style policy optimization is not approved unless rl_gate.rl_required is true "
-                "with literature-justified confidence.\n"
-            )
-            blob = f"{topic}\n{cleaned}"
-            if task_invokes_canonical_forecast_math(blob):
-                tail += (
-                    "- Prefer supervised temporal or geophysical forecasting, probabilistic, graph, "
-                    "or hybrid baselines grounded in the gap.\n"
-                )
-            else:
-                tail += (
-                    "- Prefer supervised, retrieval, or generative approaches native to the task ontology "
-                    "and benchmarks in the gap.\n"
-                )
-            cleaned += tail
+            return text or ""
+        from governance_enforcement import enforce_governance_on_text
+
+        cleaned, _ = enforce_governance_on_text(
+            text or "",
+            topic=topic,
+            rl_required=False,
+            control_required=False,
+            ontology=ontology,
+        )
         return cleaned
 
     @staticmethod
@@ -465,30 +455,15 @@ class OrionVNextSystem:
 
     @staticmethod
     def _sanitize_control_formalism(text: str, approved: bool, topic: str = "") -> str:
-        """
-        Reduce control-theory / POMDP boilerplate when the mission is not operational control or RL-gated.
-        """
+        """Strip control-theory / POMDP boilerplate when not operational control or RL-gated."""
         if approved:
             return text or ""
-        cleaned = text or ""
-        lowered = cleaned.lower()
-        markers = (
-            "pomdp",
-            "partially observable markov",
-            "belief-state",
-            "belief state mdp",
-            "state-action loop",
-            "optimal control formalization",
+        from validator_authority import enforce_validator_over_generator
+
+        cleaned, _ = enforce_validator_over_generator(
+            text or "", rl_required=False, control_required=False, topic=topic
         )
-        if not any(m in lowered for m in markers):
-            return cleaned
-        tail = (
-            "\n\nORION Control-Theory Constraint:\n"
-            "- POMDP / belief-state / generalized optimal-control scaffolding is not approved unless "
-            "control_gate.control_required is true or rl_gate.rl_required is true with literature support.\n"
-            "- Prefer lightweight, interpretable task-native orchestration and benchmark-aligned evaluation.\n"
-        )
-        return cleaned.rstrip() + tail
+        return cleaned
 
     async def _debate_and_consensus(self, topic: str, evidence_context: str, agent_mode: str) -> Dict[str, str]:
         debate_agents = ["citation_analysis", "trend_detection", "research_integrity"]
@@ -622,6 +597,9 @@ Views:
         state.routed_domain_agents = enforce_domain_relevance(topic, state.routed_domain_agents, strict_domain_lock)
         state.rl_gate = detect_rl_necessity(topic, constraints, goals)
         state.control_gate = detect_control_theory_necessity(topic, constraints, goals)
+        from governance_enforcement import mission_ontology_profile
+
+        state.mission_ontology = mission_ontology_profile(topic, state.routed_domain_agents)
         if not state.selected_domains:
             state.selected_domains = _infer_domains_from_agents(state.routed_domain_agents)
         self._log_step(1, "mission_and_routing", t)
@@ -643,7 +621,7 @@ Views:
         async def _refs_bundle() -> Dict[str, Any]:
             return await self._run_blocking(_semantic_scholar_refs_bundle, topic)
 
-        bundle_k = int(os.getenv("ORION_VNEXT_LITERATURE_BUNDLE_K", "55"))
+        bundle_k = int(os.getenv("ORION_VNEXT_LITERATURE_BUNDLE_K", "80"))
 
         async def _evidence_bundle() -> List[dict]:
             papers, _meta = await self._run_blocking(retrieve_evidence_bundle, topic, bundle_k)
@@ -659,12 +637,32 @@ Views:
             lit_papers,
         )
         refs_raw = state.literature_references or []
+        from agents.scientific_intelligence import (
+            ensure_all_references_have_methodology,
+            ensure_minimum_ranked_refs,
+        )
+
         state.ranked_references = rank_literature_relevance(topic, refs_raw, strict=True)
-        min_ranked = int(os.getenv("ORION_LITERATURE_MIN_RANKED", "8"))
+        min_ranked = int(os.getenv("ORION_LITERATURE_MIN_RANKED", "15"))
         if len(state.ranked_references or []) < min_ranked and refs_raw:
             loose = rank_literature_relevance(topic, refs_raw, strict=False)
             if len(loose or []) > len(state.ranked_references or []):
                 state.ranked_references = loose
+        state.ranked_references = ensure_minimum_ranked_refs(
+            topic, refs_raw, state.ranked_references or [], min_n=min_ranked
+        )
+        state.ranked_references, yr_dropped = filter_refs_by_recency(state.ranked_references or [])
+        state.ranked_references = ensure_all_references_have_methodology(
+            state.ranked_references or [], topic
+        )
+        state.literature_references = ensure_all_references_have_methodology(
+            state.literature_references or [], topic
+        )
+        if yr_dropped:
+            state.research_pipeline_warnings.append(
+                f"literature_recency: dropped {yr_dropped} ranked refs outside "
+                f"{literature_year_window()}-year window (min year {min_publication_year()})"
+            )
         state.literature_intelligence = build_literature_intelligence(topic, state.ranked_references or [])
         state.rl_gate = apply_rl_literature_gate(topic, state.rl_gate, state.ranked_references)
         state.benchmark_intelligence = build_benchmark_intelligence(topic)
@@ -738,18 +736,20 @@ Views:
         )
 
         t = time.perf_counter()
+        min_refs_floor = int(os.getenv("ORION_GATE_MIN_REFS", "12"))
+        refs_ok = len(state.ranked_references or []) >= min_refs_floor
         state.citation_trends = await self._run_specialists(core_reasoning_ids, topic, context_base, 220, state.agent_mode)
         active_semantic = selective_agent_ids(
             ["semantic_similarity", "concept_linking"],
             ["quantum_nlp", "semantic_compression", "memory_intelligence"],
             alignment=alignment,
-            trust_gate_passed=True,
+            trust_gate_passed=refs_ok,
         )
         active_graph = selective_agent_ids(
             ["knowledge_graph", "retrieval_ranking"],
             ["graph_reasoning", "graph_memory", "context_filtering"],
             alignment=alignment,
-            trust_gate_passed=True,
+            trust_gate_passed=refs_ok,
         )
         state.semantic_intelligence = await self._run_specialists(
             active_semantic, topic, context_base + "\n" + state.citation_trends, 220, state.agent_mode
@@ -757,7 +757,7 @@ Views:
         state.graph_intelligence = await self._run_specialists(
             active_graph, topic, context_base + "\n" + state.semantic_intelligence, 220, state.agent_mode
         )
-        saver = os.getenv("ORION_COMPUTE_SAVER", "false").strip().lower() in {"1", "true", "yes", "on"}
+        saver = os.getenv("ORION_COMPUTE_SAVER", "true").strip().lower() in {"1", "true", "yes", "on"}
         skip_thr = float(os.getenv("ORION_DEBATE_SKIP_ALIGNMENT", "0.86"))
         if saver and alignment >= skip_thr:
             state.research_pipeline_warnings.append(
@@ -809,7 +809,8 @@ Views:
 
         t = time.perf_counter()
         goal_task = self._run_blocking(understand_goal, topic)
-        literature_task = self._run_blocking(fetch_and_summarize, topic, state.memory_context, 8)
+        lit_cap = int(os.getenv("ORION_LITERATURE_SUMMARY_MAX", "15"))
+        literature_task = self._run_blocking(fetch_and_summarize, topic, state.memory_context, lit_cap)
         goal, literature = await asyncio.gather(goal_task, literature_task)
         self._log_step(4, "goal_and_literature", t)
 
@@ -893,20 +894,39 @@ Views:
             f"{planner_input}",
             7500,
         )
-        state.plan = await self._run_blocking(create_plan, planner_input, topic)
-        from validator_authority import deployment_realism_block, enforce_validator_over_generator
+        from governance_enforcement import (
+            constrained_replan_prefix,
+            critical_failures,
+            enforce_governance_on_text,
+            governor_should_halt,
+        )
 
         rl_req = bool((state.rl_gate or {}).get("rl_required", False))
         ctrl_req = bool((state.control_gate or {}).get("control_required", False))
-        state.plan, val_report = enforce_validator_over_generator(
-            state.plan, rl_required=rl_req, control_required=ctrl_req, topic=topic
-        )
-        if val_report.get("enforced"):
-            state.research_pipeline_warnings.append(
-                f"validator_authority: removed {val_report.get('lines_removed', 0)} RL/control lines"
+        replan_max = max(0, int(os.getenv("ORION_GOVERNANCE_REPLAN_MAX", "1")))
+        state.plan = await self._run_blocking(create_plan, planner_input, topic)
+        for attempt in range(replan_max + 1):
+            state.plan, gov_report = enforce_governance_on_text(
+                state.plan or "",
+                topic=topic,
+                rl_required=rl_req,
+                control_required=ctrl_req,
+                ontology=state.mission_ontology,
             )
-        state.plan = deployment_realism_block(state.plan)
-        state.plan = self._sanitize_forced_rl(state.plan, rl_req, topic)
+            removed = int(gov_report.get("lines_removed_total", 0) or 0)
+            if removed:
+                state.research_pipeline_warnings.append(
+                    f"validator_authority: stripped {removed} incompatible lines (attempt {attempt + 1})"
+                )
+            state.trust_gate = evaluate_trust_execution_gate(state, topic)
+            fails = critical_failures((state.trust_gate or {}).get("failures"))
+            if not fails or attempt >= replan_max:
+                break
+            state.research_pipeline_warnings.append(
+                f"governance_replan: critical failures remain after enforce — {', '.join(fails)}"
+            )
+            replan_input = constrained_replan_prefix(topic, state.trust_gate, state.mission_ontology) + planner_input
+            state.plan = await self._run_blocking(create_plan, replan_input, topic)
         formal_ok = rl_req or ctrl_req
         state.plan = self._sanitize_control_formalism(state.plan, formal_ok, topic)
         state.benchmark_intelligence = build_benchmark_intelligence(topic, state.plan)
@@ -920,6 +940,10 @@ Views:
         state.trust_gate = evaluate_trust_execution_gate(state, topic)
         for fail in (state.trust_gate or {}).get("failures") or []:
             state.research_pipeline_warnings.append(f"trust_gate:{fail}")
+        if governor_should_halt(state.trust_gate):
+            state.research_pipeline_warnings.append(
+                "trust_gate: failures recorded (ORION_HALT_ON_TRUST_GATE_FAILURE is off — synthesis continues)"
+            )
         state.evaluation = await self._run_cpu_bound(evaluate_detailed, state.plan)
         state.reflection = await self._run_blocking(reflect, state.evaluation)
         self._log_step(8, "plan_evaluate_reflect", t)
@@ -960,6 +984,8 @@ Views:
             + _execution_gate_goal_prefix(state, topic)
             + goal
         )
+        from governance_enforcement import halt_report_markdown
+
         synthesis_halted_refs = _halt_final_synthesis(state)
         synthesis_halted_trust = synthesis_halt_requested(getattr(state, "trust_gate", None))
         synthesis_halted = synthesis_halted_refs or synthesis_halted_trust
@@ -971,11 +997,17 @@ Views:
                 )
             if synthesis_halted_trust:
                 state.research_pipeline_warnings.append(
-                    "execution_gate_halt: trust/ontology execution gate failed "
-                    "(ORION_HALT_ON_TRUST_GATE_FAILURE and/or ORION_HALT_ON_ONTOLOGY_FAILURE); "
-                    "skipped Gemini narrative synthesis and self-critique loop."
+                    "execution_gate_halt: hard governance / trust gate blocked narrative synthesis."
                 )
-            state.final_report = _halt_report_markdown(topic, state)
+            if synthesis_halted_trust and not synthesis_halted_refs:
+                state.final_report = halt_report_markdown(
+                    topic,
+                    ranked_count=len(state.ranked_references or []),
+                    trust_gate=state.trust_gate,
+                    reason="trust_or_ontology_violation",
+                )
+            else:
+                state.final_report = _halt_report_markdown(topic, state)
         else:
             report = await self._run_blocking(
                 generate_report,
@@ -996,6 +1028,15 @@ Views:
                 state.evaluation,
                 "orion-journal-v1",
                 strict_domain_lock,
+                state.rl_gate,
+                state.control_gate,
+            )
+            report, _ = enforce_governance_on_text(
+                report,
+                topic=topic,
+                rl_required=rl_req,
+                control_required=ctrl_req,
+                ontology=state.mission_ontology,
             )
             state.final_report = report
             skip_self_critique = saver and should_skip_reflection(alignment)
@@ -1097,10 +1138,7 @@ Report:
             "literature_references": state.literature_references or [],
             "ranked_references": state.ranked_references or [],
             "literature_intelligence": state.literature_intelligence or {},
-            "literature_recency_policy": {
-                "min_publication_year": min_publication_year(),
-                "year_window": literature_year_window(),
-            },
+            "literature_recency_policy": recency_policy_summary(),
             "benchmark_intelligence": state.benchmark_intelligence or {},
             "failure_diagnostics": state.failure_diagnostics,
             "novelty_validation": state.novelty_validation,

@@ -14,6 +14,7 @@ from integrations.literature.circuit_breaker import get_breaker
 from integrations.literature.headers import build_semantic_scholar_headers, safe_headers
 from integrations.literature.query_util import clip_topic, compress_literature_query
 from integrations.literature.ratelimit import S2_GATE
+from integrations.literature.year_policy import filter_entries_by_recency
 
 logger = logging.getLogger("orion.literature.s2")
 
@@ -347,4 +348,10 @@ def fetch_semantic_scholar_entries(topic: str, max_results: int, metrics: Any = 
         and not get_breaker("semantic_scholar").is_circuit_open()
     ):
         papers = sdk_semantic_scholar_raw(topic, lim, metrics)
-    return [normalize_s2_paper(p) for p in papers if isinstance(p, dict)]
+    normalized = [normalize_s2_paper(p) for p in papers if isinstance(p, dict)]
+    filtered, dropped = filter_entries_by_recency(normalized)
+    if dropped and metrics:
+        metrics.notes.append(f"s2_year_filter_dropped={dropped}")
+    if metrics and os.getenv("SEMANTIC_SCHOLAR_API_KEY", "").strip():
+        metrics.notes.append("semantic_scholar_api_key_used")
+    return filtered

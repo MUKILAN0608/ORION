@@ -174,6 +174,21 @@ def infer_metric_compatibility(methodology: str, benchmark_family: str, topic: s
     return ["task-native primary metric (max 2)", "secondary diagnostic metric (max 2)"]
 
 
+def attach_methodology_fields(ref: Dict[str, Any], topic: str = "") -> Dict[str, Any]:
+    """Ensure every reference has methodology + methodology_family labels."""
+    out = dict(ref)
+    blob = _blob(out)
+    meth = infer_methodology_family(blob, topic)
+    family = str(meth.get("methodology_family") or "").strip()
+    if not family:
+        family = "empirical ML system (topic-context inference)"
+    out["methodology_family"] = family
+    out["methodology"] = str(out.get("methodology") or family)
+    out["methodology_confidence"] = meth.get("methodology_confidence", 0.35)
+    out["methodology_signals"] = meth.get("methodology_signals", [])
+    return out
+
+
 def enrich_reference_evidence(ref: Dict[str, Any], topic: str = "") -> Dict[str, Any]:
     """Attach evidence profile to a single reference."""
     from literature_governance import score_paper_credibility
@@ -191,6 +206,9 @@ def enrich_reference_evidence(ref: Dict[str, Any], topic: str = "") -> Dict[str,
     out.update(meth)
     out.update(bench)
     out.update(deploy)
+    family = str(meth.get("methodology_family") or "empirical ML system").strip()
+    out["methodology"] = str(out.get("methodology") or family)
+    out["methodology_family"] = family
     out["compatible_metrics"] = metrics
     out["evidence_strength"] = round(
         0.45 * float(cred.get("credibility_score", 0))

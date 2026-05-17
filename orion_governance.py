@@ -231,6 +231,24 @@ def detect_metric_ontology_conflict(topic: str, plan: str) -> List[str]:
         issues.append("nlp_metrics_on_optimization_mission")
     if not fc and any(t in pl for t in _FORECAST_LEAK):
         issues.append("forecast_vocabulary_on_non_forecast_mission")
+    cv_mission = any(
+        k in tl
+        for k in (
+            "computer vision",
+            "image",
+            "segmentation",
+            "object detection",
+            "fatigue",
+            "webcam",
+            "driver",
+            "eye tracking",
+            "multimodal",
+        )
+    )
+    if cv_mission and not retrieval and re.search(
+        r"\bbm25\b|\bdpr\b|dense passage|reranker|\bmrr\b|\bndcg\b|recall@", pl
+    ):
+        issues.append("nlp_retrieval_baselines_on_vision_mission")
     return issues
 
 
@@ -273,7 +291,13 @@ def evaluate_ultimate_governance(
     forecasting_mission = task_invokes_canonical_forecast_math(blob)
     rl_ok = bool((rl_gate or {}).get("rl_required", False))
     control_ok = bool((control_gate or {}).get("control_required", False))
-    min_refs = int(os.getenv("ORION_GATE_MIN_REFS", "5"))
+    min_refs = int(os.getenv("ORION_GATE_MIN_REFS", "12"))
+    relax_low_refs = os.getenv("ORION_GOVERNANCE_RELAX_ON_LOW_REFS", "false").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
     n_refs = len(ranked_refs or [])
     ontology_flags = "FLAG:" in (ontology_blob or "")
 
@@ -319,10 +343,14 @@ def evaluate_ultimate_governance(
     validator_enforced = not val_mismatch.get("mismatch", False)
     methodology_ok = True
     if literature_intelligence:
-        methodology_ok = bool(literature_intelligence.get("methodology_distribution")) or n_refs < min_refs
+        methodology_ok = bool(literature_intelligence.get("methodology_distribution")) or (
+            relax_low_refs and n_refs < min_refs
+        )
     benchmark_lineage_ok = True
     if literature_intelligence:
-        benchmark_lineage_ok = bool(literature_intelligence.get("benchmark_families_detected")) or n_refs < min_refs
+        benchmark_lineage_ok = bool(literature_intelligence.get("benchmark_families_detected")) or (
+            relax_low_refs and n_refs < min_refs
+        )
 
     repro = any(
         k in pl
@@ -349,7 +377,7 @@ def evaluate_ultimate_governance(
         "venue_quality_filtering_passed": lit_summary.get("high_tier_count", 0) >= int(
             os.getenv("ORION_LIT_MIN_HIGH_TIER", "2")
         )
-        or n_refs < min_refs,
+        or (relax_low_refs and n_refs < min_refs),
         "citation_strength_weighting_applied": True,
         "methodology_families_inferred": methodology_ok,
         "benchmark_lineage_validated": benchmark_lineage_ok,
@@ -452,8 +480,9 @@ def governance_constraint_prefix(gate: Optional[Dict[str, Any]]) -> str:
     if not gate or gate.get("all_passed", False):
         return ""
     fails = gate.get("failures") or []
+    mode = "HARD" if os.getenv("ORION_HARD_GOVERNANCE", "true").strip().lower() in {"1", "true", "yes", "on"} else "advisory"
     return (
-        "[ORION vULTIMATE GOVERNANCE — advisory]\n"
+        f"[ORION vULTIMATE GOVERNANCE — {mode}]\n"
         f"Governor failures: {', '.join(str(x) for x in fails) or 'unspecified'}.\n"
         "Halt incompatible synthesis: isolate invalid modules, rollback forecast/RL/control templates, "
         "reload mission ontology, align metrics to benchmark cards, regenerate evidence-linked output only.\n\n"

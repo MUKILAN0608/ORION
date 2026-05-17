@@ -14,6 +14,7 @@ import os
 from typing import Any, Dict, Optional
 
 from agents.scientific_intelligence import build_ontology_alignment_summary
+from governance_enforcement import critical_failures, governor_should_halt, hard_governance_enabled
 from orion_governance import evaluate_ultimate_governance
 
 
@@ -44,7 +45,9 @@ def evaluate_trust_execution_gate(state: Any, topic: str) -> Dict[str, Any]:
 
     # Legacy aliases consumed by research_proposal_format and logging
     checks["mission_integrity"] = checks.get("mission_integrity_preserved", len(topic_s) >= 6)
-    checks["literature_floor"] = checks.get("benchmark_alignment_verified", len(ranked) >= int(os.getenv("ORION_GATE_MIN_REFS", "5")))
+    checks["literature_floor"] = checks.get(
+        "benchmark_alignment_verified", len(ranked) >= int(os.getenv("ORION_GATE_MIN_REFS", "12"))
+    )
     checks["ontology_consistency"] = checks.get("ontology_consistency_validated", "FLAG:" not in ontology_blob)
     checks["forecast_template_alignment"] = checks.get("no_forecasting_template_inheritance", True)
     checks["rl_expansion_alignment"] = checks.get("no_unnecessary_rl_expansion", True)
@@ -80,9 +83,16 @@ def evaluate_trust_execution_gate(state: Any, topic: str) -> Dict[str, Any]:
 def trust_gate_halt_requested(gate: Optional[Dict[str, Any]]) -> bool:
     if not gate:
         return False
-    return os.getenv("ORION_HALT_ON_TRUST_GATE_FAILURE", "false").strip().lower() in {"1", "true", "yes", "on"} and not gate.get(
-        "all_passed", False
-    )
+    if governor_should_halt(gate):
+        return True
+    default_halt = "true" if hard_governance_enabled() else "false"
+    env_halt = os.getenv("ORION_HALT_ON_TRUST_GATE_FAILURE", default_halt).strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    return env_halt and not gate.get("all_passed", False)
 
 
 def ontology_halt_requested(gate: Optional[Dict[str, Any]]) -> bool:
@@ -94,7 +104,7 @@ def ontology_halt_requested(gate: Optional[Dict[str, Any]]) -> bool:
 
 
 def synthesis_halt_requested(gate: Optional[Dict[str, Any]]) -> bool:
-    """Halt final Gemini narrative if full trust gate fails, or ontology-only halt is configured."""
+    """Halt final Gemini narrative only when explicit ORION_HALT_ON_* env flags are set."""
     return trust_gate_halt_requested(gate) or ontology_halt_requested(gate)
 
 

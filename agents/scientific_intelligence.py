@@ -12,12 +12,13 @@ def _tokens(text: str) -> set:
 
 def _infer_methodology(title: str, abstract: str = "", topic: str = "") -> str:
     """Fine-grained methodology label from title + abstract (evidence intelligence)."""
-    if abstract or len(title) > 10:
-        from evidence_intelligence import infer_methodology_family
+    from evidence_intelligence import infer_methodology_family
 
+    if abstract or len(title) > 10:
         meta = infer_methodology_family(f"{title}\n{abstract}", topic)
-        if float(meta.get("methodology_confidence", 0) or 0) >= 0.4:
-            return str(meta["methodology_family"])
+        family = str(meta.get("methodology_family") or "").strip()
+        if family:
+            return family
     t = (title or "").lower()
     if "retrieval" in t and ("augment" in t or "rag" in t):
         return "retrieval-augmented generation"
@@ -101,11 +102,34 @@ def _infer_methodology(title: str, abstract: str = "", topic: str = "") -> str:
 
 
 def _survey_literature_bonus(title_l: str, cites: float) -> float:
+    from literature_governance import literature_use_citation_rules
+
+    if not literature_use_citation_rules():
+        if any(
+            k in title_l
+            for k in ("survey", "systematic review", "review article", "taxonomy", "benchmark landscape")
+        ):
+            return 0.045
+        return 0.0
     if cites < 12:
         return 0.0
     if any(k in title_l for k in ("survey", "systematic review", "review article", "taxonomy", "benchmark landscape")):
         return 0.045
     return 0.0
+
+
+def ensure_methodology_on_reference(ref: Dict[str, Any], topic: str = "") -> Dict[str, Any]:
+    """Guarantee methodology fields on any literature row (ranked or raw)."""
+    from evidence_intelligence import attach_methodology_fields
+
+    return attach_methodology_fields(dict(ref), topic)
+
+
+def ensure_all_references_have_methodology(
+    refs: List[Dict[str, Any]],
+    topic: str = "",
+) -> List[Dict[str, Any]]:
+    return [ensure_methodology_on_reference(r, topic) for r in (refs or []) if isinstance(r, dict)]
 
 
 _RL_TITLE_TERMS = (
@@ -199,6 +223,24 @@ def apply_rl_literature_gate(
 
 def detect_rl_necessity(topic: str, constraints: str, goals: str) -> Dict[str, object]:
     text = f"{topic} {constraints} {goals}".lower()
+    # Soft adaptation / uncertainty / fusion language must NOT auto-escalate to RL.
+    soft_only = any(
+        k in text
+        for k in (
+            "adaptive calibration",
+            "uncertainty-aware",
+            "uncertainty aware",
+            "dynamic weighting",
+            "multimodal fusion",
+            "webcam",
+            "eye tracking",
+            "driver fatigue",
+            "fatigue detection",
+            "confidence-aware",
+            "temporal transformer",
+            "lightweight scheduling",
+        )
+    )
     primary = (
         "reinforcement learning",
         "deep reinforcement",
@@ -229,6 +271,15 @@ def detect_rl_necessity(topic: str, constraints: str, goals: str) -> Dict[str, o
         x in text for x in ("policy", "reward", "bellman", "control policy", "mdp", "pomdp", "rl agent")
     ):
         hits.append("sequential_decision_explicit")
+    if soft_only and not hits:
+        return {
+            "rl_required": False,
+            "rl_evidence": [],
+            "explanation": (
+                "RL disabled: mission uses adaptive/uncertainty/fusion language without explicit "
+                "reinforcement-learning or MDP/POMDP decision formalism."
+            ),
+        }
     return {
         "rl_required": len(hits) > 0,
         "rl_evidence": hits,
@@ -436,6 +487,57 @@ def _literature_ranking_weights() -> Dict[str, float]:
     }
 
 
+def ensure_minimum_ranked_refs(
+    topic: str,
+    refs_raw: List[Dict[str, str]],
+    ranked: List[Dict[str, object]],
+    *,
+    min_n: Optional[int] = None,
+) -> List[Dict[str, object]]:
+    """Backfill ranked list from raw retrieval when strict ranking under-fills (5-year window only)."""
+    import os
+
+    from integrations.literature.year_policy import filter_refs_by_recency, is_within_recency_window
+
+    target = min_n if min_n is not None else int(os.getenv("ORION_LITERATURE_MIN_RANKED", "15"))
+    ranked_recent, _ = filter_refs_by_recency(list(ranked or []))
+    if len(ranked_recent) >= target:
+        return ranked_recent
+    have = {str(r.get("title", "")).strip().lower() for r in ranked_recent if r.get("title")}
+    refs_recent, _ = filter_refs_by_recency(list(refs_raw or []))
+    loose = rank_literature_relevance(topic, refs_recent, strict=False)
+    merged = list(ranked_recent)
+    for row in loose:
+        t = str(row.get("title", "")).strip().lower()
+        if not t or t in have:
+            continue
+        entry = {"published": row.get("published") or row.get("year"), "year": row.get("year")}
+        if not is_within_recency_window(entry):
+            continue
+        have.add(t)
+        merged.append(row)
+        if len(merged) >= target:
+            break
+    if len(merged) < target:
+        for ref in refs_recent:
+            t = str(ref.get("title", "")).strip().lower()
+            if not t or t in have:
+                continue
+            have.add(t)
+            from evidence_intelligence import enrich_reference_evidence
+
+            enriched = enrich_reference_evidence(ref, topic)
+            enriched["relevance_score"] = float(enriched.get("relevance_score", 0.3) or 0.3)
+            if not is_within_recency_window(
+                {"published": enriched.get("published") or enriched.get("year"), "year": enriched.get("year")}
+            ):
+                continue
+            merged.append(enriched)
+            if len(merged) >= target:
+                break
+    return merged
+
+
 def rank_literature_relevance(
     topic: str,
     refs: List[Dict[str, str]],
@@ -456,12 +558,17 @@ def rank_literature_relevance(
         topic_domain = "air"
         blocked_terms = {"flood", "hydrology", "runoff", "watershed", "streamflow"}
     seen_titles = set()
-    min_score = float(os.getenv("ORION_LITERATURE_RANK_MIN_SCORE_STRICT", "0.34")) if strict else float(
-        os.getenv("ORION_LITERATURE_RANK_MIN_SCORE_RELAXED", "0.28")
+    min_score = float(os.getenv("ORION_LITERATURE_RANK_MIN_SCORE_STRICT", "0.28")) if strict else float(
+        os.getenv("ORION_LITERATURE_RANK_MIN_SCORE_RELAXED", "0.22")
     )
     min_cred = float(os.getenv("ORION_LIT_MIN_CREDIBILITY", "0.32"))
-    overlap_min_cites = (8 if strict else 2)
+    from literature_governance import literature_use_citation_rules
+
+    use_cite_rules = literature_use_citation_rules()
+    overlap_min_cites = (8 if strict else 2) if use_cite_rules else 0
     weights = _literature_ranking_weights()
+    from integrations.literature.year_policy import is_within_recency_window
+
     for ref in refs:
         title = str(ref.get("title", ""))
         venue = str(ref.get("venue", ""))
@@ -473,6 +580,10 @@ def rank_literature_relevance(
             continue
         if topic_domain == "air" and any(term in title_l for term in blocked_terms):
             continue
+        if not is_within_recency_window(
+            {"published": ref.get("published") or ref.get("year"), "year": ref.get("year")}
+        ):
+            continue
         text = f"{title} {venue}"
         overlap = len(_tokens(text).intersection(tks))
         cites = float(ref.get("citations", "0") or 0)
@@ -483,7 +594,7 @@ def rank_literature_relevance(
         evidence_strength = float(cred_meta.get("evidence_strength", credibility) or credibility)
         overlap_norm = min(1.0, overlap / 4.0)
         benchmark_bonus = 0.12 if any(k in title_l for k in ["benchmark", "sota", "state-of-the-art", "baseline"]) else 0.0
-        foundation_bonus = weights["foundation"] if cites >= 100 else 0.0
+        foundation_bonus = weights["foundation"] if use_cite_rules and cites >= 100 else 0.0
         survey_b = _survey_literature_bonus(title_l, cites) * weights["survey"]
         w_ev = float(os.getenv("ORION_LIT_WEIGHT_EVIDENCE", "0.12"))
         score = round(
@@ -495,11 +606,14 @@ def rank_literature_relevance(
             + survey_b,
             4,
         )
-        if credibility < 0.25 and cites < 15:
-            continue
-        if credibility < min_cred and overlap < 2 and cites < overlap_min_cites:
-            continue
-        if overlap < 1 and cites < overlap_min_cites and credibility < 0.45:
+        if use_cite_rules:
+            if credibility < 0.25 and cites < 15:
+                continue
+            if credibility < min_cred and overlap < 2 and cites < overlap_min_cites:
+                continue
+            if overlap < 1 and cites < overlap_min_cites and credibility < 0.45:
+                continue
+        elif credibility < 0.2 and overlap < 1:
             continue
         if score < min_score:
             continue
@@ -507,7 +621,7 @@ def rank_literature_relevance(
         enriched["relevance_score"] = score
         enriched["topic_overlap"] = overlap
         abs_txt = str(cred_meta.get("abstract") or cred_meta.get("summary") or "")
-        enriched["methodology"] = enriched.get("methodology_family") or _infer_methodology(title, abs_txt, topic)
+        enriched = ensure_methodology_on_reference(enriched, topic)
         enriched["benchmark_importance"] = (
             "High" if float(cred_meta.get("benchmark_influence", 0) or 0) >= 0.5 else "Medium"
         )
@@ -562,14 +676,15 @@ def _rank_literature_relaxed(topic: str, refs: List[Dict[str, str]], max_n: int 
             + benchmark_bonus,
             4,
         )
-        if overlap < 1 and cites < 2 and credibility < 0.25:
+        from literature_governance import literature_use_citation_rules as _use_cite_r
+
+        if _use_cite_r() and overlap < 1 and cites < 2 and credibility < 0.25:
             continue
         if score < 0.25 and overlap < 1 and credibility < 0.3:
             continue
         enriched = dict(cred_meta)
         enriched["relevance_score"] = max(score, 0.35)
-        abs_txt = str(cred_meta.get("abstract") or cred_meta.get("summary") or "")
-        enriched["methodology"] = enriched.get("methodology_family") or _infer_methodology(title, abs_txt, topic)
+        enriched = ensure_methodology_on_reference(enriched, topic)
         enriched["benchmark_importance"] = "High" if benchmark_bonus > 0 else "Medium"
         enriched["domain_alignment"] = "High" if overlap >= 2 else "Moderate" if overlap >= 1 else "Low"
         relaxed.append((score, enriched))
@@ -597,7 +712,8 @@ def _rank_literature_relaxed(topic: str, refs: List[Dict[str, str]], max_n: int 
             continue
         enriched = dict(ref)
         enriched["relevance_score"] = 0.35
-        enriched["methodology"] = _infer_methodology(title)
+        abs_txt = str(ref.get("summary") or ref.get("abstract") or "")
+        enriched = ensure_methodology_on_reference(enriched, topic)
         enriched["benchmark_importance"] = "Emerging"
         enriched["domain_alignment"] = "Low"
         last_resort.append(enriched)
@@ -635,7 +751,7 @@ def build_literature_intelligence(topic: str, ranked_refs: List[Dict[str, object
     method_counts: Dict[str, int] = {}
     year_hist: Dict[str, int] = {}
     for ref in refs:
-        method = str(ref.get("methodology") or "unspecified")
+        method = str(ref.get("methodology") or ref.get("methodology_family") or "unspecified")
         method_counts[method] = method_counts.get(method, 0) + 1
         y = str(ref.get("year", "") or "").strip()
         if y.isdigit():

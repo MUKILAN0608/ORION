@@ -13,13 +13,18 @@ from typing import Any, Dict, List, Tuple
 from integrations.literature.metrics import LiteratureMetrics, set_last_literature_metrics
 from integrations.literature.paper_store import load_recent_for_topic, upsert_papers
 from integrations.literature.providers_arxiv import fetch_arxiv_entries
+from integrations.literature.providers_core import fetch_core_entries
 from integrations.literature.providers_openalex import fetch_openalex_entries
 from integrations.literature.providers_semantic_scholar import fetch_semantic_scholar_entries
+from integrations.literature.providers_serp import fetch_serp_scholar_entries
+from integrations.literature.providers_springer import fetch_springer_entries
 from integrations.literature.providers_tier3 import fetch_tier3_all
 from integrations.literature.year_policy import (
     entry_publication_year,
     filter_entries_by_recency,
+    literature_year_window,
     min_publication_year,
+    strict_literature_recency,
 )
 
 logger = logging.getLogger("orion.literature.orchestrator")
@@ -58,7 +63,9 @@ def _composite_evidence_score(topic: str, entry: dict) -> float:
         cites = float(str(entry.get("citations") or "0"))
     except Exception:
         cites = 0.0
-    cite_score = min(1.0, math.log10(max(1.0, cites + 1.0)) / 3.0)
+    from literature_governance import literature_use_citation_rules
+
+    cite_score = min(1.0, math.log10(max(1.0, cites + 1.0)) / 3.0) if literature_use_citation_rules() else 0.0
     y = entry_publication_year(entry) or 0
     recency = 0.0
     if y > 0:
@@ -66,7 +73,9 @@ def _composite_evidence_score(topic: str, entry: dict) -> float:
         recency = max(0.0, min(1.0, (y - (min_publication_year() - 1)) / float(span)))
     venue = str(entry.get("venue") or entry.get("journal") or "")
     src = str(entry.get("source") or "")
-    return 0.45 * min(1.0, overlap / 6.0) + 0.28 * cite_score + 0.15 * recency + _venue_tier_score(src, venue)
+    if literature_use_citation_rules():
+        return 0.45 * min(1.0, overlap / 6.0) + 0.28 * cite_score + 0.15 * recency + _venue_tier_score(src, venue)
+    return 0.55 * min(1.0, overlap / 6.0) + 0.30 * recency + _venue_tier_score(src, venue)
 
 
 def _rank_and_jitter(topic: str, entries: List[dict]) -> List[dict]:
@@ -98,10 +107,27 @@ def _merge_dedupe(lists: List[List[dict]]) -> List[dict]:
 
 def retrieve_evidence_bundle(topic: str, max_results: int = 8) -> Tuple[List[dict], Dict[str, Any]]:
     """
-    Tiered retrieval: local SQLite cache + OpenAlex + arXiv + Semantic Scholar (parallel) + optional tier3,
+    Tiered retrieval: local SQLite cache + OpenAlex + arXiv + Semantic Scholar + CORE + Springer + SerpAPI
+    (parallel where configured) + optional tier3,
     then strict 5-year client filter with bounded fallbacks. One provider failing never aborts the bundle.
     """
+    from integrations.literature.env_bootstrap import literature_provider_key_status, load_literature_env
+
+    load_literature_env()
     metrics = LiteratureMetrics()
+    key_status = literature_provider_key_status()
+    active_keys = [name for name, st in key_status.items() if st.get("configured")]
+    metrics.notes.append(f"providers_keys_active={','.join(active_keys) or 'none'}")
+    for name, st in key_status.items():
+        if name == "arxiv":
+            continue
+        if not st.get("configured"):
+            metrics.notes.append(f"provider_key_missing:{name}")
+            logger.warning(
+                "Literature provider %s has no API key (%s)",
+                name,
+                st.get("env_var"),
+            )
     topic = (topic or "").strip()
     th = hashlib.sha256(topic.encode("utf-8", errors="replace")).hexdigest()[:24]
 
@@ -116,11 +142,19 @@ def retrieve_evidence_bundle(topic: str, max_results: int = 8) -> Tuple[List[dic
     oa: List[dict] = []
     ss: List[dict] = []
     ax: List[dict] = []
+    core: List[dict] = []
+    springer: List[dict] = []
+    serp: List[dict] = []
 
     def _job_oa() -> List[dict]:
         try:
             primary = fetch_openalex_entries(topic, want_oa, metrics, apply_year_filter=True)
-            if len(primary) < max(4, want_oa // 3):
+            if (
+                len(primary) < max(4, want_oa // 3)
+                and not strict_literature_recency()
+                and os.getenv("ORION_OPENALEX_ALLOW_UNFILTERED_REFETCH", "false").strip().lower()
+                in {"1", "true", "yes", "on"}
+            ):
                 metrics.notes.append("openalex_client_year_refetch")
                 secondary = fetch_openalex_entries(topic, want_oa, metrics, apply_year_filter=False)
                 merged_oa: List[dict] = []
@@ -131,7 +165,8 @@ def retrieve_evidence_bundle(topic: str, max_results: int = 8) -> Tuple[List[dic
                         continue
                     seen_k.add(k)
                     merged_oa.append(row)
-                return merged_oa
+                filtered, _ = filter_entries_by_recency(merged_oa)
+                return filtered
             return primary
         except Exception as exc:
             logger.warning("openalex: %s", exc)
@@ -154,22 +189,57 @@ def retrieve_evidence_bundle(topic: str, max_results: int = 8) -> Tuple[List[dic
             metrics.provider_failures["arxiv"] = metrics.provider_failures.get("arxiv", 0) + 1
             return []
 
-    max_workers = int(os.getenv("ORION_LITERATURE_MAX_PARALLEL", "3"))
-    max_workers = max(1, min(max_workers, 3))
+    def _job_core() -> List[dict]:
+        try:
+            return fetch_core_entries(topic, ss_n, metrics)
+        except Exception as exc:
+            logger.warning("core worker: %s", exc)
+            metrics.provider_failures["core"] = metrics.provider_failures.get("core", 0) + 1
+            return []
+
+    def _job_springer() -> List[dict]:
+        try:
+            return fetch_springer_entries(topic, ss_n, metrics)
+        except Exception as exc:
+            logger.warning("springer worker: %s", exc)
+            metrics.provider_failures["springer"] = metrics.provider_failures.get("springer", 0) + 1
+            return []
+
+    def _job_serp() -> List[dict]:
+        try:
+            return fetch_serp_scholar_entries(topic, max(6, min(ss_n, 12)), metrics)
+        except Exception as exc:
+            logger.warning("serpapi worker: %s", exc)
+            metrics.provider_failures["serpapi"] = metrics.provider_failures.get("serpapi", 0) + 1
+            return []
+
+    jobs = [
+        ("oa", _job_oa),
+        ("ss", _job_ss),
+        ("ax", _job_ax),
+        ("core", _job_core),
+        ("springer", _job_springer),
+        ("serp", _job_serp),
+    ]
+    max_workers = int(os.getenv("ORION_LITERATURE_MAX_PARALLEL", "6"))
+    max_workers = max(1, min(max_workers, len(jobs)))
+    futures = {}
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        f_oa = pool.submit(_job_oa)
-        f_ss = pool.submit(_job_ss)
-        f_ax = pool.submit(_job_ax)
-        for fut in as_completed([f_oa, f_ss, f_ax]):
+        for name, fn in jobs:
+            futures[name] = pool.submit(fn)
+        for fut in as_completed(futures.values()):
             try:
                 fut.result()
             except Exception as exc:
                 logger.warning("literature parallel join: %s", exc)
-        oa = f_oa.result()
-        ss = f_ss.result()
-        ax = f_ax.result()
+        oa = futures["oa"].result()
+        ss = futures["ss"].result()
+        ax = futures["ax"].result()
+        core = futures["core"].result()
+        springer = futures["springer"].result()
+        serp = futures["serp"].result()
 
-    merged = _merge_dedupe([tier1, oa, ax, ss])
+    merged = _merge_dedupe([tier1, oa, ax, ss, core, springer, serp])
 
     min_fill = max(8, min(20, max_results + 6))
     if len(merged) < min_fill and os.getenv("ORION_LITERATURE_TIER3", "true").strip().lower() in {"1", "true", "yes", "on"}:
@@ -183,14 +253,14 @@ def retrieve_evidence_bundle(topic: str, max_results: int = 8) -> Tuple[List[dic
     if dropped:
         metrics.notes.append(f"year_filter_dropped={dropped}")
 
-    relax_years = int(os.getenv("ORION_LITERATURE_RECENCY_RELAX_YEARS", "0"))
+    relax_years = 0 if strict_literature_recency() else int(os.getenv("ORION_LITERATURE_RECENCY_RELAX_YEARS", "0"))
     min_after = int(os.getenv("ORION_LITERATURE_MIN_AFTER_RECENCY", "5"))
     if len(merged) < min_after and relax_years > 0:
         floor = min_publication_year() - relax_years
         merged, dropped2 = filter_entries_by_recency(pre_year, min_year=floor)
         metrics.notes.append(f"year_filter_relaxed_by_{relax_years}_dropped_was={dropped2}")
 
-    unknown_cap = int(os.getenv("ORION_LITERATURE_UNKNOWN_YEAR_CAP", "0"))
+    unknown_cap = 0 if strict_literature_recency() else int(os.getenv("ORION_LITERATURE_UNKNOWN_YEAR_CAP", "0"))
     if len(merged) < min_after and unknown_cap > 0:
         merged, _u = filter_entries_by_recency(
             pre_year,
@@ -198,6 +268,10 @@ def retrieve_evidence_bundle(topic: str, max_results: int = 8) -> Tuple[List[dic
             max_unknown_year_rows=unknown_cap,
         )
         metrics.notes.append("year_filter_unknown_year_cap")
+    if strict_literature_recency():
+        metrics.notes.append(
+            f"strict_recency_window={literature_year_window()}y min_year={min_publication_year()}"
+        )
 
     merged = _rank_and_jitter(topic, merged)
 

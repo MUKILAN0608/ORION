@@ -158,6 +158,9 @@ def _openalex_single_search(
     }
     if apply_year_filter:
         params["filter"] = f"publication_year:{lo}-{hi}"
+    api_key = os.getenv("OPENALEX_API_KEY", "").strip() or os.getenv("ORION_OPENALEX_API_KEY", "").strip()
+    if api_key:
+        params["api_key"] = safe_header(api_key, max_len=200)
     headers = safe_headers(
         {
             "User-Agent": safe_header(
@@ -213,6 +216,8 @@ def _openalex_single_search(
                     out.append(norm)
             if metrics:
                 metrics.provider_latencies_ms["openalex"] = round((time.perf_counter() - t0) * 1000, 2)
+                if api_key:
+                    metrics.notes.append("openalex_api_key_used")
             return out
         except httpx.TransportError as exc:
             logger.warning("OpenAlex transport error: %s", exc)
@@ -245,19 +250,23 @@ def fetch_openalex_entries(
     """
     if os.getenv("ORION_OPENALEX_ENABLED", "true").strip().lower() not in {"1", "true", "yes", "on"}:
         return []
+    api_key = os.getenv("OPENALEX_API_KEY", "").strip() or os.getenv("ORION_OPENALEX_API_KEY", "").strip()
     mailto = _mailto()
+    if (not mailto or "@" not in mailto) and api_key:
+        mailto = os.getenv("ORION_OPENALEX_MAILTO", "orion-openalex@local").replace("mailto:", "").strip()
     if (not mailto or "@" not in mailto) and os.getenv(
         "ORION_OPENALEX_ALLOW_NO_MAILTO", "false"
     ).strip().lower() in {"1", "true", "yes", "on"}:
         mailto = "openalex-api-user@local"
         logger.warning("OpenAlex: ORION_OPENALEX_ALLOW_NO_MAILTO set; using placeholder mailto (set a real address).")
     if not mailto or "@" not in mailto:
-        logger.warning(
-            "OpenAlex disabled: set ORION_OPENALEX_MAILTO, ORION_CONTACT_MAILTO, SEMANTIC_SCHOLAR_CONTACT, "
-            "ORION_DEFAULT_CONTACT_EMAIL, GIT_AUTHOR_EMAIL, or EMAIL; or configure git user.email "
-            "(ORION_OPENALEX_TRY_GIT_EMAIL, default true)."
-        )
-        return []
+        if not api_key:
+            logger.warning(
+                "OpenAlex disabled: set OPENALEX_API_KEY and/or ORION_OPENALEX_MAILTO, ORION_CONTACT_MAILTO, "
+                "SEMANTIC_SCHOLAR_CONTACT, ORION_DEFAULT_CONTACT_EMAIL, GIT_AUTHOR_EMAIL, or EMAIL."
+            )
+            return []
+        mailto = "orion-openalex@local"
 
     want = max(5, min(int(max_results), 50))
     per = min(25, max(8, want))

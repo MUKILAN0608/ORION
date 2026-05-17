@@ -48,7 +48,7 @@ def _gate_checklist(result: Dict[str, Any]) -> str:
         return "[x]" if cond else "[ ]"
 
     n_refs = len(refs)
-    min_refs = int(os.getenv("ORION_GATE_MIN_REFS", "5"))
+    min_refs = int(os.getenv("ORION_GATE_MIN_REFS", "12"))
     rl_conf_min = float(os.getenv("ORION_RL_CONFIDENCE_MIN", "0.35"))
     rl_conf = float(rl_gate.get("rl_confidence", 0) or 0)
 

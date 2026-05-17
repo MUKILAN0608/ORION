@@ -8,7 +8,7 @@ import threading
 import time
 from typing import Any, Dict, List, Optional
 
-from integrations.literature.year_policy import parse_publication_year
+from integrations.literature.year_policy import is_within_recency_window, parse_publication_year
 
 logger = logging.getLogger("orion.literature.store")
 
@@ -119,18 +119,18 @@ def load_recent_for_topic(topic_hash: str, limit: int = 30) -> List[Dict[str, An
             except Exception:
                 authors = []
             pub = str(publication_year or "").strip() or "Not specified"
-            out.append(
-                {
-                    "title": title or "Not specified",
-                    "summary": abstract or "Not specified",
-                    "published": pub,
-                    "authors": authors if isinstance(authors, list) else [],
-                    "source": source or "local_store",
-                    "url": url or "",
-                    "citations": cites or "0",
-                    "doi": doi or "",
-                }
-            )
+            row = {
+                "title": title or "Not specified",
+                "summary": abstract or "Not specified",
+                "published": pub,
+                "authors": authors if isinstance(authors, list) else [],
+                "source": source or "local_store",
+                "url": url or "",
+                "citations": cites or "0",
+                "doi": doi or "",
+            }
+            if is_within_recency_window(row):
+                out.append(row)
         return out
     except Exception as exc:
         logger.debug("paper_store load failed: %s", exc)

@@ -1,6 +1,6 @@
 import re
 import os
-from typing import List
+from typing import List, Optional
 
 from gemini_client import ask_gemini
 from orion_strict_mode import (
@@ -1237,6 +1237,20 @@ def _remove_incompatible_metric_lines(text: str) -> str:
 	return "\n".join(cleaned)
 
 
+def _governor_purge_rl_and_control(text: str, rl_gate: Optional[dict] = None, control_gate: Optional[dict] = None) -> str:
+	"""Strip RL/control formalism from final report when gates did not approve them."""
+	rl_req = bool((rl_gate or {}).get("rl_required", False))
+	ctrl_req = bool((control_gate or {}).get("control_required", False))
+	if rl_req and ctrl_req:
+		return text or ""
+	from validator_authority import enforce_validator_over_generator
+
+	cleaned, _ = enforce_validator_over_generator(
+		text or "", rl_required=rl_req, control_required=ctrl_req, topic=""
+	)
+	return cleaned
+
+
 def run_final_research_governor(
 	report_text: str,
 	topic: str,
@@ -1244,6 +1258,8 @@ def run_final_research_governor(
 	evaluation,
 	template_schema: str = "orion-journal-v1",
 	strict_domain_lock: bool = True,
+	rl_gate: Optional[dict] = None,
+	control_gate: Optional[dict] = None,
 ) -> str:
 	"""
 	Strict final governor stage: enforce domain purity, metric-task compatibility,
@@ -1260,6 +1276,7 @@ def run_final_research_governor(
 	current = _remove_planning_text(current)
 	current = _strip_template_artifacts(current)
 	current = _governor_purge_inherited_forecasting_templates(current, topic)
+	current = _governor_purge_rl_and_control(current, rl_gate, control_gate)
 	if task_invokes_canonical_forecast_math(f"{topic}\n{current}"):
 		current = _remove_incompatible_metric_lines(current)
 	current = _deduplicate_lines(current)
@@ -1315,6 +1332,7 @@ def run_final_research_governor(
 	current = _deduplicate_lines(current)
 	current = _final_compiler_and_sanitization_engine(current, topic)
 	current = _governor_purge_inherited_forecasting_templates(current, topic)
+	current = _governor_purge_rl_and_control(current, rl_gate, control_gate)
 
 	return current
 

@@ -8,6 +8,7 @@ import httpx
 
 from integrations.literature.headers import safe_headers
 from integrations.literature.query_util import clip_topic
+from integrations.literature.year_policy import filter_entries_by_recency
 
 logger = logging.getLogger("orion.literature.tier3")
 
@@ -156,4 +157,7 @@ def fetch_tier3_all(topic: str, limit_each: int, metrics: Any) -> List[dict]:
     merged.extend(fetch_crossref(topic, limit_each, metrics))
     merged.extend(fetch_europepmc(topic, limit_each, metrics))
     merged.extend(fetch_pubmed(topic, limit_each, metrics))
-    return merged
+    filtered, dropped = filter_entries_by_recency(merged)
+    if dropped and metrics:
+        metrics.notes.append(f"tier3_year_filter_dropped={dropped}")
+    return filtered

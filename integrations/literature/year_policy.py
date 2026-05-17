@@ -11,6 +11,26 @@ def literature_year_window() -> int:
     return max(1, min(20, int(os.getenv("ORION_LITERATURE_YEAR_WINDOW", "5"))))
 
 
+def strict_literature_recency() -> bool:
+    """When true, never relax the year window or admit unknown-year papers."""
+    return os.getenv("ORION_LITERATURE_STRICT_RECENCY", "true").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
+def recency_policy_summary() -> Dict[str, int]:
+    """Expose active recency bounds for UI / API consumers."""
+    return {
+        "year_window_years": literature_year_window(),
+        "min_publication_year": min_publication_year(),
+        "max_publication_year": max_publication_year(),
+        "strict_recency": int(strict_literature_recency()),
+    }
+
+
 def current_publication_year() -> int:
     return int(datetime.utcnow().year)
 
@@ -91,3 +111,25 @@ def openalex_year_filter_param() -> str:
     lo = min_publication_year()
     hi = max_publication_year()
     return f"publication_year:{lo}-{hi}"
+
+
+def filter_refs_by_recency(refs: List[dict]) -> Tuple[List[dict], int]:
+    """
+    Filter ranked/display reference dicts (year and/or published fields).
+    Returns (kept, dropped_count).
+    """
+    kept: List[dict] = []
+    dropped = 0
+    for ref in refs or []:
+        if not isinstance(ref, dict):
+            dropped += 1
+            continue
+        entry = {
+            "published": ref.get("published") or ref.get("year"),
+            "year": ref.get("year") or ref.get("published"),
+        }
+        if is_within_recency_window(entry):
+            kept.append(ref)
+        else:
+            dropped += 1
+    return kept, dropped

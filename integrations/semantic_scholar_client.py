@@ -11,7 +11,7 @@ from integrations.literature.providers_semantic_scholar import (
     semantic_scholar_circuit_is_open,
     s2_default_search_fields,
 )
-from integrations.literature.year_policy import min_publication_year
+from integrations.literature.year_policy import min_publication_year, strict_literature_recency
 
 logger = logging.getLogger("orion.semantic_scholar")
 
@@ -30,7 +30,10 @@ def _filter_papers_recency(papers: List[dict]) -> List[dict]:
         if not isinstance(p, dict):
             continue
         y = _year_int(p)
-        if y <= 0 or y < floor:
+        if y <= 0:
+            if strict_literature_recency():
+                continue
+        elif y < floor:
             continue
         out.append(p)
     return out
@@ -134,6 +137,8 @@ def get_recent_semantic_scholar_evidence(
                 year_int = int(year_value) if year_value is not None else 0
             except Exception:
                 year_int = 0
+            if year_int <= 0 and strict_literature_recency():
+                continue
             if year_int > 0 and year_int < min_year:
                 continue
             title = str(paper.get("title", "Unknown")).strip()
@@ -166,6 +171,8 @@ def get_recent_semantic_scholar_evidence(
                 yi = int(str(ref.get("year", "0") or "0"))
             except Exception:
                 yi = 0
+            if yi <= 0 and strict_literature_recency():
+                continue
             if yi > 0 and yi < min_year:
                 continue
             seen_titles.add(title)

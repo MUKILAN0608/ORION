@@ -5,7 +5,19 @@ import re
 import sys
 import traceback
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Dict, List, Tuple
+
+try:
+    from dotenv import load_dotenv
+
+    _env_file = Path(__file__).resolve().parent / ".env"
+    if _env_file.is_file():
+        load_dotenv(_env_file, override=False)
+    else:
+        load_dotenv(override=False)
+except Exception:
+    pass
 
 import altair as alt
 import pandas as pd

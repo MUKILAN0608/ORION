@@ -7,10 +7,19 @@ benchmark influence, reproducibility) rather than semantic overlap alone.
 
 from __future__ import annotations
 
-import math
 import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
+
+
+def literature_use_citation_rules() -> bool:
+    """When false, citations do not filter or weight literature ranking/credibility."""
+    return os.getenv("ORION_LIT_USE_CITATION_RULES", "false").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
 
 # Reuse venue tiers from scientific_intelligence via local mirror (avoid circular import at module load).
 _VENUE_TIERS: Tuple[Tuple[str, float], ...] = (
@@ -117,7 +126,7 @@ def experimental_rigor_heuristic(title: str, citations: float) -> float:
         rigor += 0.25
     if any(k in tl for k in ("large-scale", "multi-site", "longitudinal", "prospective", "retrospective cohort")):
         rigor += 0.15
-    if citations >= 20:
+    if literature_use_citation_rules() and citations >= 20:
         rigor += 0.2
     return min(1.0, rigor)
 
@@ -138,18 +147,23 @@ def score_paper_credibility(ref: Dict[str, Any]) -> Dict[str, Any]:
     rigor_s = experimental_rigor_heuristic(title, cites)
 
     w_venue = float(os.getenv("ORION_LIT_W_VENUE", "0.28"))
-    w_cite = float(os.getenv("ORION_LIT_W_CITE", "0.26"))
+    w_cite = float(os.getenv("ORION_LIT_W_CITE", "0.26")) if literature_use_citation_rules() else 0.0
     w_bench = float(os.getenv("ORION_LIT_W_BENCHMARK", "0.18"))
     w_repro = float(os.getenv("ORION_LIT_W_REPRO", "0.14"))
     w_rigor = float(os.getenv("ORION_LIT_W_RIGOR", "0.14"))
+    if not literature_use_citation_rules():
+        # Redistribute citation weight to venue + benchmark signals
+        w_venue += float(os.getenv("ORION_LIT_W_CITE", "0.26")) * 0.55
+        w_bench += float(os.getenv("ORION_LIT_W_CITE", "0.26")) * 0.45
 
     raw = w_venue * venue_s + w_cite * cite_s + w_bench * bench_s + w_repro * repro_s + w_rigor * rigor_s
 
     penalty = 0.0
-    if cites < 1 and any(m in vl for m in _WEAK_VENUE_MARKERS):
-        penalty += 0.35
-    elif cites < 3 and (not vl or vl in _WEAK_VENUE_MARKERS):
-        penalty += 0.22
+    if literature_use_citation_rules():
+        if cites < 1 and any(m in vl for m in _WEAK_VENUE_MARKERS):
+            penalty += 0.35
+        elif cites < 3 and (not vl or vl in _WEAK_VENUE_MARKERS):
+            penalty += 0.22
     if re.search(r"\b(unnamed|untitled|test paper)\b", title.lower()):
         penalty += 0.5
 
@@ -200,7 +214,7 @@ def validate_literature_governance(ranked_refs: List[Dict[str, Any]]) -> Tuple[b
     """Gate: sufficient credible literature for SOTA/novelty reasoning."""
     summary = literature_credibility_summary(ranked_refs)
     issues: List[str] = []
-    min_refs = int(os.getenv("ORION_GATE_MIN_REFS", "5"))
+    min_refs = int(os.getenv("ORION_GATE_MIN_REFS", "12"))
     if len(ranked_refs or []) < min_refs:
         issues.append("insufficient_reference_count")
     if summary["mean_credibility"] < float(os.getenv("ORION_LIT_MEAN_CRED_MIN", "0.42")):

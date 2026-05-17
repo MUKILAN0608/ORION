@@ -28,7 +28,11 @@ def resolve_arxiv_relevance_sort():
 def fetch_arxiv_entries(topic: str, max_results: int, metrics: Any = None) -> List[dict]:
     mod, sort_rel = resolve_arxiv_relevance_sort()
     if mod is None:
-        return []
+        from integrations.literature.providers_arxiv_http import fetch_arxiv_entries_http
+
+        if metrics:
+            metrics.provider_calls["arxiv"] = metrics.provider_calls.get("arxiv", 0) + 1
+        return fetch_arxiv_entries_http(topic, max_results, metrics)
 
     per = max(1, min(max_results, 25))
     delay = max(3.0, float(os.getenv("ORION_ARXIV_DELAY_SECONDS", "3.1")))
@@ -87,10 +91,12 @@ def fetch_arxiv_entries(topic: str, max_results: int, metrics: Any = None) -> Li
                 if len(out) >= per:
                     break
         except Exception as exc:
-            logger.warning("arXiv retrieval failed: %s", exc)
+            logger.warning("arXiv client retrieval failed: %s", exc)
             if metrics:
                 metrics.provider_failures["arxiv"] = metrics.provider_failures.get("arxiv", 0) + 1
-            return out
+            from integrations.literature.providers_arxiv_http import fetch_arxiv_entries_http
+
+            return fetch_arxiv_entries_http(topic, per, metrics)
         if metrics:
             metrics.provider_latencies_ms["arxiv"] = round((time.perf_counter() - t0) * 1000, 2)
         filtered, dropped = filter_entries_by_recency(out)
@@ -107,4 +113,6 @@ def fetch_arxiv_entries(topic: str, max_results: int, metrics: Any = None) -> Li
         return []
     except Exception as exc:
         logger.warning("arXiv circuit call failed: %s", exc)
-        return []
+        from integrations.literature.providers_arxiv_http import fetch_arxiv_entries_http
+
+        return fetch_arxiv_entries_http(topic, max_results, metrics)
