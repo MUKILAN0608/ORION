@@ -105,15 +105,26 @@ def refs_to_dataframe(refs: list) -> pd.DataFrame:
         domain_align = ref.get("domain_alignment")
         if not domain_align:
             domain_align = "High" if rel >= 0.75 else "Moderate" if rel >= 0.5 else "Low"
+        family = str(ref.get("methodology_family") or "").strip()
+        paper_m = str(ref.get("methodology") or "").strip()
+        if family and paper_m and family != paper_m:
+            meth_display = f"{family} — {paper_m[:90]}"
+        else:
+            meth_display = family or paper_m
+        metrics = ", ".join(ref.get("reported_metrics") or [])[:60]
+        datasets = ", ".join(ref.get("mentioned_datasets") or [])[:60]
+        bench = " · ".join(x for x in (datasets, metrics) if x) or (
+            ref.get("benchmark_importance")
+            or ("High" if citations >= 100 else "Medium" if citations >= 25 else "Emerging")
+        )
         rows.append(
             {
                 "Title": title,
                 "Year": year,
                 "Citations": citations,
                 "Relevance Score": rel,
-                "Methodology": ref.get("methodology") or "",
-                "Benchmark Importance": ref.get("benchmark_importance")
-                or ("High" if citations >= 100 else "Medium" if citations >= 25 else "Emerging"),
+                "Methodology": meth_display,
+                "Benchmark Importance": bench,
                 "Domain Alignment": domain_align,
                 "URL": ref.get("url", ""),
             }

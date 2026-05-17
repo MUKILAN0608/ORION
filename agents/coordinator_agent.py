@@ -349,26 +349,27 @@ async def node_vnext_intelligence(state: OrionState) -> Dict[str, Any]:
     tasks = state.get("task_breakdown", [])
     routed_domain_agents = state.get("routed_domain_agents", [])
 
-    mandatory_agents = [
-        "web_intelligence",
-        "citation_analysis",
-        "trend_detection",
-        "quantum_nlp",
-        "semantic_similarity",
-        "knowledge_graph",
-        "graph_reasoning",
-        "concept_linking",
-        "interdisciplinary_fusion",
-        "dataset_discovery",
-        "retrieval_ranking",
-    ]
-    selected_ids = mandatory_agents + routed_domain_agents[:4]
+    from agents.quantum_nlp_service import (
+        COORDINATOR_MANDATORY_INTEL_AGENTS,
+        build_quantum_brief,
+        prime_session_analysis,
+        skip_quantum_llm_agent,
+        trim_context_for_quantum,
+        without_quantum_llm_agent,
+    )
+
+    mandatory_agents = list(COORDINATOR_MANDATORY_INTEL_AGENTS)
+    selected_ids = without_quantum_llm_agent(mandatory_agents + routed_domain_agents[:4])
 
     context_blob = (
         f"{mission}\n"
         f"Task Breakdown: {tasks}\n"
         f"Routed Domain Experts: {routed_domain_agents}\n"
     )
+
+    qctx = trim_context_for_quantum(context_blob)
+    analysis = await run_thread(prime_session_analysis, topic, qctx)
+    qipsr_prefix = build_quantum_brief(analysis, topic) if skip_quantum_llm_agent() else ""
 
     async def _brief(agent_id: str) -> Optional[str]:
         spec = _AGENT_REGISTRY.get(agent_id)
@@ -386,6 +387,8 @@ async def node_vnext_intelligence(state: OrionState) -> Dict[str, Any]:
 
     parts = await asyncio.gather(*[_brief(aid) for aid in selected_ids])
     briefs = [p for p in parts if p]
+    if qipsr_prefix:
+        briefs.insert(0, qipsr_prefix.strip())
     return {"vnext_intelligence": "\n\n".join(briefs)}
 
 
@@ -588,17 +591,25 @@ async def _run_linear_pipeline(
         f"Task Breakdown: {task_breakdown}\n"
         f"Routed Domain Experts: {routed_domain_agents}\n"
     )
-    selected_ids = [
-        "web_intelligence",
-        "citation_analysis",
-        "trend_detection",
-        "quantum_nlp",
-        "semantic_similarity",
-        "knowledge_graph",
-        "graph_reasoning",
-        "concept_linking",
-        "interdisciplinary_fusion",
-    ] + routed_domain_agents[:4]
+    from agents.quantum_nlp_service import (
+        COORDINATOR_MANDATORY_INTEL_AGENTS,
+        build_quantum_brief,
+        prime_session_analysis,
+        skip_quantum_llm_agent,
+        trim_context_for_quantum,
+        without_quantum_llm_agent,
+    )
+
+    base_ids = [
+        a
+        for a in COORDINATOR_MANDATORY_INTEL_AGENTS
+        if a not in {"dataset_discovery", "retrieval_ranking"}
+    ]
+    selected_ids = without_quantum_llm_agent(base_ids + routed_domain_agents[:4])
+
+    qctx = trim_context_for_quantum(context_blob)
+    analysis = await run_thread(prime_session_analysis, topic, qctx)
+    qipsr_prefix = build_quantum_brief(analysis, topic) if skip_quantum_llm_agent() else ""
 
     async def _lin_brief(agent_id: str) -> Optional[str]:
         spec = _AGENT_REGISTRY.get(agent_id)
@@ -616,6 +627,8 @@ async def _run_linear_pipeline(
 
     vnext_parts = await asyncio.gather(*[_lin_brief(aid) for aid in selected_ids])
     vnext_intelligence = "\n\n".join(p for p in vnext_parts if p)
+    if qipsr_prefix:
+        vnext_intelligence = qipsr_prefix.strip() + "\n\n" + vnext_intelligence
 
     goal_task = run_thread(understand_goal_safe, topic)
     memory_task = run_thread(retrieve_context, topic, 3, user_id, _resolve_domain_tag(topic))

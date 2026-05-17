@@ -11,14 +11,14 @@ from orion_strict_mode import task_invokes_canonical_forecast_math
 
 
 def infer_mission_benchmark_ontology(topic: str, plan: str = "") -> Dict[str, Any]:
-    """Mission-scoped benchmark card — forbids cross-domain baseline inheritance."""
+    """Mission-scoped benchmark card — ontology-native routing only (no embedding inheritance)."""
     tl = f"{topic}\n{plan}".lower()
     fc = task_invokes_canonical_forecast_math(f"{topic}\n{plan}")
 
     if fc or any(k in tl for k in ("pm2.5", "air quality", "streamflow", "hydrology", "flood forecast", "rainfall")):
         return {
             "ontology": "geophysical_forecasting",
-            "benchmark_families": ["atmospheric_forecasting", "geophysical_forecasting"],
+            "benchmark_families": ["ETT", "ECL", "M4", "WeatherBench", "atmospheric_forecasting"],
             "mandatory_baselines": [
                 "persistence / climatology",
                 "ARIMA or classical time-series baseline",
@@ -50,7 +50,7 @@ def infer_mission_benchmark_ontology(topic: str, plan: str = "") -> Dict[str, An
     if any(k in tl for k in ("segmentation", "coco", "cityscapes", "medical imaging", "ct scan", "mri")):
         return {
             "ontology": "segmentation",
-            "benchmark_families": ["semantic_segmentation"],
+            "benchmark_families": ["COCO", "Cityscapes", "ADE20K", "semantic_segmentation"],
             "mandatory_baselines": ["U-Net family", "DeepLab / FCN-class", "recent transformer segmenter if cited"],
             "native_metrics": ["mIoU", "Dice", "pixel accuracy"],
             "evaluation_protocol": "patient or scene-level split; calibration and OOD organ/site slices for medical",
@@ -61,7 +61,7 @@ def infer_mission_benchmark_ontology(topic: str, plan: str = "") -> Dict[str, An
     if any(k in tl for k in ("object detection", "yolo", "detr", "bounding box")):
         return {
             "ontology": "object_detection",
-            "benchmark_families": ["vision_detection_segmentation"],
+            "benchmark_families": ["COCO", "ImageNet", "Open Images", "vision_detection"],
             "mandatory_baselines": ["Faster R-CNN / RetinaNet class", "YOLO-family", "DETR / deformable DETR if cited"],
             "native_metrics": ["mAP", "AP50", "AP75"],
             "evaluation_protocol": "COCO-style AP; document inference latency if deployment claimed",
@@ -83,7 +83,7 @@ def infer_mission_benchmark_ontology(topic: str, plan: str = "") -> Dict[str, An
     if any(k in tl for k in ("nlp", "llm", "language model", "summar", "translation", "glue", "squad")):
         return {
             "ontology": "nlp_language_modeling",
-            "benchmark_families": ["nlp_understanding", "question_answering"],
+            "benchmark_families": ["GLUE", "SuperGLUE", "MMLU", "SQuAD", "nlp_understanding"],
             "mandatory_baselines": ["strong pretrained LM baseline", "task-specific fine-tuned model", "retrieval-augmented if applicable"],
             "native_metrics": ["F1", "EM", "accuracy", "BLEU/ROUGE if generative"],
             "evaluation_protocol": "document-level or instance split; contamination audit for public leaderboards",

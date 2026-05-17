@@ -1,5 +1,36 @@
+from typing import Any, Dict, List, Optional
+
 from gemini_client import ask_gemini
 from orion_strict_mode import strict_mode_block
+
+
+def _quantum_methodology_prefix(
+    topic: str,
+    ranked_refs: Optional[List[Dict[str, Any]]] = None,
+    session_analysis: Optional[Dict[str, Any]] = None,
+    methodology_bundle: Optional[Dict[str, Any]] = None,
+    literature_summary: str = "",
+) -> str:
+    try:
+        from semantic_engine.literature_methodology_qipsr import (
+            build_gap_novelty_qipsr_context,
+            methodology_qipsr_enabled,
+        )
+
+        if not methodology_qipsr_enabled():
+            return ""
+        return (
+            build_gap_novelty_qipsr_context(
+                topic,
+                ranked_refs or [],
+                session_analysis=session_analysis,
+                methodology_bundle=methodology_bundle,
+                literature_summary=literature_summary,
+            )
+            + "\n\n"
+        )
+    except Exception:
+        return ""
 
 
 # =====================================================
@@ -93,6 +124,23 @@ OUTPUT FORMAT (STRICT):
     return ask_gemini(prompt=prompt, generation_config=generation_config)
 
 
+def evaluate_novelty_quantum(
+    summary: str,
+    gaps: str,
+    topic: str = "",
+    *,
+    ranked_refs: Optional[List[Dict[str, Any]]] = None,
+    session_analysis: Optional[Dict[str, Any]] = None,
+    methodology_bundle: Optional[Dict[str, Any]] = None,
+    literature_summary: str = "",
+) -> str:
+    prefix = _quantum_methodology_prefix(
+        topic, ranked_refs, session_analysis, methodology_bundle, literature_summary
+    )
+    enhanced = f"{prefix}Use the quantum methodology clusters above to judge novelty relative to saturated vs underrepresented approaches.\n\n{summary}"
+    return evaluate_novelty(enhanced, gaps)
+
+
 def find_gap(summary: str):
     """
     Extract a rigorous evidence-backed gap dossier from the literature summary.
@@ -160,6 +208,27 @@ Gap 3:
         "max_output_tokens": 950,
     }
     return ask_gemini(prompt=prompt, generation_config=generation_config)
+
+
+def find_gap_quantum(
+    summary: str,
+    topic: str = "",
+    *,
+    ranked_refs: Optional[List[Dict[str, Any]]] = None,
+    session_analysis: Optional[Dict[str, Any]] = None,
+    methodology_bundle: Optional[Dict[str, Any]] = None,
+    literature_summary: str = "",
+) -> str:
+    prefix = _quantum_methodology_prefix(
+        topic, ranked_refs, session_analysis, methodology_bundle, literature_summary
+    )
+    enhanced = (
+        f"{prefix}"
+        "Ground every gap in the methodology groups and underrepresented clusters above. "
+        "Do not invent methods absent from the summary or cluster analysis.\n\n"
+        f"{summary}"
+    )
+    return find_gap(enhanced)
 
 
 # =====================================================

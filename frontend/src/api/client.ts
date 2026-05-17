@@ -1,0 +1,39 @@
+import type { VNextRunRequest, VNextRunResponse } from "../types/orion";
+
+const API_BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/$/, "");
+
+export async function runVNextPipeline(
+  body: VNextRunRequest,
+  signal?: AbortSignal
+): Promise<VNextRunResponse> {
+  const res = await fetch(`${API_BASE}/api/vnext/run`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  const data = (await res.json()) as VNextRunResponse & {
+    detail?: { error?: string; status?: string; elapsed_seconds?: number };
+  };
+  if (!res.ok) {
+    const errMsg =
+      data.error ||
+      (typeof data.detail === "object" && data.detail?.error) ||
+      (typeof data.detail === "string" ? data.detail : null) ||
+      `Request failed (${res.status})`;
+    throw new Error(errMsg);
+  }
+  if (data.status === "error") {
+    throw new Error(data.error || "Pipeline failed");
+  }
+  return data;
+}
+
+export async function checkHealth(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/health`);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

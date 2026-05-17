@@ -1,0 +1,139 @@
+"""FastAPI server for ORION vNext — backs the React UI."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import time
+import traceback
+from pathlib import Path
+from typing import Any, Dict
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+try:
+    from dotenv import load_dotenv
+
+    _env = Path(__file__).resolve().parent.parent / ".env"
+    if _env.is_file():
+        load_dotenv(_env, override=False)
+    else:
+        load_dotenv(override=False)
+except Exception:
+    pass
+
+from api.schemas import VNextRunRequest, VNextRunResponse
+from api.semantic_routes import router as semantic_router
+from orion_vnext_system import run_orion_vnext
+
+
+def _json_safe(obj: Any) -> Any:
+    return json.loads(json.dumps(obj, default=str, ensure_ascii=True))
+
+
+app = FastAPI(
+    title="ORION vNext API",
+    version="1.0.0",
+    description="ORION vNext + quantum-inspired probabilistic semantic reasoning (QIPSR).",
+)
+app.include_router(semantic_router)
+
+
+@app.on_event("startup")
+async def _preload_qipsr() -> None:
+    try:
+        from agents.quantum_nlp_service import preload_quantum_nlp
+
+        if preload_quantum_nlp():
+            import logging
+
+            logging.getLogger("orion.qipsr").info("QIPSR embedding model preloaded")
+    except Exception:
+        pass
+
+_cors_origins = os.getenv(
+    "ORION_CORS_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000",
+).split(",")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in _cors_origins if o.strip()],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+_FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+
+
+@app.get("/health")
+async def health() -> Dict[str, str]:
+    return {"status": "ok", "service": "orion-vnext-api"}
+
+
+@app.get("/api/config")
+async def config() -> Dict[str, Any]:
+    return {
+        "agent_modes": ["hybrid", "normal", "powerful"],
+        "default_strict_domain_lock": True,
+    }
+
+
+@app.post("/api/vnext/run", response_model=VNextRunResponse)
+async def run_vnext(body: VNextRunRequest) -> VNextRunResponse:
+    topic = (body.topic or "").strip()
+    if not topic:
+        raise HTTPException(status_code=400, detail="topic is required")
+
+    started = time.perf_counter()
+    try:
+        result = await run_orion_vnext(
+            topic=topic,
+            user_id=(body.user_id or "").strip(),
+            strict_domain_lock=body.strict_domain_lock,
+            agent_mode=body.agent_mode,
+            selected_domains=body.selected_domains or [],
+            constraints=(body.constraints or "").strip(),
+            goals=(body.goals or "").strip(),
+        )
+        elapsed = round(time.perf_counter() - started, 3)
+        return VNextRunResponse(
+            status="ok",
+            result=_json_safe(result),
+            elapsed_seconds=elapsed,
+        )
+    except Exception as exc:
+        elapsed = round(time.perf_counter() - started, 3)
+        detail = str(exc)
+        if os.getenv("ORION_API_DEBUG", "false").lower() in {"1", "true", "yes"}:
+            detail = f"{exc}\n{traceback.format_exc()}"
+        raise HTTPException(
+            status_code=500,
+            detail={"status": "error", "error": detail, "elapsed_seconds": elapsed},
+        ) from exc
+
+
+if _FRONTEND_DIST.is_dir():
+    app.mount("/", StaticFiles(directory=str(_FRONTEND_DIST), html=True), name="ui")
+
+
+def main() -> None:
+    import uvicorn
+
+    host = os.getenv("ORION_API_HOST", "127.0.0.1")
+    port = int(os.getenv("ORION_API_PORT", "8000"))
+    uvicorn.run(
+        "api.main:app",
+        host=host,
+        port=port,
+        reload=os.getenv("ORION_API_RELOAD", "false").lower() in {"1", "true", "yes"},
+    )
+
+
+if __name__ == "__main__":
+    main()

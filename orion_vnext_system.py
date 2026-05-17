@@ -12,11 +12,20 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from agents.evaluation_agent import evaluate_detailed
-from agents.gap_agent import evaluate_novelty, find_gap
+from agents.gap_agent import evaluate_novelty_quantum, find_gap_quantum
 from agents.goal_agent import understand_goal
 from agents.literature_agent import fetch_and_summarize
 from agents.planner_agent import create_plan
-from agents.quantum_nlp_impl import analyze_quantum_semantics
+from agents.quantum_nlp_service import (
+    alignment_from_scores,
+    format_consistency_signal,
+    preload_quantum_nlp,
+    prime_session_analysis,
+    skip_quantum_llm_agent,
+    trim_context_for_quantum,
+    without_quantum_llm_agent,
+    VNEXT_SEMANTIC_AGENT_POOL,
+)
 from agents.reflection_agent import reflect
 from agents.scientific_intelligence import (
     apply_rl_literature_gate,
@@ -190,6 +199,10 @@ class OrionVNextState:
     rl_gate: Optional[Dict[str, object]] = None
     control_gate: Optional[Dict[str, object]] = None
     mission_ontology: Optional[Dict[str, Any]] = None
+    ontology_lock: Optional[Dict[str, Any]] = None
+    semantic_collapse: Optional[Dict[str, Any]] = None
+    preventive_gate: Optional[Dict[str, Any]] = None
+    benchmark_lineage_card: Optional[Dict[str, Any]] = None
     trust_gate: Optional[Dict[str, Any]] = None
     ranked_references: Optional[List[Dict[str, object]]] = None
     benchmark_intelligence: Optional[Dict[str, List[str]]] = None
@@ -197,6 +210,7 @@ class OrionVNextState:
     explainability_trace: str = ""
     novelty_validation: str = ""
     literature_intelligence: Optional[Dict[str, Any]] = None
+    methodology_bundle: Optional[Dict[str, Any]] = None
     graph_intelligence: str = ""
     gap_dossier: str = ""
     novelty: str = ""
@@ -283,8 +297,8 @@ class OrionVNextSystem:
         }
 
     @staticmethod
-    def _run_blocking(func, *args):
-        return asyncio.to_thread(func, *args)
+    def _run_blocking(func, *args, **kwargs):
+        return asyncio.to_thread(func, *args, **kwargs)
 
     @staticmethod
     async def _run_cpu_bound(func, *args):
@@ -584,6 +598,7 @@ Views:
         if not state.goals.strip():
             state.goals = _derive_objective(topic, constraints)
         logger.info("Starting ORION vNext optimized pipeline | topic=%s | mode=%s", topic, agent_mode)
+        await self._run_blocking(preload_quantum_nlp)
 
         t = time.perf_counter()
         state.mission = self._mission(topic, strict_domain_lock, selected_domains, constraints, goals)
@@ -600,6 +615,12 @@ Views:
         from governance_enforcement import mission_ontology_profile
 
         state.mission_ontology = mission_ontology_profile(topic, state.routed_domain_agents)
+        from vstrict_lite import lock_ontology, purge_cross_domain_memory
+
+        state.ontology_lock = lock_ontology(
+            topic, state.mission_ontology, state.routed_domain_agents
+        )
+        state.benchmark_lineage_card = state.ontology_lock.get("benchmark_card")
         if not state.selected_domains:
             state.selected_domains = _infer_domains_from_agents(state.routed_domain_agents)
         self._log_step(1, "mission_and_routing", t)
@@ -615,6 +636,10 @@ Views:
             state.memory_context = await self._run_blocking(retrieve_context, topic, 2, user_id, None)
             self._profile["vector_latency_seconds"]["retrieve_context"] = round(time.perf_counter() - vr_t, 4)
             _RETRIEVAL_CACHE[retrieval_key] = self._trim_text(state.memory_context, 2500)
+        if state.ontology_lock:
+            state.memory_context = purge_cross_domain_memory(
+                state.memory_context, state.ontology_lock
+            )
 
         api_t = time.perf_counter()
 
@@ -652,44 +677,89 @@ Views:
             topic, refs_raw, state.ranked_references or [], min_n=min_ranked
         )
         state.ranked_references, yr_dropped = filter_refs_by_recency(state.ranked_references or [])
-        state.ranked_references = ensure_all_references_have_methodology(
-            state.ranked_references or [], topic
-        )
-        state.literature_references = ensure_all_references_have_methodology(
-            state.literature_references or [], topic
-        )
         if yr_dropped:
             state.research_pipeline_warnings.append(
                 f"literature_recency: dropped {yr_dropped} ranked refs outside "
                 f"{literature_year_window()}-year window (min year {min_publication_year()})"
             )
-        state.literature_intelligence = build_literature_intelligence(topic, state.ranked_references or [])
+        state.failure_diagnostics = build_failure_diagnostics(topic, constraints)
+        self._profile["api_latency_seconds"]["semantic_scholar"] = round(time.perf_counter() - api_t, 4)
+
+        qctx = trim_context_for_quantum(state.memory_context, state.web_intelligence)
+        analysis = await self._run_blocking(prime_session_analysis, topic, qctx)
+
+        from agents.quantum_nlp_service import enrich_literature_methodologies
+
+        meth_t = time.perf_counter()
+        state.methodology_bundle = await self._run_blocking(
+            enrich_literature_methodologies,
+            topic,
+            state.ranked_references or [],
+            analysis,
+        )
+        state.ranked_references = list(state.methodology_bundle.get("enriched_refs") or state.ranked_references or [])
+        state.literature_references = ensure_all_references_have_methodology(
+            state.literature_references or [], topic, session_analysis=analysis
+        )
+        state.literature_intelligence = build_literature_intelligence(
+            topic,
+            state.ranked_references or [],
+            methodology_bundle=state.methodology_bundle,
+        )
         state.rl_gate = apply_rl_literature_gate(topic, state.rl_gate, state.ranked_references)
         state.benchmark_intelligence = build_benchmark_intelligence(topic)
-        from benchmark_lineage import format_benchmark_lineage_brief
-
+        self._profile["methodology_qipsr_seconds"] = round(time.perf_counter() - meth_t, 4)
         state.research_pipeline_warnings.append(
             "evidence_intelligence:"
             + f" mean_cred={state.literature_intelligence.get('mean_credibility', 0)}"
             + f" mean_ev={state.literature_intelligence.get('mean_evidence_strength', 0)}"
+            + f" methodology_backend={state.methodology_bundle.get('backend', 'n/a')}"
         )
-        state.failure_diagnostics = build_failure_diagnostics(topic, constraints)
-        self._profile["api_latency_seconds"]["semantic_scholar"] = round(time.perf_counter() - api_t, 4)
+        quantum_scores = {
+            "semantic_alignment": analysis.get("semantic_alignment"),
+            "coherence": analysis.get("coherence"),
+            "entanglement_proxy": analysis.get("entanglement_proxy"),
+            "uncertainty": analysis.get("uncertainty"),
+            "pennylane_coherence": analysis.get("pennylane_coherence"),
+            "backend": analysis.get("backend"),
+        }
+        state.semantic_consistency_signal = format_consistency_signal(quantum_scores)
+        from vstrict_lite import (
+            collapse_prompt_block,
+            format_collapse_signal,
+            preventive_validate,
+            preventive_mode_enabled,
+            stable_ontology_collapse,
+        )
 
-        quantum_scores = await self._run_cpu_bound(
-            analyze_quantum_semantics,
-            topic,
-            f"{state.memory_context}\n{state.web_intelligence}",
+        state.semantic_collapse = stable_ontology_collapse(
+            analysis,
+            state.ontology_lock or {},
+            rl_gate=state.rl_gate,
         )
-        state.semantic_consistency_signal = (
-            "Semantic consistency signal:\n"
-            f"- semantic_alignment_score: {quantum_scores.get('semantic_alignment')}\n"
-            f"- context_coherence_score: {quantum_scores.get('coherence')}"
-        )
-        try:
-            alignment = float(quantum_scores.get("semantic_alignment") or 0.0)
-        except Exception:
-            alignment = 0.0
+        state.semantic_consistency_signal += "\n" + format_collapse_signal(state.semantic_collapse)
+        if preventive_mode_enabled():
+            state.preventive_gate = preventive_validate(
+                topic=topic,
+                ranked_refs=state.ranked_references or [],
+                ontology_lock=state.ontology_lock or {},
+                semantic_collapse=state.semantic_collapse,
+                rl_gate=state.rl_gate,
+            )
+            crit = state.preventive_gate.get("critical_failures") or []
+            adv = state.preventive_gate.get("advisory_failures") or []
+            if crit:
+                state.research_pipeline_warnings.append(
+                    f"governance_critical:{','.join(str(f) for f in crit[:6])}"
+                )
+            for a in adv[:4]:
+                state.research_pipeline_warnings.append(f"governance_advisory:{a}")
+            if not state.preventive_gate.get("all_passed", True) and not crit:
+                fails = state.preventive_gate.get("failures") or []
+                state.research_pipeline_warnings.append(
+                    f"vstrict_preventive:{','.join(str(f) for f in fails[:6])}"
+                )
+        alignment = alignment_from_scores(quantum_scores)
         thr = float(os.getenv("ORION_SEMANTIC_ALIGNMENT_MIN", "0.28"))
         if alignment < thr:
             state.research_pipeline_warnings.append(
@@ -703,13 +773,7 @@ Views:
             "trend_detection",
             "consistency_validation",
         ]
-        semantic_ids = [
-            "quantum_nlp",
-            "semantic_similarity",
-            "concept_linking",
-            "semantic_compression",
-            "memory_intelligence",
-        ]
+        semantic_ids = list(VNEXT_SEMANTIC_AGENT_POOL)
         graph_ids = [
             "knowledge_graph",
             "graph_reasoning",
@@ -718,8 +782,12 @@ Views:
             "context_filtering",
         ]
 
+        collapse_block = collapse_prompt_block(
+            state.ontology_lock or {}, state.semantic_collapse or {}
+        )
         context_base = self._trim_text(
             (
+            f"{collapse_block}"
             f"{state.mission}\n"
             f"{state.domain_requirements}\n"
             f"Task decomposition: {state.tasks}\n"
@@ -739,11 +807,14 @@ Views:
         min_refs_floor = int(os.getenv("ORION_GATE_MIN_REFS", "12"))
         refs_ok = len(state.ranked_references or []) >= min_refs_floor
         state.citation_trends = await self._run_specialists(core_reasoning_ids, topic, context_base, 220, state.agent_mode)
-        active_semantic = selective_agent_ids(
-            ["semantic_similarity", "concept_linking"],
-            ["quantum_nlp", "semantic_compression", "memory_intelligence"],
-            alignment=alignment,
-            trust_gate_passed=refs_ok,
+        semantic_optional = ["semantic_compression", "memory_intelligence"]
+        active_semantic = without_quantum_llm_agent(
+            selective_agent_ids(
+                ["quantum_nlp", "semantic_similarity", "concept_linking"],
+                semantic_optional,
+                alignment=alignment,
+                trust_gate_passed=refs_ok,
+            )
         )
         active_graph = selective_agent_ids(
             ["knowledge_graph", "retrieval_ranking"],
@@ -751,7 +822,12 @@ Views:
             alignment=alignment,
             trust_gate_passed=refs_ok,
         )
-        state.semantic_intelligence = await self._run_specialists(
+        qipsr_brief = ""
+        if skip_quantum_llm_agent():
+            from agents.quantum_nlp_service import build_quantum_brief
+
+            qipsr_brief = build_quantum_brief(analysis, topic) + "\n"
+        state.semantic_intelligence = qipsr_brief + await self._run_specialists(
             active_semantic, topic, context_base + "\n" + state.citation_trends, 220, state.agent_mode
         )
         state.graph_intelligence = await self._run_specialists(
@@ -829,8 +905,23 @@ Views:
             6500,
         )
         t = time.perf_counter()
-        state.gap_dossier = await self._run_blocking(find_gap, gap_input)
-        state.novelty = await self._run_blocking(evaluate_novelty, gap_input, state.gap_dossier)
+        meth_brief = str((state.methodology_bundle or {}).get("gap_novelty_brief") or "")
+        if meth_brief:
+            gap_input = self._trim_text(
+                f"Methodology clusters (QIPSR):\n{meth_brief}\n\n{gap_input}",
+                7500,
+            )
+        gap_kw = {
+            "topic": topic,
+            "ranked_refs": state.ranked_references or [],
+            "session_analysis": analysis,
+            "methodology_bundle": state.methodology_bundle,
+            "literature_summary": literature,
+        }
+        state.gap_dossier = await self._run_blocking(find_gap_quantum, gap_input, **gap_kw)
+        state.novelty = await self._run_blocking(
+            evaluate_novelty_quantum, gap_input, state.gap_dossier, **gap_kw
+        )
         state.novelty_validation = validate_novelty_strength(
             state.gap_dossier,
             state.ranked_references or [],
@@ -885,9 +976,11 @@ Views:
             7000,
         )
         t = time.perf_counter()
-        bench_brief = format_benchmark_lineage_brief(
-            build_benchmark_intelligence(topic, "")
-        )
+        from benchmark_lineage import format_benchmark_lineage_brief, infer_mission_benchmark_ontology
+
+        bench_card = infer_mission_benchmark_ontology(topic, "")
+        bench_brief = format_benchmark_lineage_brief(bench_card)
+        state.benchmark_lineage_card = bench_card
         planner_input = self._trim_text(
             f"{bench_brief}\n\n"
             f"Evidence anchors: {state.literature_intelligence.get('credible_anchors', [])}\n\n"
@@ -899,13 +992,32 @@ Views:
             critical_failures,
             enforce_governance_on_text,
             governor_should_halt,
+            pipeline_blocked,
         )
+        from vstrict_lite import synthesis_blocked
 
+        plan_blocked, plan_block_reason = synthesis_blocked(
+            state.preventive_gate,
+            state.trust_gate,
+            semantic_collapse=state.semantic_collapse,
+        )
+        if plan_blocked:
+            state.research_pipeline_warnings.append(
+                f"vstrict_plan_blocked:{plan_block_reason}"
+            )
+            state.plan = (
+                f"[PLAN SYNTHESIS BLOCKED — {plan_block_reason}]\n\n"
+                + constrained_replan_prefix(topic, state.trust_gate, state.mission_ontology)
+                + "Regenerate plan using ontology-native benchmarks only.\n"
+            )
         rl_req = bool((state.rl_gate or {}).get("rl_required", False))
         ctrl_req = bool((state.control_gate or {}).get("control_required", False))
         replan_max = max(0, int(os.getenv("ORION_GOVERNANCE_REPLAN_MAX", "1")))
-        state.plan = await self._run_blocking(create_plan, planner_input, topic)
+        if not plan_blocked:
+            state.plan = await self._run_blocking(create_plan, planner_input, topic)
         for attempt in range(replan_max + 1):
+            if plan_blocked:
+                break
             state.plan, gov_report = enforce_governance_on_text(
                 state.plan or "",
                 topic=topic,
@@ -925,6 +1037,14 @@ Views:
             state.research_pipeline_warnings.append(
                 f"governance_replan: critical failures remain after enforce — {', '.join(fails)}"
             )
+            from vstrict_lite import ontology_conflict_rollback
+
+            state.plan, _rb = ontology_conflict_rollback(
+                state.plan or "",
+                state.ontology_lock or {},
+                state.semantic_collapse or {},
+                rl_gate=state.rl_gate,
+            )
             replan_input = constrained_replan_prefix(topic, state.trust_gate, state.mission_ontology) + planner_input
             state.plan = await self._run_blocking(create_plan, replan_input, topic)
         formal_ok = rl_req or ctrl_req
@@ -942,7 +1062,7 @@ Views:
             state.research_pipeline_warnings.append(f"trust_gate:{fail}")
         if governor_should_halt(state.trust_gate):
             state.research_pipeline_warnings.append(
-                "trust_gate: failures recorded (ORION_HALT_ON_TRUST_GATE_FAILURE is off — synthesis continues)"
+                "trust_gate: critical failures — narrative synthesis will halt if ORION_HALT_ON_TRUST_GATE_FAILURE is on"
             )
         state.evaluation = await self._run_cpu_bound(evaluate_detailed, state.plan)
         state.reflection = await self._run_blocking(reflect, state.evaluation)
@@ -986,9 +1106,28 @@ Views:
         )
         from governance_enforcement import halt_report_markdown
 
+        from validator_authority import detect_generator_validator_mismatch
+
+        plan_val = detect_generator_validator_mismatch(
+            state.plan or "",
+            rl_required=rl_req,
+            control_required=ctrl_req,
+        )
+        vstrict_blocked, vstrict_reason = synthesis_blocked(
+            state.preventive_gate,
+            state.trust_gate,
+            plan_validator_report=plan_val,
+            semantic_collapse=state.semantic_collapse,
+        )
         synthesis_halted_refs = _halt_final_synthesis(state)
-        synthesis_halted_trust = synthesis_halt_requested(getattr(state, "trust_gate", None))
+        synthesis_halted_trust = (
+            synthesis_halt_requested(getattr(state, "trust_gate", None))
+            or vstrict_blocked
+            or pipeline_blocked(state.preventive_gate)
+        )
         synthesis_halted = synthesis_halted_refs or synthesis_halted_trust
+        if vstrict_blocked and vstrict_reason:
+            state.research_pipeline_warnings.append(f"vstrict_synthesis_halt:{vstrict_reason}")
         if synthesis_halted:
             if synthesis_halted_refs:
                 state.research_pipeline_warnings.append(

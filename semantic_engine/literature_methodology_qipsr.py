@@ -1,0 +1,601 @@
+"""
+Quantum NLP (QIPSR) methodology inference for literature.
+
+- Embeds title+abstract per paper (no hardcoded regex taxonomy).
+- Clusters papers by semantic methodology similarity.
+- Labels clusters via emergent keyphrases + optional QIPSR collapse on cluster text.
+- Produces grouped methodology briefs for gap / novelty agents.
+"""
+
+from __future__ import annotations
+
+import math
+import os
+import re
+from collections import Counter
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+import numpy as np
+
+from evidence_intelligence import extract_abstract
+from semantic_engine.config import QIPSRConfig, get_config
+from semantic_engine.embeddings import (
+    embed_texts_batched,
+    preload_embedding_model,
+    resolve_embedding_dim,
+    similarity_matrix,
+)
+
+_STOP = frozenset(
+    {
+        "with",
+        "that",
+        "this",
+        "from",
+        "using",
+        "based",
+        "have",
+        "been",
+        "were",
+        "their",
+        "which",
+        "through",
+        "between",
+        "study",
+        "paper",
+        "approach",
+        "model",
+        "models",
+        "method",
+        "methods",
+        "results",
+        "analysis",
+        "research",
+        "data",
+        "learning",
+        "deep",
+        "neural",
+        "network",
+        "networks",
+        "proposed",
+        "propose",
+        "show",
+        "shows",
+        "using",
+        "used",
+        "work",
+        "works",
+    }
+)
+
+_METHOD_ARCH_PATTERN = (
+    r"\b(?:LSTM|GRU|bi-?LSTM|transformer|BERT|GPT|U-?Net|ResNet|YOLO|DETR|"
+    r"diffusion|VAE|GAN|CNN|TCN|TFT|XGBoost|random forest|SVM|"
+    r"graph neural|GNN|reinforcement|PPO|attention mechanism)\b"
+)
+
+_METRIC_PATTERN = (
+    r"\b(?:RMSE|MAE|MAPE|R2|R²|F1|AUC|ROC|MCC|mAP|mIoU|BLEU|ROUGE|"
+    r"accuracy|precision|recall|nDCG|MRR|CRPS|NSE)\b"
+)
+
+_DATASET_PATTERN = (
+    r"\b(?:COCO|ImageNet|GLUE|MMLU|ETT|ECL|M4|CICIDS|UNSW|MS MARCO|BEIR|"
+    r"Cityscapes|ADE20K|SQuAD|WMT|MuJoCo|Atari)\b"
+)
+
+
+def methodology_qipsr_enabled() -> bool:
+    if os.getenv("ORION_QIPSR_METHODOLOGY", "true").strip().lower() in {"0", "false", "no", "off"}:
+        return False
+    return os.getenv("ORION_QIPSR_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _paper_blob(ref: Dict[str, Any], max_chars: int = 900) -> str:
+    title = str(ref.get("title", "") or "").strip()
+    abstract = extract_abstract(ref)
+    venue = str(ref.get("venue", "") or "").strip()
+    blob = f"{title}\n{abstract}\n{venue}".strip()
+    return blob[:max_chars] if len(blob) > max_chars else blob
+
+
+def _abstract_text(blob: str) -> str:
+    parts = (blob or "").split("\n", 1)
+    return parts[1].strip() if len(parts) > 1 else (blob or "").strip()
+
+
+def _topic_word_set(topic: str) -> Set[str]:
+    return set(re.findall(r"[a-z]{4,}", (topic or "").lower()))
+
+
+def _extract_paper_evidence_values(blob: str) -> Dict[str, List[str]]:
+    """Structured values from abstract (metrics, datasets, architectures) — not title-only."""
+    text = _abstract_text(blob) or blob
+    arch = list(dict.fromkeys(re.findall(_METHOD_ARCH_PATTERN, text, flags=re.IGNORECASE)))[:6]
+    metrics = list(dict.fromkeys(re.findall(_METRIC_PATTERN, text, flags=re.IGNORECASE)))[:8]
+    datasets = list(dict.fromkeys(re.findall(_DATASET_PATTERN, text, flags=re.IGNORECASE)))[:6]
+    return {
+        "method_architectures": arch,
+        "reported_metrics": metrics,
+        "mentioned_datasets": datasets,
+    }
+
+
+def _paper_methodology_signature(blob: str, cluster_label: str, topic: str) -> str:
+    """Per-paper methodology line from abstract methods — distinct from cluster group name."""
+    abstract = _abstract_text(blob)
+    if abstract:
+        for pat in (
+            r"(?:we (?:propose|present|introduce|develop|employ))[^.]{12,160}\.",
+            r"(?:this (?:paper|study|work))(?:\s+\w+){0,8}\s+(?:proposes|presents|introduces)[^.]{12,140}\.",
+            r"(?:using |based on |built upon |leveraging )[^.]{12,130}\.",
+        ):
+            m = re.search(pat, abstract, flags=re.IGNORECASE)
+            if m:
+                sig = re.sub(r"\s+", " ", m.group(0)).strip(" .")
+                if len(sig) >= 24:
+                    return sig[:160]
+        arch = re.findall(_METHOD_ARCH_PATTERN, abstract, flags=re.IGNORECASE)
+        if arch:
+            uniq = list(dict.fromkeys(a.lower() for a in arch))[:4]
+            tail = abstract[:80].replace("\n", " ")
+            return f"{', '.join(uniq)} — {tail}"[:160]
+    kps = _discriminative_keyphrases([blob], topic, max_terms=4, exclude_topic=True)
+    if kps:
+        return kps[:140]
+    return cluster_label[:140]
+
+
+def _discriminative_keyphrases(
+    texts: List[str],
+    topic: str,
+    *,
+    max_terms: int = 5,
+    exclude_topic: bool = True,
+) -> str:
+    topic_w = _topic_word_set(topic) if exclude_topic else set()
+    scored: Counter = Counter()
+    for t in texts:
+        for w in re.findall(r"[a-z]{4,}", (t or "").lower()):
+            if w in _STOP or w in topic_w:
+                continue
+            scored[w] += 1
+    top = [w for w, _ in scored.most_common(max_terms)]
+    return " · ".join(top) if top else ""
+
+
+def _discriminative_cluster_label(
+    member_blobs: List[str],
+    all_blobs: List[str],
+    topic: str,
+    cid: int,
+    used_labels: Set[str],
+) -> str:
+    """
+    Label cluster from abstract discriminative terms (TF-IDF vs corpus), not mission topic text.
+    """
+    topic_w = _topic_word_set(topic)
+    cluster_w: Counter = Counter()
+    global_w: Counter = Counter()
+    for b in member_blobs:
+        abs_t = _abstract_text(b) or b
+        for w in re.findall(r"[a-z]{4,}", abs_t.lower()):
+            if w not in _STOP and w not in topic_w:
+                cluster_w[w] += 1
+    for b in all_blobs:
+        abs_t = _abstract_text(b) or b
+        for w in re.findall(r"[a-z]{4,}", abs_t.lower()):
+            if w not in _STOP and w not in topic_w:
+                global_w[w] += 1
+    n_cl = max(1, len(member_blobs))
+    n_all = max(1, len(all_blobs))
+    scores: Dict[str, float] = {}
+    for w, c in cluster_w.items():
+        g = global_w.get(w, 1)
+        scores[w] = (c / n_cl) * math.log((n_all + 1) / (g + 1))
+    ranked = sorted(scores.items(), key=lambda kv: -kv[1])
+    arch_hits: List[str] = []
+    for b in member_blobs:
+        arch_hits.extend(re.findall(_METHOD_ARCH_PATTERN, _abstract_text(b) or b, flags=re.IGNORECASE))
+    arch_uniq = list(dict.fromkeys(a.lower() for a in arch_hits))[:3]
+    kw = [w for w, _ in ranked[:4]]
+    parts = []
+    if arch_uniq:
+        parts.append("/".join(arch_uniq))
+    if kw:
+        parts.append(" · ".join(kw[:3]))
+    label = " — ".join(parts) if parts else f"methodology group {cid + 1}"
+    label = label[:110].strip()
+    base = label
+    suffix = 2
+    while label.lower() in used_labels:
+        label = f"{base} (variant {suffix})"[:110]
+        suffix += 1
+    used_labels.add(label.lower())
+    return label
+
+
+def _keyphrase_label(texts: List[str], topic: str = "") -> str:
+    words: List[str] = []
+    for t in texts:
+        words.extend(re.findall(r"[a-z]{4,}", (t or "").lower()))
+    topic_words = set(re.findall(r"[a-z]{4,}", (topic or "").lower()))
+    scored: Counter = Counter()
+    for w in words:
+        if w in _STOP:
+            continue
+        scored[w] += 2 if w in topic_words else 1
+    top = [w for w, _ in scored.most_common(5)]
+    if top:
+        return " / ".join(top)
+    if texts:
+        return (texts[0].split("\n")[0] or "literature cluster")[:72]
+    return "literature cluster"
+
+
+def _methodology_power_mode() -> bool:
+    return os.getenv("ORION_QIPSR_METHODOLOGY_POWER", "true").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
+def _refine_cluster_label_qipsr(cluster_blob: str, base_label: str, cfg: QIPSRConfig) -> str:
+    """Optional QIPSR polish — query is methodology-focused, NOT the user mission topic."""
+    if not _methodology_power_mode() or not cfg.power_mode:
+        return base_label
+    try:
+        from semantic_engine.power_path import power_semantic_analysis
+
+        query = (
+            "What distinct model architecture, algorithm, or experimental methodology "
+            "is described in these paper abstracts?"
+        )
+        out = power_semantic_analysis(query, cluster_blob[:1400], cfg)
+        infl = out.get("hypothesis_influence") or []
+        for row in infl[:3]:
+            txt = str(row.get("text", "")).strip()
+            if len(txt) < 16:
+                continue
+            # Reject labels that are just fragments of the query or too generic
+            low = txt.lower()
+            if "distinct model architecture" in low or low.startswith(query[:40].lower()):
+                continue
+            if low == base_label.lower():
+                continue
+            return txt[:110]
+    except Exception:
+        pass
+    return base_label
+
+
+def _kmeans(vectors: np.ndarray, k: int, max_iter: int = 25) -> Tuple[np.ndarray, np.ndarray]:
+    """Simple k-means; returns (labels[n], centroids[k,d])."""
+    n = vectors.shape[0]
+    if n == 0:
+        return np.array([], dtype=np.int32), np.zeros((0, vectors.shape[1]), dtype=np.float32)
+    k = max(1, min(k, n))
+    if k == 1:
+        return np.zeros(n, dtype=np.int32), vectors.mean(axis=0, keepdims=True)
+
+    rng = np.random.default_rng(42)
+    init_idx = rng.choice(n, size=k, replace=False)
+    centroids = vectors[init_idx].copy()
+    labels = np.zeros(n, dtype=np.int32)
+
+    for _ in range(max_iter):
+        sims = similarity_matrix(vectors, centroids)  # (n, k)
+        new_labels = np.argmax(sims, axis=1).astype(np.int32)
+        if np.array_equal(new_labels, labels):
+            break
+        labels = new_labels
+        for j in range(k):
+            mask = labels == j
+            if mask.any():
+                centroids[j] = vectors[mask].mean(axis=0)
+            else:
+                centroids[j] = vectors[rng.integers(0, n)]
+
+    norms = np.linalg.norm(centroids, axis=1, keepdims=True) + 1e-8
+    centroids = (centroids / norms).astype(np.float32)
+    return labels, centroids
+
+
+def _softmax(x: np.ndarray, temperature: float = 8.0) -> np.ndarray:
+    z = x * temperature
+    z = z - np.max(z)
+    e = np.exp(z)
+    return e / (e.sum() + 1e-12)
+
+
+def analyze_literature_methodologies(
+    topic: str,
+    refs: List[Dict[str, Any]],
+    *,
+    session_analysis: Optional[Dict[str, Any]] = None,
+    cfg: Optional[QIPSRConfig] = None,
+) -> Dict[str, Any]:
+    """
+    Cluster and label methodologies with QIPSR embeddings (not regex rules).
+
+    Returns enriched_refs, clusters, distribution, and gap/novelty brief.
+    """
+    cfg = cfg or get_config()
+    topic = (topic or "").strip()
+    refs = [dict(r) for r in (refs or []) if isinstance(r, dict) and str(r.get("title", "")).strip()]
+
+    if not refs:
+        return {
+            "enriched_refs": [],
+            "clusters": [],
+            "methodology_distribution": {},
+            "gap_novelty_brief": "",
+            "backend": "qipsr_methodology_empty",
+        }
+
+    if not methodology_qipsr_enabled():
+        from evidence_intelligence import enrich_references_batch
+
+        enriched = enrich_references_batch(refs, topic)
+        dist: Dict[str, int] = {}
+        for r in enriched:
+            m = str(r.get("methodology_family", "unknown"))
+            dist[m] = dist.get(m, 0) + 1
+        return {
+            "enriched_refs": enriched,
+            "clusters": [{"label": k, "count": c} for k, c in dist.items()],
+            "methodology_distribution": dist,
+            "gap_novelty_brief": "",
+            "backend": "regex_fallback",
+        }
+
+    preload_embedding_model(cfg)
+    blobs = [_paper_blob(r) for r in refs]
+    max_papers = int(os.getenv("ORION_QIPSR_METHODOLOGY_MAX_PAPERS", "60"))
+    if len(blobs) > max_papers:
+        blobs = blobs[:max_papers]
+        refs = refs[:max_papers]
+
+    vecs = embed_texts_batched(blobs, cfg)
+    if vecs.ndim != 2 or vecs.shape[1] != resolve_embedding_dim(cfg):
+        raise ValueError(
+            f"literature embeddings shape {vecs.shape}, expected (*, {resolve_embedding_dim(cfg)})"
+        )
+    n = vecs.shape[0]
+    k = max(2, min(8, int(round(np.sqrt(n / 2))))) if n >= 4 else 1
+    labels, centroids = _kmeans(vecs, k)
+
+    cluster_members: Dict[int, List[int]] = {i: [] for i in range(k)}
+    for idx, lab in enumerate(labels):
+        cluster_members[int(lab)].append(idx)
+
+    clusters_out: List[Dict[str, Any]] = []
+    cluster_labels: Dict[int, str] = {}
+    cluster_group_ids: Dict[int, str] = {}
+    used_label_names: Set[str] = set()
+
+    for cid, member_idxs in sorted(cluster_members.items()):
+        if not member_idxs:
+            continue
+        member_blobs = [blobs[i] for i in member_idxs]
+        cluster_blob = "\n---\n".join(member_blobs[:5])
+        base_label = _discriminative_cluster_label(member_blobs, blobs, topic, int(cid), used_label_names)
+        label = _refine_cluster_label_qipsr(cluster_blob, base_label, cfg)
+        group_id = f"methodology_group_{cid}"
+        cluster_labels[int(cid)] = label
+        cluster_group_ids[int(cid)] = group_id
+        agg_metrics: List[str] = []
+        agg_datasets: List[str] = []
+        for mb in member_blobs:
+            ev = _extract_paper_evidence_values(mb)
+            agg_metrics.extend(ev.get("reported_metrics") or [])
+            agg_datasets.extend(ev.get("mentioned_datasets") or [])
+        clusters_out.append(
+            {
+                "cluster_id": cid,
+                "methodology_group_id": group_id,
+                "label": label,
+                "count": len(member_idxs),
+                "sample_titles": [str(refs[i].get("title", ""))[:100] for i in member_idxs[:4]],
+                "cluster_metrics": list(dict.fromkeys(agg_metrics))[:8],
+                "cluster_datasets": list(dict.fromkeys(agg_datasets))[:6],
+            }
+        )
+
+    # Assign each paper to k-means cluster; per-paper methodology ≠ group label
+    sims_all = similarity_matrix(vecs, centroids)
+    enriched: List[Dict[str, Any]] = []
+    dist: Dict[str, int] = {}
+    dist_by_group: Dict[str, int] = {}
+
+    for i, ref in enumerate(refs):
+        row = dict(ref)
+        cid = int(labels[i])
+        sim_row = np.atleast_1d(sims_all[i]).astype(np.float64)
+        probs = _softmax(sim_row)
+        conf = float(probs[cid]) if cid < len(probs) else float(np.max(probs))
+        group_label = cluster_labels.get(cid) or f"methodology group {cid + 1}"
+        group_id = cluster_group_ids.get(cid) or f"methodology_group_{cid}"
+        paper_sig = _paper_methodology_signature(blobs[i], group_label, topic)
+        evidence_vals = _extract_paper_evidence_values(blobs[i])
+
+        row["methodology"] = paper_sig
+        row["methodology_family"] = group_label
+        row["methodology_group_id"] = group_id
+        row["methodology_cluster_id"] = cid
+        row["methodology_confidence"] = round(conf, 4)
+        row["methodology_source"] = "qipsr_embedding_cluster"
+        row["method_architectures"] = evidence_vals.get("method_architectures") or []
+        row["reported_metrics"] = evidence_vals.get("reported_metrics") or []
+        row["mentioned_datasets"] = evidence_vals.get("mentioned_datasets") or []
+        sim_val = float(sim_row[cid]) if cid < len(sim_row) else float(sim_row[0])
+        row["methodology_signals"] = [
+            f"group:{group_id}",
+            f"cluster:{cid}",
+            f"sim:{sim_val:.3f}",
+        ]
+        enriched.append(row)
+        dist[paper_sig[:80]] = dist.get(paper_sig[:80], 0) + 1
+        dist_by_group[group_id] = dist_by_group.get(group_id, 0) + 1
+
+    # Sort clusters by size
+    clusters_out.sort(key=lambda c: -c["count"])
+    saturated = [c["label"] for c in clusters_out if c["count"] / max(n, 1) >= 0.28]
+    underrep = [c["label"] for c in clusters_out if c["count"] / max(n, 1) < 0.12]
+
+    brief_lines = [
+        "Quantum NLP literature methodology analysis (QIPSR — abstract-based clusters, unique group labels):",
+        f"- papers_analyzed: {n}",
+        f"- methodology_groups: {len(clusters_out)}",
+    ]
+    for c in clusters_out[:6]:
+        brief_lines.append(f"  • [{c['count']}] {c['label']} (id={c.get('methodology_group_id')})")
+        if c.get("cluster_metrics"):
+            brief_lines.append(f"    metrics: {', '.join(c['cluster_metrics'][:5])}")
+        if c.get("cluster_datasets"):
+            brief_lines.append(f"    datasets: {', '.join(c['cluster_datasets'][:4])}")
+        if c.get("sample_titles"):
+            brief_lines.append(f"    examples: {'; '.join(c['sample_titles'][:2])}")
+    if saturated:
+        brief_lines.append(f"- saturated_methodologies: {', '.join(saturated[:4])}")
+    if underrep:
+        brief_lines.append(f"- underrepresented_methodologies (gap candidates): {', '.join(underrep[:4])}")
+
+    if session_analysis:
+        brief_lines.append(
+            f"- mission_semantic_alignment: {session_analysis.get('semantic_alignment')}"
+        )
+        brief_lines.append(f"- semantic_uncertainty: {session_analysis.get('uncertainty')}")
+        dom = session_analysis.get("dominant_interpretation") or session_analysis.get("dominant_hypothesis")
+        if dom:
+            brief_lines.append(f"- dominant_mission_reading: {str(dom)[:160]}")
+
+    gap_novelty_brief = "\n".join(brief_lines)
+    gap_signals = _compute_gap_signals(topic, vecs, labels, cluster_labels, blobs, cfg)
+
+    return {
+        "enriched_refs": enriched,
+        "clusters": clusters_out,
+        "methodology_distribution": dist_by_group,
+        "methodology_paper_signatures": dist,
+        "gap_novelty_brief": gap_novelty_brief,
+        "gap_signals": gap_signals,
+        "saturated_methodologies": saturated,
+        "underrepresented_methodologies": underrep,
+        "backend": "qipsr_embedding_cluster",
+    }
+
+
+def _compute_gap_signals(
+    topic: str,
+    vecs: np.ndarray,
+    labels: np.ndarray,
+    cluster_labels: Dict[int, str],
+    blobs: List[str],
+    cfg: QIPSRConfig,
+) -> Dict[str, Any]:
+    """Semantic gap hints: clusters weakly aligned to mission vs topic embedding."""
+    topic_vec = embed_texts_batched([topic], cfg)[0]
+    k = int(labels.max()) + 1 if labels.size else 0
+    cluster_scores: List[Dict[str, Any]] = []
+    for cid in range(k):
+        mask = labels == cid
+        if not mask.any():
+            continue
+        centroid = vecs[mask].mean(axis=0)
+        centroid = centroid / (np.linalg.norm(centroid) + 1e-8)
+        to_topic = float(np.clip(np.dot(centroid, topic_vec), -1.0, 1.0))
+        cluster_scores.append(
+            {
+                "cluster_id": cid,
+                "label": cluster_labels.get(cid, f"cluster_{cid}"),
+                "count": int(mask.sum()),
+                "topic_alignment": round(to_topic, 4),
+            }
+        )
+    cluster_scores.sort(key=lambda x: x["topic_alignment"])
+    weak = [c for c in cluster_scores if c["topic_alignment"] < 0.35]
+    strong = [c for c in cluster_scores if c["topic_alignment"] >= 0.55]
+    return {
+        "weakly_aligned_clusters": weak[:4],
+        "strongly_aligned_clusters": strong[-4:],
+        "recommended_gap_focus": [c["label"] for c in weak[:3]],
+    }
+
+
+def enrich_refs_methodology_qipsr(
+    refs: List[Dict[str, Any]],
+    topic: str,
+    session_analysis: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, Any]]:
+    bundle = analyze_literature_methodologies(topic, refs, session_analysis=session_analysis)
+    return list(bundle.get("enriched_refs") or [])
+
+
+def analyze_mission_literature_qipsr(
+    topic: str,
+    literature_summary: str,
+    *,
+    session_analysis: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Power QIPSR on mission + literature for gap/novelty (full semantic read)."""
+    cfg = get_config()
+    ctx = (literature_summary or "")[: int(os.getenv("ORION_QIPSR_GAP_CONTEXT_CHARS", "3500"))]
+    try:
+        if _methodology_power_mode() and cfg.power_mode:
+            from semantic_engine.power_path import power_semantic_analysis
+
+            out = power_semantic_analysis(topic, ctx, cfg)
+            return {
+                "backend": "power_qipsr_gap",
+                "semantic_alignment": out.get("semantic_alignment"),
+                "uncertainty": out.get("uncertainty"),
+                "dominant_interpretation": out.get("selected_interpretation")
+                or (out.get("hypothesis_influence") or [{}])[0].get("text", ""),
+                "hypothesis_influence": (out.get("hypothesis_influence") or [])[:5],
+            }
+    except Exception:
+        pass
+    return {"backend": "skipped", "session_alignment": (session_analysis or {}).get("semantic_alignment")}
+
+
+def build_gap_novelty_qipsr_context(
+    topic: str,
+    refs: List[Dict[str, Any]],
+    *,
+    session_analysis: Optional[Dict[str, Any]] = None,
+    methodology_bundle: Optional[Dict[str, Any]] = None,
+    literature_summary: str = "",
+) -> str:
+    bundle = methodology_bundle or analyze_literature_methodologies(
+        topic, refs, session_analysis=session_analysis
+    )
+    parts = [bundle.get("gap_novelty_brief") or ""]
+    signals = bundle.get("gap_signals") or {}
+    if signals.get("recommended_gap_focus"):
+        parts.append(
+            "QIPSR gap focus (weakly aligned methodology clusters): "
+            + ", ".join(signals["recommended_gap_focus"][:4])
+        )
+    if signals.get("weakly_aligned_clusters"):
+        parts.append("Weak topic-alignment clusters (high gap potential):")
+        for c in signals["weakly_aligned_clusters"][:4]:
+            parts.append(
+                f"  - {c.get('label')} (n={c.get('count')}, alignment={c.get('topic_alignment')})"
+            )
+    lit_q = analyze_mission_literature_qipsr(topic, literature_summary, session_analysis=session_analysis)
+    if lit_q.get("dominant_interpretation"):
+        parts.append(
+            f"Mission–literature QIPSR reading: {str(lit_q.get('dominant_interpretation', ''))[:280]}"
+        )
+    try:
+        from agents.quantum_nlp_service import build_quantum_brief, get_session_analysis
+
+        analysis = session_analysis or get_session_analysis(topic, "")
+        if analysis:
+            parts.append("\nMission QIPSR signal:\n" + build_quantum_brief(analysis, topic)[:1200])
+    except Exception:
+        pass
+    return "\n".join(p for p in parts if p.strip())

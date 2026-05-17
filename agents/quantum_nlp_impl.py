@@ -1,7 +1,17 @@
 from __future__ import annotations
 
 import hashlib
-from typing import Dict, List
+import os
+from typing import Any, Dict, List
+
+
+def _power_mode() -> bool:
+    return os.getenv("ORION_QIPSR_POWER_MODE", "true").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
 
 
 def _stable_vector(text: str, size: int = 8) -> List[float]:
@@ -25,7 +35,7 @@ def _fallback_quantum_score(topic: str, context: str) -> float:
     return max(0.0, min(1.0, (dot + 1.0) / 2.0))
 
 
-def analyze_quantum_semantics(topic: str, context: str) -> Dict[str, float]:
+def _legacy_pennylane_score(topic: str, context: str) -> Dict[str, float]:
     try:
         import pennylane as qml  # type: ignore
         import numpy as np  # type: ignore
@@ -58,6 +68,8 @@ def analyze_quantum_semantics(topic: str, context: str) -> Dict[str, float]:
             "semantic_alignment": round(semantic_alignment, 4),
             "coherence": round(coherence, 4),
             "entanglement_proxy": round(entanglement_proxy, 4),
+            "uncertainty": round(1.0 - semantic_alignment, 4),
+            "backend": "pennylane_legacy",
         }
     except Exception:
         score = _fallback_quantum_score(topic, context)
@@ -65,4 +77,63 @@ def analyze_quantum_semantics(topic: str, context: str) -> Dict[str, float]:
             "semantic_alignment": round(score, 4),
             "coherence": round(score, 4),
             "entanglement_proxy": round(1.0 - score, 4),
+            "uncertainty": round(1.0 - score, 4),
+            "backend": "hash_fallback",
         }
+
+
+def analyze_quantum_semantics(topic: str, context: str) -> Dict[str, float]:
+    """
+    ORION quantum NLP scores.
+
+    Default (power): sentence-transformers + multi-hypothesis QIPSR + light PennyLane.
+    Fallback tiers: ultra_hash → fast_path → legacy PennyLane.
+    """
+    if os.getenv("ORION_QIPSR_ENABLED", "true").strip().lower() not in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }:
+        return _legacy_pennylane_score(topic, context)
+
+    if _power_mode():
+        try:
+            from semantic_engine.power_path import power_semantic_metrics
+
+            return power_semantic_metrics(topic, context)
+        except Exception:
+            pass
+
+    ultra = os.getenv("ORION_QIPSR_ULTRA_FAST", "false").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    if ultra:
+        try:
+            from semantic_engine.ultra_fast import ultra_fast_semantic_metrics
+
+            return ultra_fast_semantic_metrics(topic, context)
+        except Exception:
+            pass
+
+    try:
+        from semantic_engine.fast_path import fast_semantic_metrics
+
+        return fast_semantic_metrics(topic, context)
+    except Exception:
+        return _legacy_pennylane_score(topic, context)
+
+
+def run_quantum_analysis(topic: str, context: str) -> Dict[str, Any]:
+    """Full QIPSR bundle for quantum_nlp agent (cached)."""
+    if _power_mode():
+        from semantic_engine.power_path import power_semantic_analysis
+
+        return power_semantic_analysis(topic, context)
+    from semantic_engine.fast_path import fast_semantic_metrics
+
+    scores = fast_semantic_metrics(topic, context)
+    return dict(scores)

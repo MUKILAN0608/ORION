@@ -85,7 +85,18 @@ def trust_gate_halt_requested(gate: Optional[Dict[str, Any]]) -> bool:
         return False
     if governor_should_halt(gate):
         return True
-    default_halt = "true" if hard_governance_enabled() else "false"
+    try:
+        from vstrict_lite import vstrict_lite_enabled
+
+        from vstrict_lite import precision_governance_mode
+
+        default_halt = (
+            "false"
+            if precision_governance_mode()
+            else ("true" if (hard_governance_enabled() or vstrict_lite_enabled()) else "false")
+        )
+    except ImportError:
+        default_halt = "true" if hard_governance_enabled() else "false"
     env_halt = os.getenv("ORION_HALT_ON_TRUST_GATE_FAILURE", default_halt).strip().lower() in {
         "1",
         "true",

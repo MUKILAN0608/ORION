@@ -128,8 +128,25 @@ def ensure_methodology_on_reference(ref: Dict[str, Any], topic: str = "") -> Dic
 def ensure_all_references_have_methodology(
     refs: List[Dict[str, Any]],
     topic: str = "",
+    session_analysis: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
-    return [ensure_methodology_on_reference(r, topic) for r in (refs or []) if isinstance(r, dict)]
+    rows = [r for r in (refs or []) if isinstance(r, dict)]
+    if not rows:
+        return []
+    try:
+        from semantic_engine.literature_methodology_qipsr import (
+            analyze_literature_methodologies,
+            methodology_qipsr_enabled,
+        )
+
+        if methodology_qipsr_enabled():
+            bundle = analyze_literature_methodologies(topic, rows, session_analysis=session_analysis)
+            enriched = bundle.get("enriched_refs") or []
+            if enriched:
+                return enriched
+    except Exception:
+        pass
+    return [ensure_methodology_on_reference(r, topic) for r in rows]
 
 
 _RL_TITLE_TERMS = (
@@ -743,16 +760,26 @@ def _novelty_class_from_saturation(saturation: float) -> str:
     return "disruptive"
 
 
-def build_literature_intelligence(topic: str, ranked_refs: List[Dict[str, object]]) -> Dict[str, object]:
+def build_literature_intelligence(
+    topic: str,
+    ranked_refs: List[Dict[str, object]],
+    methodology_bundle: Optional[Dict[str, Any]] = None,
+) -> Dict[str, object]:
     from evidence_intelligence import build_evidence_intelligence_bundle
 
     evidence = build_evidence_intelligence_bundle(topic, ranked_refs)
     refs = evidence.get("enriched_references") or ranked_refs or []
+    qipsr_clusters: List[Dict[str, Any]] = []
+    if methodology_bundle:
+        qipsr_clusters = list(methodology_bundle.get("clusters") or [])
     method_counts: Dict[str, int] = {}
+    if methodology_bundle and methodology_bundle.get("methodology_distribution"):
+        method_counts = dict(methodology_bundle["methodology_distribution"])
     year_hist: Dict[str, int] = {}
     for ref in refs:
-        method = str(ref.get("methodology") or ref.get("methodology_family") or "unspecified")
-        method_counts[method] = method_counts.get(method, 0) + 1
+        if not method_counts:
+            method = str(ref.get("methodology") or ref.get("methodology_family") or "unspecified")
+            method_counts[method] = method_counts.get(method, 0) + 1
         y = str(ref.get("year", "") or "").strip()
         if y.isdigit():
             year_hist[y] = year_hist.get(y, 0) + 1
@@ -761,8 +788,21 @@ def build_literature_intelligence(topic: str, ranked_refs: List[Dict[str, object
     saturation = round(min(1.0, sum(c for _, c in dominant) / total), 3)
     novelty_class = _novelty_class_from_saturation(saturation)
 
-    # Lightweight "clustering": methodology buckets
-    clusters = [{"label": k, "count": c} for k, c in sorted(method_counts.items(), key=lambda kv: -kv[1])[:6]]
+    # Methodology groups: QIPSR semantic clusters when available, else count buckets
+    if qipsr_clusters:
+        clusters = [
+            {
+                "label": c.get("label", ""),
+                "count": c.get("count", 0),
+                "cluster_id": c.get("cluster_id"),
+                "methodology_group_id": c.get("methodology_group_id", ""),
+                "metrics": c.get("cluster_metrics", []),
+                "datasets": c.get("cluster_datasets", []),
+            }
+            for c in qipsr_clusters[:8]
+        ]
+    else:
+        clusters = [{"label": k, "count": c} for k, c in sorted(method_counts.items(), key=lambda kv: -kv[1])[:6]]
 
     # Trend line: top years by count
     trend_years = sorted(year_hist.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
@@ -814,6 +854,9 @@ def build_literature_intelligence(topic: str, ranked_refs: List[Dict[str, object
         "mean_credibility": evidence.get("mean_credibility", 0),
         "credible_anchors": evidence.get("credible_anchors", []),
         "benchmark_families_detected": evidence.get("benchmark_families", []),
+        "methodology_qipsr_backend": (methodology_bundle or {}).get("backend", ""),
+        "underrepresented_methodologies": (methodology_bundle or {}).get("underrepresented_methodologies", []),
+        "saturated_methodologies_qipsr": (methodology_bundle or {}).get("saturated_methodologies", []),
     }
 
 

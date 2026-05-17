@@ -158,6 +158,25 @@ def run_specialist_brief(
     max_tokens: int = 280,
     model_name: str = "gemini-1.5-flash",
 ) -> str:
+    # Quantum NLP agent → full QIPSR power brief (reuses session analysis when primed)
+    if "quantum" in (agent_name or "").lower() and "nlp" in (agent_name or "").lower():
+        try:
+            from agents.quantum_nlp_service import (
+                get_session_analysis,
+                run_quantum_nlp_agent,
+                skip_quantum_llm_agent,
+                trim_context_for_quantum,
+            )
+
+            if skip_quantum_llm_agent():
+                from agents.quantum_nlp_service import build_quantum_brief
+
+                analysis = get_session_analysis(topic, trim_context_for_quantum(context))
+                return build_quantum_brief(analysis, topic).strip()
+            return run_quantum_nlp_agent(topic, trim_context_for_quantum(context)).strip()
+        except Exception:
+            pass
+
     prompt = f"""
 ROLE:
 You are {agent_name}.

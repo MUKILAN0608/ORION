@@ -41,6 +41,13 @@ def vstrict_enabled() -> bool:
 
 
 def preventive_gate_enabled() -> bool:
+    try:
+        from vstrict_lite import preventive_mode_enabled
+
+        if preventive_mode_enabled():
+            return True
+    except ImportError:
+        pass
     return os.getenv("ORION_ENABLE_PREVENTIVE_GATE", "false").strip().lower() in {
         "1",
         "true",
@@ -121,13 +128,21 @@ def run_preventive_gate(
 
 
 def pipeline_blocked(gate: Optional[Dict[str, Any]]) -> bool:
-    """Block downstream synthesis only when explicitly enabled (vSTRICT / preventive gate)."""
+    """Block downstream synthesis only on critical failures (precision mode)."""
     if not gate:
         return False
-    if preventive_gate_enabled() and vstrict_enabled():
+    try:
+        from vstrict_lite import classify_gate_failures, precision_governance_mode
+
+        crit = list(gate.get("critical_failures") or [])
+        if not crit:
+            crit, _ = classify_gate_failures(gate.get("failures"))
+        if precision_governance_mode():
+            return len(crit) > 0
         if not gate.get("all_passed", True):
             return True
-        if critical_failures(gate.get("failures")):
+    except ImportError:
+        if preventive_gate_enabled() and not gate.get("all_passed", True):
             return True
     return governor_should_halt(gate)
 
@@ -226,13 +241,31 @@ def critical_failures(failures: Optional[List[str]]) -> List[str]:
 
 
 def governor_should_halt(trust_gate: Optional[Dict[str, Any]]) -> bool:
-    """Halt final narrative synthesis only when trust-gate env flags are on (not preventive gate)."""
+    """Halt synthesis only on critical ontology corruption (precision mode default)."""
     if not trust_gate:
         return False
-    fails = critical_failures(trust_gate.get("failures"))
+    try:
+        from vstrict_lite import classify_gate_failures, precision_governance_mode
+
+        if precision_governance_mode():
+            crit, _ = classify_gate_failures(trust_gate.get("failures"))
+            if not crit:
+                return False
+            fails = crit
+        else:
+            fails = critical_failures(trust_gate.get("failures"))
+    except ImportError:
+        fails = critical_failures(trust_gate.get("failures"))
     if not fails:
         return False
-    default_halt = "false"
+    try:
+        from vstrict_lite import vstrict_lite_enabled
+
+        default_halt = "false" if __import__("vstrict_lite").precision_governance_mode() else (
+            "true" if vstrict_lite_enabled() else "false"
+        )
+    except ImportError:
+        default_halt = "false"
     return os.getenv("ORION_HALT_ON_TRUST_GATE_FAILURE", default_halt).strip().lower() in {
         "1",
         "true",
