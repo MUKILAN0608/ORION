@@ -425,3 +425,78 @@ table.data-table a {
   color: var(--muted);
   font-style: italic;
 }
+
+.distributed-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.distributed-panel h3 {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.distributed-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.dist-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.5rem 0.85rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 100px;
+}
+
+.dist-pill.ok {
+  border-color: var(--success);
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.15);
+}
+
+.dist-label {
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.dist-value {
+  font-size: 0.9rem;
+  font-family: var(--mono);
+}
+
+.dist-workflow {
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.dist-workflow code {
+  color: var(--accent);
+}
+
+.dist-error {
+  margin: 0 0 0.6rem;
+  font-size: 0.85rem;
+  color: var(--warn);
+}
+
+.dist-events {
+  margin: 0.6rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  max-height: 140px;
+  overflow-y: auto;
+}

@@ -37,3 +37,25 @@ export async function checkHealth(): Promise<boolean> {
     return false;
   }
 }
+
+/** Live MCP workflow events (WebSocket). */
+export function connectWorkflowStream(
+  workflowId: string,
+  onMessage: (data: Record<string, unknown>) => void,
+  onError?: (err: Event) => void
+): WebSocket {
+  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  const host = API_BASE
+    ? new URL(API_BASE, window.location.origin).host
+    : window.location.host;
+  const ws = new WebSocket(`${proto}//${host}/api/distributed/ws/${workflowId}`);
+  ws.onmessage = (ev) => {
+    try {
+      onMessage(JSON.parse(ev.data) as Record<string, unknown>);
+    } catch {
+      onMessage({ raw: ev.data });
+    }
+  };
+  if (onError) ws.onerror = onError;
+  return ws;
+}

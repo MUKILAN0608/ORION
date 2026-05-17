@@ -38,6 +38,7 @@ py2neo
 beautifulsoup4
 playwright
 kafka-python
+aiokafka>=0.10.0
 pyspark
 psutil
 plotly

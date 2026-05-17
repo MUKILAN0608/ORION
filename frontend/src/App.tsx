@@ -6,6 +6,7 @@ import { MetricsRow } from "./components/MetricsRow";
 import { ProgressBars } from "./components/ProgressBars";
 import { ResultTabs } from "./components/ResultTabs";
 import { JsonBlock } from "./components/JsonBlock";
+import { DistributedPanel } from "./components/DistributedPanel";
 
 export default function App() {
   const [topic, setTopic] = useState("");
@@ -71,6 +72,9 @@ export default function App() {
   const bench = result?.benchmark_intelligence;
   const baselineCount = bench?.mandatory_baselines?.length ?? 0;
   const satF = Number(saturation ?? 0) || 0;
+  const workflowId =
+    (result as { distributed?: { workflow_id?: string } } | null)?.distributed
+      ?.workflow_id ?? null;
 
   return (
     <div className="app-shell">
@@ -87,6 +91,8 @@ export default function App() {
           Outputs refresh only after each run; nothing here is a fixed demo narrative.
         </p>
       </header>
+
+      <DistributedPanel workflowId={workflowId} running={loading} />
 
       <section className="panel">
         <h2>Controls</h2>

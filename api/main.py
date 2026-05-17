@@ -25,8 +25,11 @@ try:
 except Exception:
     pass
 
+from api.distributed_routes import router as distributed_router
+from api.mcp_routes import router as mcp_router
 from api.schemas import VNextRunRequest, VNextRunResponse
 from api.semantic_routes import router as semantic_router
+from orion_distributed_core.bootstrap import shutdown_distributed, startup_distributed
 from orion_vnext_system import run_orion_vnext
 
 
@@ -40,6 +43,8 @@ app = FastAPI(
     description="ORION vNext + quantum-inspired probabilistic semantic reasoning (QIPSR).",
 )
 app.include_router(semantic_router)
+app.include_router(distributed_router)
+app.include_router(mcp_router)
 
 
 @app.on_event("startup")
@@ -53,6 +58,12 @@ async def _preload_qipsr() -> None:
             logging.getLogger("orion.qipsr").info("QIPSR embedding model preloaded")
     except Exception:
         pass
+    await startup_distributed()
+
+
+@app.on_event("shutdown")
+async def _shutdown_distributed() -> None:
+    await shutdown_distributed()
 
 _cors_origins = os.getenv(
     "ORION_CORS_ORIGINS",
@@ -78,9 +89,17 @@ async def health() -> Dict[str, str]:
 
 @app.get("/api/config")
 async def config() -> Dict[str, Any]:
+    from orion_distributed_core.config import get_config
+
+    cfg = get_config()
     return {
         "agent_modes": ["hybrid", "normal", "powerful"],
         "default_strict_domain_lock": True,
+        "distributed": {
+            "enabled": cfg.enabled,
+            "kafka": cfg.kafka_use_kafka,
+            "websocket": cfg.enable_websocket,
+        },
     }
 
 

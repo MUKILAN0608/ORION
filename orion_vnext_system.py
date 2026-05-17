@@ -591,6 +591,7 @@ Views:
         selected_domains: Optional[List[str]] = None,
         constraints: str = "",
         goals: str = "",
+        distributed_session: Optional[Any] = None,
     ) -> Dict[str, Any]:
         t0_total = time.perf_counter()
         state = OrionVNextState(
@@ -605,10 +606,14 @@ Views:
         if not state.goals.strip():
             state.goals = _derive_objective(topic, constraints)
         logger.info("Starting ORION vNext optimized pipeline | topic=%s | mode=%s", topic, agent_mode)
+        if distributed_session is not None:
+            await distributed_session.on_start()
         await self._run_blocking(preload_quantum_nlp)
 
         t = time.perf_counter()
         state.mission = self._mission(topic, strict_domain_lock, selected_domains, constraints, goals)
+        if distributed_session is not None:
+            await distributed_session.on_stage("mission", {"mission_preview": (state.mission or "")[:300]})
         state.domain_requirements = build_domain_requirements_brief(topic)
         state.combined_constraints_profile = build_combined_constraints_profile(
             constraints_text=constraints,
@@ -647,6 +652,8 @@ Views:
             state.memory_context = purge_cross_domain_memory(
                 state.memory_context, state.ontology_lock
             )
+        if distributed_session is not None and state.memory_context:
+            await distributed_session.on_memory(state.memory_context)
 
         api_t = time.perf_counter()
 
@@ -733,6 +740,12 @@ Views:
 
         qctx = trim_context_for_quantum(state.memory_context, state.web_intelligence)
         analysis = await self._run_blocking(prime_session_analysis, topic, qctx)
+        if distributed_session is not None:
+            await distributed_session.on_qipsr(analysis if isinstance(analysis, dict) else {"analysis": analysis})
+            await distributed_session.on_literature(
+                state.literature_references or [],
+                state.ranked_references or [],
+            )
 
         from agents.quantum_nlp_service import enrich_literature_methodologies
 
@@ -1023,6 +1036,8 @@ Views:
             topic=topic,
             literature_intelligence=state.literature_intelligence,
         )
+        if distributed_session is not None and state.novelty_validation:
+            await distributed_session.on_novelty(state.novelty_validation)
         self._log_step(5, "gap_and_novelty", t)
 
         domain_context = self._trim_text(
@@ -1452,6 +1467,8 @@ Report:
             "ontology_alignment_summary": ontology_alignment_summary,
         }
         result_payload["research_proposal_markdown"] = build_research_proposal_markdown(result_payload)
+        if distributed_session is not None:
+            await distributed_session.on_complete(result_payload)
         return result_payload
 
 
@@ -1497,15 +1514,30 @@ async def run_orion_vnext(
     cache_off = os.getenv("ORION_DISABLE_VNEXT_CACHE", "false").strip().lower() in {"1", "true", "yes", "on"}
     cache_key = f"{topic}|{agent_mode}|{strict_domain_lock}|{selected_domains}|{constraints}|{goals}"
     system = OrionVNextSystem()
-    result = await system.run(
-        topic=topic,
-        user_id=user_id,
-        strict_domain_lock=strict_domain_lock,
-        agent_mode=agent_mode,
-        selected_domains=selected_domains or [],
-        constraints=constraints,
-        goals=goals,
-    )
+    distributed_session = None
+    try:
+        from orion_distributed_core.config import get_config
+        from orion_distributed_core.integrations.vnext.bridge import VNextDistributedSession
+
+        if get_config().enabled:
+            distributed_session = VNextDistributedSession(topic, user_id)
+    except Exception as exc:
+        logger.warning("Distributed session not started: %s", exc)
+    try:
+        result = await system.run(
+            topic=topic,
+            user_id=user_id,
+            strict_domain_lock=strict_domain_lock,
+            agent_mode=agent_mode,
+            selected_domains=selected_domains or [],
+            constraints=constraints,
+            goals=goals,
+            distributed_session=distributed_session,
+        )
+    except Exception as exc:
+        if distributed_session is not None:
+            await distributed_session.on_error(str(exc))
+        raise
     try:
         if not cache_off and cache_key in _SUMMARY_CACHE:
             result["executive_summary"] = _SUMMARY_CACHE[cache_key]
