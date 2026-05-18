@@ -39,6 +39,8 @@ beautifulsoup4
 playwright
 kafka-python
 aiokafka>=0.10.0
+# Optional: ChromaDB persistent layer for ORION semantic memory (ORION_SEMMEM_CHROMA=true)
+chromadb>=0.5.0
 # Optional distributed swarm workers (enable via ORION_SWARM_USE_CELERY / ORION_SWARM_USE_RAY)
 celery>=5.3.0
 ray>=2.9.0

@@ -761,6 +761,19 @@ Views:
                 state.literature_references or [],
                 state.ranked_references or [],
             )
+        try:
+            from orion_semantic_memory.integration import augment_vnext_memory_context
+
+            wf = getattr(distributed_session, "workflow_id", "") if distributed_session is not None else ""
+            state.memory_context = await augment_vnext_memory_context(
+                existing=state.memory_context or "",
+                topic=topic,
+                user_id=user_id or "",
+                workflow_id=wf,
+                qipsr_analysis=analysis if isinstance(analysis, dict) else {},
+            )
+        except Exception:
+            pass
 
         from agents.quantum_nlp_service import enrich_literature_methodologies
 
@@ -1491,6 +1504,23 @@ Report:
             state.gap_dossier,
             user_id,
         )
+        try:
+            from orion_semantic_memory.integration import record_vnext_episode
+
+            if distributed_session is not None:
+                await record_vnext_episode(
+                    workflow_id=distributed_session.workflow_id,
+                    user_id=user_id or "",
+                    topic=topic,
+                    literature_summary=str(literature)[:12000],
+                    gap_dossier=state.gap_dossier or "",
+                    plan_excerpt=str(state.plan or "")[:12000],
+                    ontology_registry_key=str((state.ontology_lock or {}).get("registry_key", "")),
+                    qipsr_analysis=analysis if isinstance(analysis, dict) else {},
+                    profiling_stages=self._profile.get("stage_seconds"),
+                )
+        except Exception:
+            pass
         self._log_step(12, "memory_store", t)
         self._capture_system_metrics()
         self._profile["stage_seconds"]["total"] = round(time.perf_counter() - t0_total, 4)

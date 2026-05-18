@@ -175,4 +175,81 @@ def _register_orion_defaults(reg: OrionToolRegistry) -> None:
         "Decompose research mission into distributed swarm subtasks",
         _swarm_decompose,
     )
+
+    async def _adsm_episode(args: Dict[str, Any]) -> Dict[str, Any]:
+        from orion_semantic_memory.integration import get_semantic_memory_engine
+
+        eng = get_semantic_memory_engine()
+        if eng is None:
+            return {"ok": False, "reason": "semantic_memory_disabled"}
+        eid = await eng.record_episode(
+            workflow_id=str(args.get("workflow_id", "mcp-workflow")),
+            user_id=str(args.get("user_id", "")),
+            topic=str(args.get("topic", "")),
+            literature_summary=str(args.get("literature_summary", "")),
+            gap_dossier=str(args.get("gap_dossier", "")),
+            plan_excerpt=str(args.get("plan_excerpt", "")),
+            ontology_registry_key=str(args.get("ontology_registry_key", "")),
+            qipsr_analysis=args.get("qipsr_analysis") or {},
+            extra_payload=args.get("extra") or {},
+        )
+        return {"ok": True, "episode_id": eid}
+
+    async def _adsm_replay_load(args: Dict[str, Any]) -> Dict[str, Any]:
+        from orion_semantic_memory.integration import get_semantic_memory_engine
+
+        eng = get_semantic_memory_engine()
+        if eng is None:
+            return {"snapshot": None, "reason": "semantic_memory_disabled"}
+        snap = await eng.load_replay(str(args.get("snapshot_id", "")))
+        return {"snapshot": snap}
+
+    async def _adsm_graph_neighbors(args: Dict[str, Any]) -> Dict[str, Any]:
+        from orion_semantic_memory.integration import get_semantic_memory_engine
+
+        eng = get_semantic_memory_engine()
+        if eng is None:
+            return {"neighbors": []}
+        n = await eng.temporal_neighbors(str(args.get("node_id", "")), limit=int(args.get("limit", 8)))
+        return {"neighbors": n}
+
+    reg.register(
+        "orion.memory.episode_store",
+        "Persist hierarchical episodic semantic memory (L0/L1/L2) for a workflow",
+        _adsm_episode,
+        input_schema={
+            "type": "object",
+            "properties": {
+                "workflow_id": {"type": "string"},
+                "user_id": {"type": "string"},
+                "topic": {"type": "string"},
+                "literature_summary": {"type": "string"},
+                "gap_dossier": {"type": "string"},
+                "plan_excerpt": {"type": "string"},
+                "ontology_registry_key": {"type": "string"},
+                "qipsr_analysis": {"type": "object"},
+            },
+            "required": ["workflow_id", "topic"],
+        },
+    )
+    reg.register(
+        "orion.memory.replay_load",
+        "Load a replayable semantic memory snapshot by id",
+        _adsm_replay_load,
+        input_schema={
+            "type": "object",
+            "properties": {"snapshot_id": {"type": "string"}},
+            "required": ["snapshot_id"],
+        },
+    )
+    reg.register(
+        "orion.memory.temporal_neighbors",
+        "Query temporal memory graph neighbors (NetworkX + optional Neo4j)",
+        _adsm_graph_neighbors,
+        input_schema={
+            "type": "object",
+            "properties": {"node_id": {"type": "string"}, "limit": {"type": "integer"}},
+            "required": ["node_id"],
+        },
+    )
     logger.info("Registered %s MCP tools", len(reg.list_tools()))

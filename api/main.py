@@ -26,6 +26,7 @@ except Exception:
     pass
 
 from api.distributed_routes import router as distributed_router
+from api.memory_routes import router as memory_router
 from api.mcp_routes import router as mcp_router
 from api.swarm_routes import router as swarm_router
 from api.schemas import VNextRunRequest, VNextRunResponse
@@ -45,6 +46,7 @@ app = FastAPI(
 )
 app.include_router(semantic_router)
 app.include_router(distributed_router)
+app.include_router(memory_router)
 app.include_router(mcp_router)
 app.include_router(swarm_router)
 
@@ -65,6 +67,12 @@ async def _preload_qipsr() -> None:
 
 @app.on_event("shutdown")
 async def _shutdown_distributed() -> None:
+    try:
+        from orion_semantic_memory.integration import shutdown_semantic_memory_engine
+
+        await shutdown_semantic_memory_engine()
+    except Exception:
+        pass
     await shutdown_distributed()
 
 _cors_origins = os.getenv(

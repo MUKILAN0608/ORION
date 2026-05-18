@@ -366,3 +366,47 @@ def retrieve_context(topic: str, top_k: int = 3, user_id: Optional[str] = None, 
 	except Exception as exc:
 		logger.warning("Memory retrieval failed: %s", exc)
 		return ""
+
+
+def embed_memory_text(text: str) -> List[float]:
+	"""Public embedding hook for ORION semantic memory episodes (same space as cycles)."""
+	return _embed_text(text)
+
+
+def upsert_semantic_memory_vector(
+	vector_id: str,
+	text_for_embedding: str,
+	metadata: Dict[str, Any],
+	user_id: Optional[str] = None,
+	*,
+	topic_for_scope: Optional[str] = None,
+) -> bool:
+	"""
+	Upsert a semantic-memory episode vector into the same Pinecone index as research cycles.
+
+	Metadata is merged with domain_tag / topic_scope so retrieve_context filters remain consistent.
+	"""
+	index = _get_index()
+	if index is None:
+		return False
+	anchor = (topic_for_scope or metadata.get("topic") or "").strip()
+	if not anchor:
+		anchor = str(metadata.get("topic", ""))[:200]
+	namespace = _resolve_namespace(user_id)
+	try:
+		vector = _embed_text(text_for_embedding)
+		meta = dict(metadata or {})
+		meta.setdefault("memory_kind", "orion_semantic_episode")
+		if anchor:
+			meta.setdefault("domain_tag", _resolve_domain_tag(anchor))
+			meta.setdefault("topic_scope", _resolve_topic_scope(anchor))
+		# Pinecone metadata size limits — trim large values
+		for k in list(meta.keys()):
+			v = meta[k]
+			if isinstance(v, str) and len(v) > 36000:
+				meta[k] = v[:35997] + "..."
+		index.upsert(vectors=[{"id": vector_id[:512], "values": vector, "metadata": meta}], namespace=namespace)
+		return True
+	except Exception as exc:
+		logger.warning("Semantic memory upsert failed: %s", exc)
+		return False

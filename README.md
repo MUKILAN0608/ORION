@@ -55,8 +55,9 @@ Recent major additions to the codebase:
 | **React frontend** | vNext runs, results tabs, **Swarm panel**, **Distributed/MCP panel**, live health polling |
 | **FastAPI server** | `/semantic/*`, `/api/swarm/*`, `/api/distributed/*`, `/api/mcp`, vNext run endpoint |
 | **Docker full stack** | Backend + frontend (nginx) + Kafka + Kafka UI via `docker-compose.yml` |
+| **Distributed semantic memory (ADSM)** | Episodic + temporal graph + hierarchical layers + replay — Redis, Pinecone, FAISS, optional Chroma/Neo4j, Kafka `orion.semantic.memory.events` |
 
-> Deep dive: [semantic_engine/README.md](semantic_engine/README.md) · [orion_distributed_core/README.md](orion_distributed_core/README.md)
+> Deep dive: [semantic_engine/README.md](semantic_engine/README.md) · [orion_distributed_core/README.md](orion_distributed_core/README.md) · `orion_semantic_memory/` (ADSM package)
 
 ---
 
@@ -68,17 +69,18 @@ Recent major additions to the codebase:
 4. [Semantic layer (QIPSR + collapse)](#4-semantic-layer-qipsr--collapse)
 5. [Governance tiers](#5-governance-tiers)
 6. [Distributed & swarm intelligence](#6-distributed--swarm-intelligence)
-7. [Trust, literature, and domain safety](#7-trust-literature-and-domain-safety)
-8. [Outputs and artifacts](#8-outputs-and-artifacts)
-9. [HTTP API & frontend](#9-http-api--frontend)
-10. [Streamlit (legacy UI)](#10-streamlit-legacy-ui)
-11. [Project structure](#11-project-structure)
-12. [Environment variables](#12-environment-variables)
-13. [Setup and run](#13-setup-and-run)
-14. [Tests](#14-tests)
-15. [Known issues](#15-known-issues)
-16. [Security](#16-security)
-17. [License](#17-license)
+7. [Distributed semantic memory (ADSM)](#7-distributed-semantic-memory-adsm)
+8. [Trust, literature, and domain safety](#8-trust-literature-and-domain-safety)
+9. [Outputs and artifacts](#9-outputs-and-artifacts)
+10. [HTTP API & frontend](#10-http-api--frontend)
+11. [Streamlit (legacy UI)](#11-streamlit-legacy-ui)
+12. [Project structure](#12-project-structure)
+13. [Environment variables](#13-environment-variables)
+14. [Setup and run](#14-setup-and-run)
+15. [Tests](#15-tests)
+16. [Known issues](#16-known-issues)
+17. [Security](#17-security)
+18. [License](#18-license)
 
 ---
 
@@ -122,6 +124,7 @@ Recent major additions to the codebase:
 | **FastAPI routes** | ✅ | `api/main.py`, `semantic_routes.py`, `swarm_routes.py`, `distributed_routes.py`, `mcp_routes.py` |
 | **React UI** | ✅ | `frontend/` — SwarmPanel, DistributedPanel, ResultTabs |
 | **Docker stack** | ✅ | `docker-compose.yml`, `scripts/docker-up.sh` |
+| **Distributed semantic memory (ADSM)** | ✅ | `orion_semantic_memory/` — episodic, temporal graph, replay, swarm shared state |
 
 ---
 
@@ -142,11 +145,18 @@ Recent major additions to the codebase:
 │  Literature → QIPSR → vSTRICT collapse → governance → agents     │
 └──────────────┬──────────────────────────────────────────────────┘
                │
-     ┌─────────┴─────────┬─────────────────────┐
-     ▼                   ▼                     ▼
- semantic_engine/   governance stack      orion_distributed_core/
- (QIPSR)            (strong/zero-flaw)    (MCP, Kafka, swarm)
+     ┌─────────┴─────────┬─────────────────────┬──────────────────┐
+     ▼                   ▼                     ▼                  ▼
+ semantic_engine/   governance stack      orion_distributed_core/  orion_semantic_memory/
+ (QIPSR)            (strong/zero-flaw)    (MCP, Kafka, swarm)      (ADSM: Redis, Pinecone, …)
 ```
+
+**Two memory layers (complementary):**
+
+| Layer | Package | Role |
+|-------|---------|------|
+| **Long-term vector memory** | `memmory/vector_store.py` (Pinecone) | Past research cycles — topic-scoped `retrieve_context` / `store_research_cycle` |
+| **Distributed semantic memory (ADSM)** | `orion_semantic_memory/` | Per-workflow **episodes**, **temporal graph**, **L0/L1/L2** compression, **replay** snapshots, **swarm shared** state |
 
 ### Execution paths
 
@@ -166,9 +176,9 @@ For **current product behavior**, treat **Path A or B** as canonical.
 High-level order inside `OrionVNextSystem.run()`:
 
 1. **Mission and routing** — Mission text, domain requirements, task decomposition, RL necessity detection, domain relevance filter, **ontology lock** (`vstrict_lite.lock_ontology`).
-2. **Memory and web** — Vector retrieve (Pinecone), Semantic Scholar brief, parallel evidence bundle.
+2. **Memory and web** — Pinecone `retrieve_context` → optional **ADSM augment** (Redis/Chroma auxiliary context when `ORION_SEMANTIC_MEMORY_ENABLED=true`); Semantic Scholar brief; parallel evidence bundle.
 3. **Ranking and intelligence** — Literature ranking, RL literature gate, literature intelligence, benchmark intelligence, failure diagnostics.
-4. **Semantic layer** — `analyze_quantum_semantics` (QIPSR) → **`stable_ontology_collapse`** → strong/zero-flaw envelope → alignment warnings → semantic/graph specialists → optional debate/consensus.
+4. **Semantic layer** — `analyze_quantum_semantics` (QIPSR) → **ADSM context merge** (post-QIPSR) → **`stable_ontology_collapse`** → strong/zero-flaw envelope → alignment warnings → semantic/graph specialists → optional debate/consensus.
 5. **QIPSR literature methodology** — Embedding clusters for gap/novelty (when `ORION_QIPSR_METHODOLOGY=true`).
 6. **Goal and literature summary** — `understand_goal`, `fetch_and_summarize`.
 7. **Gap and novelty** — `find_gap`, `evaluate_novelty`, novelty validation.
@@ -178,9 +188,9 @@ High-level order inside `OrionVNextSystem.run()`:
 11. **Execution gate** — Optional halt on thin literature (`ORION_HALT_ON_GATE_FAILURE`).
 12. **Report** — `generate_report` → research governor → optional self-critique.
 13. **Publication agents** — publication_readiness, scopus, research_impact.
-14. **Store and return** — Pinecone cycle store, profiling, `research_proposal_markdown`, distributed workflow ID.
+14. **Store and return** — Pinecone `store_research_cycle` + **ADSM `record_episode`** (hierarchical layers, temporal graph, Kafka events, replay snapshot); profiling; `research_proposal_markdown`; distributed workflow ID.
 
-**Optional:** Swarm evidence pass when `ORION_SWARM_AUTO_ON_VNEXT=true`.
+**Optional:** Swarm evidence pass when `ORION_SWARM_AUTO_ON_VNEXT=true` — swarm results written to **ADSM shared Redis** (`record_swarm_shared`).
 
 `run_orion_vnext()` adds `executive_summary` and `structured_synthesis` (dynamic report).
 
@@ -314,7 +324,94 @@ Hierarchical multi-agent coordination: **Queen → cluster leads → specialists
 
 ---
 
-## 7. Trust, literature, and domain safety
+## 7. Distributed semantic memory (ADSM)
+
+**Package:** `orion_semantic_memory/` — **Advanced Distributed Semantic Memory** extends Pinecone long-term memory with **workflow-scoped**, **multi-store** semantics integrated into MCP, Kafka, swarm, and QIPSR.
+
+### Why use distributed memory?
+
+| Need | How ADSM helps |
+|------|----------------|
+| **Cross-run continuity** | Episodes keyed by `workflow_id` survive beyond one Python process (Redis + Pinecone) |
+| **Semantic continuity** | L0 raw → L1 compressed → L2 ontology pointer; uncertainty-aware compression |
+| **Historical workflow recall** | List/replay episodes and **replay snapshots** per workflow |
+| **Swarm coordination** | Shared swarm evidence blob in Redis linked to parent vNext `workflow_id` |
+| **Observability** | Kafka topic `orion.semantic.memory.events` (`episode`, `graph`, `replay`, `sync`) |
+| **Token-efficient retrieval** | QIPSR `retrieve_from_memory` merges Pinecone + ADSM auxiliary chunks |
+
+ADSM does **not** replace `memmory/vector_store.py` — it **layers on top** for distributed, episodic, and replayable state.
+
+### What gets stored
+
+| Store | When enabled | Contents |
+|-------|----------------|----------|
+| **Redis** | `ORION_REDIS_URL` + `ORION_SEMMEM_REDIS=true` | Episode JSON, workflow episode list (trimmed), tail pointer, swarm shared JSON, replay snapshots |
+| **Pinecone** | `ORION_SEMMEM_PINECONE=true` | L1 compressed episode vectors (`memory_kind: orion_semantic_episode`) |
+| **FAISS (local)** | `ORION_SEMMEM_FAISS=true` | In-process episode vector shard (CPU) |
+| **Chroma** | `ORION_SEMMEM_CHROMA=true` | Optional persistent L1 collection |
+| **Neo4j** | `ORION_SEMMEM_NEO4J=true` | Optional temporal `FOLLOWS` edges between episode nodes |
+| **NetworkX** | Always (in-process) | Temporal graph fallback when Neo4j is off |
+
+### vNext integration points
+
+```
+retrieve_context (Pinecone)
+       ↓
+[optional] augment_vnext_memory_context  ← Redis/Chroma recent L1 for this workflow_id
+       ↓
+QIPSR analyze_quantum_semantics
+       ↓
+[optional] augment again (post-QIPSR uncertainty)
+       ↓
+… pipeline …
+       ↓
+store_research_cycle (Pinecone) + record_vnext_episode (ADSM) + save_replay_snapshot
+```
+
+Requires **`ORION_SEMANTIC_MEMORY_ENABLED=true`** and a **`workflow_id`** from `VNextDistributedSession` (distributed mode on a vNext run).
+
+### HTTP & MCP
+
+| Endpoint / tool | Purpose |
+|-----------------|--------|
+| `GET /api/memory/health` | ADSM readiness, Redis ping, backend flags, metrics |
+| `GET /api/memory/replay/{snapshot_id}` | Load replayable reasoning snapshot |
+| `GET /api/distributed/health` | Includes nested `semantic_memory` block |
+| MCP `orion.memory.episode_store` | Persist episode from tools/agents |
+| MCP `orion.memory.replay_load` | Load snapshot by id |
+| MCP `orion.memory.temporal_neighbors` | Query temporal graph neighbors |
+| MCP `orion.memory_retrieve` | Pinecone long-term context (existing) |
+
+### Enable (`.env`)
+
+```bash
+# Master switch (default false — opt in)
+ORION_SEMANTIC_MEMORY_ENABLED=true
+
+# Recommended with Docker stack
+ORION_REDIS_URL=redis://redis:6379/0          # in compose: often auto via backend service
+ORION_SEMMEM_REDIS=true
+ORION_SEMMEM_PINECONE=true
+ORION_SEMMEM_TOKEN_BUDGET=512
+
+# Optional backends
+# ORION_SEMMEM_CHROMA=true
+# ORION_SEMMEM_NEO4J=true
+# ORION_NEO4J_URI=bolt://localhost:7687
+# ORION_NEO4J_PASSWORD=...
+
+# Host dev with uvicorn (avoid kafka:9092 DNS errors)
+ORION_KAFKA_ENABLED=false
+# ORION_KAFKA_BOOTSTRAP=127.0.0.1:9092       # only if Kafka published on host
+```
+
+### Host dev note
+
+If you run **`uvicorn` on the host** while `.env` has `ORION_KAFKA_ENABLED=true` and `ORION_KAFKA_BOOTSTRAP=kafka:9092`, you may see **name resolution** errors — use `ORION_KAFKA_ENABLED=false` or `127.0.0.1:9092` (see [Known issues](#16-known-issues)).
+
+---
+
+## 8. Trust, literature, and domain safety
 
 | Mechanism | Purpose |
 |-----------|---------|
@@ -337,7 +434,7 @@ Hierarchical multi-agent coordination: **Queen → cluster leads → specialists
 
 ---
 
-## 8. Outputs and artifacts
+## 9. Outputs and artifacts
 
 Key fields from `run_orion_vnext()` / `OrionVNextSystem.run()`:
 
@@ -355,12 +452,13 @@ Key fields from `run_orion_vnext()` / `OrionVNextSystem.run()`:
 | `research_proposal_markdown` | Full structured proposal |
 | `structured_synthesis` | Dynamic markdown report |
 | `distributed.workflow_id` | MCP workflow ID (when distributed on) |
+| `memory_context` | Pinecone history + optional ADSM auxiliary block |
 | `research_pipeline_warnings` | Alignment, halt, compute-saver warnings |
 | `profiling` | Stage timings, API latencies |
 
 ---
 
-## 9. HTTP API & frontend
+## 10. HTTP API & frontend
 
 ### FastAPI (`api/main.py`)
 
@@ -374,6 +472,7 @@ uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
 | QIPSR | `/semantic/*` |
 | Swarm | `/api/swarm/*` |
 | Distributed | `/api/distributed/*` |
+| Semantic memory (ADSM) | `/api/memory/*` |
 | MCP | `/api/mcp` |
 
 OpenAPI docs: http://localhost:8000/docs
@@ -393,7 +492,7 @@ Production build served by nginx in Docker on **port 5173**.
 
 ---
 
-## 10. Streamlit (legacy UI)
+## 11. Streamlit (legacy UI)
 
 ```bash
 streamlit run app.py
@@ -407,7 +506,7 @@ Still supported; **React + Docker** is the recommended path for swarm/MCP visibi
 
 ---
 
-## 11. Project structure
+## 12. Project structure
 
 ```text
 orion/
@@ -415,6 +514,8 @@ orion/
 ├── frontend/                     # React UI (SwarmPanel, DistributedPanel, ResultTabs)
 ├── semantic_engine/              # QIPSR package → semantic_engine/README.md
 ├── orion_distributed_core/       # MCP, Kafka, swarm → orion_distributed_core/README.md
+├── orion_semantic_memory/        # ADSM — episodic, temporal graph, replay, compression
+├── memmory/vector_store.py       # Pinecone long-term research cycles
 ├── orion_vnext_system.py         # ORION vNext async pipeline
 ├── vstrict_lite.py               # Controlled semantic collapse + ontology registry
 ├── strong_scoring_governance.py  # STRONG-tier envelope
@@ -443,7 +544,7 @@ orion/
 
 ---
 
-## 12. Environment variables
+## 13. Environment variables
 
 **Never commit real API keys.** Use a local `.env` (gitignored).
 
@@ -484,6 +585,20 @@ orion/
 | `ORION_SWARM_ENABLED` | `true` | Swarm coordinator |
 | `ORION_SWARM_AUTO_ON_VNEXT` | `false` | Auto swarm in vNext |
 
+### Distributed semantic memory (ADSM)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ORION_SEMANTIC_MEMORY_ENABLED` | `false` | Master ADSM switch |
+| `ORION_SEMMEM_REDIS` | `true` | Redis episodic index + swarm shared state |
+| `ORION_SEMMEM_PINECONE` | `true` | Upsert L1 episode vectors to Pinecone |
+| `ORION_SEMMEM_FAISS` | `true` | Local FAISS episode shard |
+| `ORION_SEMMEM_CHROMA` | `false` | Chroma persistent L1 layer |
+| `ORION_SEMMEM_NEO4J` | `false` | Neo4j temporal graph edges |
+| `ORION_SEMMEM_TOKEN_BUDGET` | `512` | Auxiliary context token budget |
+| `ORION_SEMMEM_MAX_RETRIES` | `3` | Redis I/O retries |
+| `ORION_REDIS_URL` | — | Redis URL (required for full ADSM features) |
+
 ### Literature & gates
 
 | Variable | Description |
@@ -498,7 +613,7 @@ See `.env.example` and module defaults for the full list.
 
 ---
 
-## 13. Setup and run
+## 14. Setup and run
 
 ### Dependencies
 
@@ -560,7 +675,7 @@ bash scripts/docker-fix-frontend-404.sh
 
 ---
 
-## 14. Tests
+## 15. Tests
 
 ```bash
 cd orion && PYTHONPATH=. python3 -m unittest discover -s tests -v
@@ -576,11 +691,12 @@ cd orion && PYTHONPATH=. python3 -m unittest discover -s tests -v
 | `test_precision_stabilization.py` | Mission-native routing |
 | `test_swarm_intelligence.py` | Swarm coordinator, voting |
 | `test_orion_distributed_core.py` | MCP, Kafka bus |
+| `test_semantic_memory_engine.py` | ADSM compression, layers, propagation |
 | `test_literature_intelligence_engine.py` | Literature credibility |
 
 ---
 
-## 15. Known issues
+## 16. Known issues
 
 - **`google-generativeai`** deprecation — migrate to `google.genai` in a future release.
 - **Transformers version** — pin compatible with `sentence-transformers` in production.
@@ -589,17 +705,19 @@ cd orion && PYTHONPATH=. python3 -m unittest discover -s tests -v
 - **docker-compose 1.29** — use `scripts/docker-up.sh` (sets `DOCKER_HOST`, avoids recreate `ContainerConfig` bug).
 - **Frontend stale assets** — run `docker-fix-frontend-404.sh` + hard refresh if `index-*.js` 404.
 - External API rate limits (S2, OpenAlex, Pinecone) affect literature richness; warnings surface in UI.
+- **Kafka on host dev:** `ORION_KAFKA_BOOTSTRAP=kafka:9092` only resolves inside Docker; for local `uvicorn` use `ORION_KAFKA_ENABLED=false` or `127.0.0.1:9092`.
+- **ADSM:** Off by default (`ORION_SEMANTIC_MEMORY_ENABLED=false`); enable explicitly and set `ORION_REDIS_URL` for episodic/replay features.
 
 ---
 
-## 16. Security
+## 17. Security
 
 - **`.env` is gitignored** — never commit API keys, webhook secrets, or Pinecone keys.
 - Rotate any key exposed in chat logs or accidental commits.
 
 ---
 
-## 17. License
+## 18. License
 
 See **[LICENSE](LICENSE)** in the repository root.
 

@@ -71,6 +71,16 @@ class SwarmVNextSession:
             self.swarm_workflow.workflow_id,
             sandbox_context=sandbox_context,
         )
+        try:
+            from orion_semantic_memory.integration import record_swarm_memory_share
+
+            await record_swarm_memory_share(
+                parent_workflow_id=self.vnext.workflow_id,
+                swarm_workflow_id=self.swarm_workflow.workflow_id,
+                swarm_result=result,
+            )
+        except Exception:
+            pass
         await self.vnext.on_stage("swarm_completed", {"confidence": result.get("collaborative_reasoning", {}).get("mean_confidence")})
         return result
 

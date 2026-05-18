@@ -59,7 +59,7 @@ async def distributed_health() -> Dict[str, Any]:
         swarm_agents = len(get_swarm_registry().list_agents())
     except Exception:
         pass
-    return {
+    out: Dict[str, Any] = {
         "status": "ok",
         "distributed_enabled": cfg.enabled,
         "swarm_enabled": getattr(cfg, "swarm_enabled", False),
@@ -74,6 +74,21 @@ async def distributed_health() -> Dict[str, Any]:
         "topics": cfg.topics,
         "dlq_size": len(bus.dlq_snapshot()),
     }
+    try:
+        from orion_semantic_memory.config import get_semantic_memory_config as _sm_cfg
+        from orion_semantic_memory.integration import get_semantic_memory_engine as _sm_eng
+
+        sm_cfg = _sm_cfg()
+        out["semantic_memory"] = {
+            "enabled": sm_cfg.enabled,
+            "schema_version": sm_cfg.schema_version,
+        }
+        eng = _sm_eng()
+        if eng is not None and sm_cfg.enabled:
+            out["semantic_memory"]["health"] = await eng.health_check()
+    except Exception:
+        out["semantic_memory"] = {"enabled": False, "note": "unavailable"}
+    return out
 
 
 @router.post("/workflows/start")

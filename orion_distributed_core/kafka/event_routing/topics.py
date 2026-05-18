@@ -5,6 +5,7 @@ from __future__ import annotations
 SEMANTIC_EVENTS = "orion.semantic.events"
 AGENT_OUTPUTS = "orion.agent.outputs"
 MEMORY_UPDATES = "orion.memory.updates"
+SEMANTIC_MEMORY_EVENTS = "orion.semantic.memory.events"
 GRAPH_EVENTS = "orion.graph.events"
 TELEMETRY = "orion.telemetry"
 PAPER_INGESTION = "orion.paper.ingestion"
@@ -19,6 +20,7 @@ ALL_TOPICS = [
     SEMANTIC_EVENTS,
     AGENT_OUTPUTS,
     MEMORY_UPDATES,
+    SEMANTIC_MEMORY_EVENTS,
     GRAPH_EVENTS,
     TELEMETRY,
     PAPER_INGESTION,
@@ -34,6 +36,10 @@ EVENT_TYPE_ROUTING = {
     "agent.output": AGENT_OUTPUTS,
     "semantic.transition": SEMANTIC_EVENTS,
     "memory.update": MEMORY_UPDATES,
+    "semantic.memory.episode": SEMANTIC_MEMORY_EVENTS,
+    "semantic.memory.graph": SEMANTIC_MEMORY_EVENTS,
+    "semantic.memory.replay": SEMANTIC_MEMORY_EVENTS,
+    "semantic.memory.sync": SEMANTIC_MEMORY_EVENTS,
     "graph.update": GRAPH_EVENTS,
     "telemetry": TELEMETRY,
     "paper.ingestion": PAPER_INGESTION,

@@ -83,6 +83,12 @@ async def startup_distributed() -> None:
         cfg.kafka_bootstrap if cfg.kafka_use_kafka else "local",
         cfg.enable_mcp_server,
     )
+    try:
+        from orion_semantic_memory.sync import register_semantic_memory_subscriber
+
+        await register_semantic_memory_subscriber()
+    except Exception as exc:
+        logger.warning("semantic memory subscriber skipped: %s", exc)
 
 
 async def shutdown_distributed() -> None:

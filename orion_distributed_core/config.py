@@ -47,6 +47,7 @@ class DistributedConfig:
             "orion.semantic.events",
             "orion.agent.outputs",
             "orion.memory.updates",
+            "orion.semantic.memory.events",
             "orion.graph.events",
             "orion.telemetry",
             "orion.paper.ingestion",

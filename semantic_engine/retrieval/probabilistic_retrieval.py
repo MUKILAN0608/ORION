@@ -111,13 +111,21 @@ class ProbabilisticSemanticRetriever:
         topic: str,
         user_id: str = "",
         top_k: int = 10,
+        workflow_id: str = "",
     ) -> Dict[str, Any]:
-        """Optional Pinecone-backed retrieval via ORION vector store."""
+        """Optional Pinecone-backed retrieval via ORION vector store + ADSM auxiliary chunks."""
         try:
             from memmory.vector_store import retrieve_context
 
             ctx = retrieve_context(topic or query, top_k=top_k, user_id=user_id or None)
             docs = [{"id": f"mem{i}", "text": chunk} for i, chunk in enumerate((ctx or "").split("\n\n")) if chunk.strip()]
+            try:
+                from orion_semantic_memory.integration import memory_documents_for_retrieval
+
+                extra = await memory_documents_for_retrieval(query, topic or query, user_id, workflow_id)
+                docs.extend(extra)
+            except Exception:
+                pass
             return await self.process(query, docs)
         except Exception as exc:
             logger.warning("Memory retrieval failed: %s", exc)
