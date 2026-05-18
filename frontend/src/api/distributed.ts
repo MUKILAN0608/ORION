@@ -7,6 +7,8 @@ export type DistributedHealth = {
   mcp_server?: boolean;
   mcp_tools?: number;
   dlq_size?: number;
+  swarm_enabled?: boolean;
+  swarm_agents?: number;
 };
 
 export type McpInfo = {

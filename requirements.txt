@@ -39,6 +39,9 @@ beautifulsoup4
 playwright
 kafka-python
 aiokafka>=0.10.0
+# Optional distributed swarm workers (enable via ORION_SWARM_USE_CELERY / ORION_SWARM_USE_RAY)
+celery>=5.3.0
+ray>=2.9.0
 pyspark
 psutil
 plotly

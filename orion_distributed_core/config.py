@@ -31,6 +31,13 @@ class DistributedConfig:
     max_retries: int = 3
     kafka_consume_topics: List[str] = field(default_factory=list)
     topics: List[str] = field(default_factory=list)
+    # Swarm intelligence
+    swarm_enabled: bool = True
+    swarm_max_parallel: int = 8
+    swarm_max_depth: int = 2
+    swarm_use_celery: bool = False
+    swarm_use_ray: bool = False
+    swarm_auto_on_vnext: bool = False
 
     @classmethod
     def from_env(cls) -> "DistributedConfig":
@@ -46,6 +53,9 @@ class DistributedConfig:
             "orion.novelty.analysis",
             "orion.workflow.execution",
             "orion.quantum_nlp.states",
+            "orion.swarm.coordination",
+            "orion.swarm.tasks",
+            "orion.swarm.votes",
         ]
         consume = os.getenv("ORION_KAFKA_CONSUME_TOPICS", "").strip()
         consume_topics = [t.strip() for t in consume.split(",") if t.strip()] or [
@@ -70,6 +80,12 @@ class DistributedConfig:
             max_retries=int(os.getenv("ORION_KAFKA_MAX_RETRIES", "3")),
             kafka_consume_topics=consume_topics,
             topics=topics,
+            swarm_enabled=_env_bool("ORION_SWARM_ENABLED", "true"),
+            swarm_max_parallel=int(os.getenv("ORION_SWARM_MAX_PARALLEL", "8")),
+            swarm_max_depth=int(os.getenv("ORION_SWARM_MAX_DEPTH", "2")),
+            swarm_use_celery=_env_bool("ORION_SWARM_USE_CELERY"),
+            swarm_use_ray=_env_bool("ORION_SWARM_USE_RAY"),
+            swarm_auto_on_vnext=_env_bool("ORION_SWARM_AUTO_ON_VNEXT"),
         )
 
 

@@ -52,9 +52,18 @@ async def distributed_health() -> Dict[str, Any]:
         mcp_tools = len(get_mcp_server()._tools.list_tools())
     except Exception:
         pass
+    swarm_agents = 0
+    try:
+        from orion_distributed_core.swarm.registry import get_swarm_registry
+
+        swarm_agents = len(get_swarm_registry().list_agents())
+    except Exception:
+        pass
     return {
         "status": "ok",
         "distributed_enabled": cfg.enabled,
+        "swarm_enabled": getattr(cfg, "swarm_enabled", False),
+        "swarm_agents": swarm_agents,
         "kafka_real": cfg.kafka_use_kafka,
         "kafka_backend": backend,
         "kafka_bootstrap": cfg.kafka_bootstrap if cfg.kafka_use_kafka else None,

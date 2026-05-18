@@ -8,6 +8,7 @@ from typing import Optional
 
 from orion_distributed_core.config import get_config
 from orion_distributed_core.integrations.langgraph.bridge import attach_mcp_to_qipsr_graph
+from orion_distributed_core.integrations.swarm_bridge import attach_swarm_to_qipsr_graph
 from orion_distributed_core.kafka.consumers.workflow_consumer import WorkflowEventConsumer
 from orion_distributed_core.kafka.orchestration.event_bus import SemanticEventBus
 from orion_distributed_core.mcp.agents.registry import register_default_agents
@@ -36,6 +37,12 @@ async def startup_distributed() -> None:
     coord = MCPCoordinator(bus=bus)
     register_default_agents(coord)
     attach_mcp_to_qipsr_graph()
+    if cfg.swarm_enabled:
+        attach_swarm_to_qipsr_graph()
+        from orion_distributed_core.swarm.registry import get_swarm_registry
+
+        get_swarm_registry()
+        logger.info("ORION swarm intelligence layer ready")
 
     if cfg.enable_mcp_server:
         mcp = get_mcp_server()

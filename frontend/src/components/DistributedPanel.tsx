@@ -73,6 +73,12 @@ export function DistributedPanel({ workflowId, running }: Props) {
           <span className="dist-label">DLQ</span>
           <span className="dist-value">{health?.dlq_size ?? 0}</span>
         </div>
+        {health?.swarm_enabled && (
+          <div className="dist-pill ok">
+            <span className="dist-label">Swarm</span>
+            <span className="dist-value">{health.swarm_agents ?? 0} agents</span>
+          </div>
+        )}
       </div>
       {workflowId && (
         <p className="dist-workflow">

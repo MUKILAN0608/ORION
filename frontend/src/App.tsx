@@ -7,6 +7,7 @@ import { ProgressBars } from "./components/ProgressBars";
 import { ResultTabs } from "./components/ResultTabs";
 import { JsonBlock } from "./components/JsonBlock";
 import { DistributedPanel } from "./components/DistributedPanel";
+import { SwarmPanel } from "./components/SwarmPanel";
 
 export default function App() {
   const [topic, setTopic] = useState("");
@@ -93,6 +94,7 @@ export default function App() {
       </header>
 
       <DistributedPanel workflowId={workflowId} running={loading} />
+      <SwarmPanel topic={topic} running={loading} result={result} />
 
       <section className="panel">
         <h2>Controls</h2>

@@ -807,11 +807,26 @@ def stabilize_literature_corpus(
 
     filtered = hydrate_ranked_references_metadata(filtered, refs)
 
+    tier_meta: Dict[str, Any] = {}
+    try:
+        from zero_flaw_governance import high_tier_scientific_evidence_engine, zero_flaw_enabled
+
+        if zero_flaw_enabled():
+            filtered, tier_meta = high_tier_scientific_evidence_engine(filtered, strict=strict)
+        else:
+            from strong_scoring_governance import high_tier_evidence_filter, strong_scoring_enabled
+
+            if strong_scoring_enabled():
+                filtered, tier_meta = high_tier_evidence_filter(filtered, strict=strict)
+    except ImportError:
+        pass
+
     return {
         "ranked_refs": filtered,
         "duplicate_resolution": dedupe,
         "methodology_families": family_meta,
         "cross_paper_consistency": consistency,
+        "high_tier_evidence": tier_meta,
         "scoring_mode": "scientific_hierarchy",
         "input_count": len(refs or []),
         "unique_count": len(unique),

@@ -202,6 +202,7 @@ class OrionVNextState:
     ontology_lock: Optional[Dict[str, Any]] = None
     semantic_collapse: Optional[Dict[str, Any]] = None
     preventive_gate: Optional[Dict[str, Any]] = None
+    swarm_evidence: Optional[Dict[str, Any]] = None
     benchmark_lineage_card: Optional[Dict[str, Any]] = None
     trust_gate: Optional[Dict[str, Any]] = None
     ranked_references: Optional[List[Dict[str, object]]] = None
@@ -592,6 +593,7 @@ Views:
         constraints: str = "",
         goals: str = "",
         distributed_session: Optional[Any] = None,
+        swarm_session: Optional[Any] = None,
     ) -> Dict[str, Any]:
         t0_total = time.perf_counter()
         state = OrionVNextState(
@@ -622,6 +624,19 @@ Views:
         state.tasks = self._decompose(topic)
         state.routed_domain_agents = self._strict_domain_route(topic, selected_domains, strict_domain_lock)
         state.routed_domain_agents = enforce_domain_relevance(topic, state.routed_domain_agents, strict_domain_lock)
+        try:
+            from zero_flaw_governance import ontology_pure_domain_router, zero_flaw_enabled
+
+            if zero_flaw_enabled() and state.ontology_lock:
+                route_pure = ontology_pure_domain_router(
+                    topic, state.routed_domain_agents or [], state.ontology_lock
+                )
+                state.routed_domain_agents = route_pure.get("routed_agents") or state.routed_domain_agents
+                state.research_pipeline_warnings.append(
+                    f"routing_purity:{route_pure.get('routing_purity_score', 0)}"
+                )
+        except ImportError:
+            pass
         state.rl_gate = detect_rl_necessity(topic, constraints, goals)
         state.control_gate = detect_control_theory_necessity(topic, constraints, goals)
         from governance_enforcement import mission_ontology_profile
@@ -816,6 +831,22 @@ Views:
             state.ontology_lock or {},
             rl_gate=state.rl_gate,
         )
+        try:
+            from benchmark_lineage import benchmark_lineage_validation_engine
+            from strong_scoring_governance import strong_scoring_enabled
+
+            if strong_scoring_enabled() and state.ontology_lock:
+                lineage = benchmark_lineage_validation_engine(
+                    state.ontology_lock,
+                    state.ranked_references or [],
+                )
+                state.semantic_collapse["benchmark_lineage"] = lineage
+                if state.ontology_lock is not None:
+                    state.ontology_lock["benchmark_lineage_confidence"] = lineage.get(
+                        "benchmark_lineage_confidence"
+                    )
+        except ImportError:
+            pass
         state.semantic_consistency_signal += "\n" + format_collapse_signal(state.semantic_collapse)
         if preventive_mode_enabled():
             state.preventive_gate = preventive_validate(
@@ -844,6 +875,21 @@ Views:
             state.research_pipeline_warnings.append(
                 f"semantic_alignment_low value={alignment:.4f} threshold={thr:.4f} action=reroute_retrieval_or_tighten_topic"
             )
+        state.swarm_evidence = {}
+        if swarm_session is not None:
+            try:
+                await swarm_session.on_mission_locked(
+                    state.ontology_lock or {},
+                    state.semantic_collapse or {},
+                )
+                state.swarm_evidence = await swarm_session.run_swarm_evidence_pass(
+                    qipsr_analysis=analysis if isinstance(analysis, dict) else {},
+                    sandbox_context=state.memory_context or "",
+                )
+            except Exception as exc:
+                logger.warning("Swarm evidence pass skipped: %s", exc)
+                state.research_pipeline_warnings.append(f"swarm_skipped:{exc}")
+
         self._log_step(2, "memory_web_quantum", t)
 
         core_reasoning_ids = [
@@ -1199,6 +1245,20 @@ Views:
             state.plan = await self._run_blocking(create_plan, replan_input, topic)
         formal_ok = rl_req or ctrl_req
         state.plan = self._sanitize_control_formalism(state.plan, formal_ok, topic)
+        try:
+            from zero_flaw_governance import modality_native_benchmark_synthesizer, zero_flaw_enabled
+
+            if zero_flaw_enabled() and state.plan and state.ontology_lock:
+                bench_syn = modality_native_benchmark_synthesizer(
+                    state.plan,
+                    state.ontology_lock,
+                    semantic_collapse=state.semantic_collapse,
+                )
+                state.plan = bench_syn.get("sanitized_text", state.plan)
+                if state.semantic_collapse is not None:
+                    state.semantic_collapse["modality_benchmark_synthesis"] = bench_syn
+        except ImportError:
+            pass
         state.benchmark_intelligence = build_benchmark_intelligence(topic, state.plan)
         state.novelty_validation = validate_novelty_strength(
             state.gap_dossier,
@@ -1215,10 +1275,33 @@ Views:
                 "trust_gate: critical failures — narrative synthesis will halt if ORION_HALT_ON_TRUST_GATE_FAILURE is on"
             )
         try:
-            from scientific_scoring_calibration import evaluate_calibrated_plan
+            from zero_flaw_governance import (
+                calibrated_scientific_scoring_engine,
+                zero_flaw_enabled,
+            )
 
+            scorer = (
+                calibrated_scientific_scoring_engine
+                if zero_flaw_enabled()
+                else None
+            )
+            if scorer is None:
+                from strong_scoring_governance import (
+                    calibrated_governance_scoring_engine,
+                    strong_scoring_enabled,
+                )
+
+                scorer = (
+                    calibrated_governance_scoring_engine
+                    if strong_scoring_enabled()
+                    else None
+                )
+            if scorer is None:
+                from scientific_scoring_calibration import evaluate_calibrated_plan
+
+                scorer = evaluate_calibrated_plan
             state.evaluation = await self._run_cpu_bound(
-                evaluate_calibrated_plan,
+                scorer,
                 state.plan or "",
                 ontology_lock=state.ontology_lock,
                 semantic_collapse=state.semantic_collapse,
@@ -1467,6 +1550,10 @@ Report:
             "ontology_alignment_summary": ontology_alignment_summary,
         }
         result_payload["research_proposal_markdown"] = build_research_proposal_markdown(result_payload)
+        if state.swarm_evidence:
+            result_payload["swarm_evidence"] = state.swarm_evidence
+        if swarm_session is not None and state.swarm_evidence:
+            swarm_session.attach_to_vnext_result(result_payload, state.swarm_evidence)
         if distributed_session is not None:
             await distributed_session.on_complete(result_payload)
         return result_payload
@@ -1515,12 +1602,18 @@ async def run_orion_vnext(
     cache_key = f"{topic}|{agent_mode}|{strict_domain_lock}|{selected_domains}|{constraints}|{goals}"
     system = OrionVNextSystem()
     distributed_session = None
+    swarm_session = None
     try:
         from orion_distributed_core.config import get_config
         from orion_distributed_core.integrations.vnext.bridge import VNextDistributedSession
 
-        if get_config().enabled:
+        cfg = get_config()
+        if cfg.enabled:
             distributed_session = VNextDistributedSession(topic, user_id)
+        if cfg.swarm_enabled and cfg.swarm_auto_on_vnext and distributed_session is not None:
+            from orion_distributed_core.integrations.swarm_bridge import SwarmVNextSession
+
+            swarm_session = SwarmVNextSession(distributed_session)
     except Exception as exc:
         logger.warning("Distributed session not started: %s", exc)
     try:
@@ -1533,6 +1626,7 @@ async def run_orion_vnext(
             constraints=constraints,
             goals=goals,
             distributed_session=distributed_session,
+            swarm_session=swarm_session,
         )
     except Exception as exc:
         if distributed_session is not None:

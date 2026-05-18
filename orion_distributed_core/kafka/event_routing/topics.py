@@ -11,6 +11,9 @@ PAPER_INGESTION = "orion.paper.ingestion"
 NOVELTY_ANALYSIS = "orion.novelty.analysis"
 WORKFLOW_EXECUTION = "orion.workflow.execution"
 QUANTUM_NLP_STATES = "orion.quantum_nlp.states"
+SWARM_COORDINATION = "orion.swarm.coordination"
+SWARM_TASKS = "orion.swarm.tasks"
+SWARM_VOTES = "orion.swarm.votes"
 
 ALL_TOPICS = [
     SEMANTIC_EVENTS,
@@ -22,6 +25,9 @@ ALL_TOPICS = [
     NOVELTY_ANALYSIS,
     WORKFLOW_EXECUTION,
     QUANTUM_NLP_STATES,
+    SWARM_COORDINATION,
+    SWARM_TASKS,
+    SWARM_VOTES,
 ]
 
 EVENT_TYPE_ROUTING = {
@@ -34,4 +40,7 @@ EVENT_TYPE_ROUTING = {
     "novelty.analysis": NOVELTY_ANALYSIS,
     "workflow.execution": WORKFLOW_EXECUTION,
     "quantum_nlp.state": QUANTUM_NLP_STATES,
+    "swarm.coordination": SWARM_COORDINATION,
+    "swarm.task": SWARM_TASKS,
+    "swarm.vote": SWARM_VOTES,
 }

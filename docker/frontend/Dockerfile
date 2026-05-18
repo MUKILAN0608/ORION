@@ -7,7 +7,7 @@ RUN npm ci 2>/dev/null || npm install
 COPY frontend/ ./
 # Same-origin API — nginx proxies /api to backend
 ENV VITE_API_BASE=
-RUN npm run build
+RUN npm run build && test -f dist/index.html && test -d dist/assets
 
 FROM nginx:alpine
 

@@ -27,6 +27,7 @@ except Exception:
 
 from api.distributed_routes import router as distributed_router
 from api.mcp_routes import router as mcp_router
+from api.swarm_routes import router as swarm_router
 from api.schemas import VNextRunRequest, VNextRunResponse
 from api.semantic_routes import router as semantic_router
 from orion_distributed_core.bootstrap import shutdown_distributed, startup_distributed
@@ -45,6 +46,7 @@ app = FastAPI(
 app.include_router(semantic_router)
 app.include_router(distributed_router)
 app.include_router(mcp_router)
+app.include_router(swarm_router)
 
 
 @app.on_event("startup")

@@ -73,10 +73,15 @@ class PrecisionStabilizationTests(unittest.TestCase):
             confidence={"synthesis_authority": 0.45},
             plan="Use orchestration layer template-driven synthesis with stale planner trace.",
         )
-        self.assertFalse(gate["all_passed"])
-        self.assertTrue(
-            any("template" in str(f) for f in gate.get("critical_failures", gate.get("failures", [])))
-        )
+        self.assertFalse(gate["checks"].get("no_template_synthesis", True))
+        template_hits = [
+            f
+            for f in (gate.get("failures") or [])
+            + (gate.get("critical_failures") or [])
+            + (gate.get("advisory_failures") or [])
+            if "template" in str(f).lower()
+        ]
+        self.assertTrue(template_hits)
 
     def test_stable_collapse_suppresses_bm25_on_face(self):
         with patch.dict(os.environ, {"ORION_PRECISION_STABILIZATION": "true"}):

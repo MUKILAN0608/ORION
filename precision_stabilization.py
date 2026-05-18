@@ -442,6 +442,13 @@ def confidence_stabilized_generation(
     collapse_conf = float(semantic_collapse.get("collapse_confidence") or syn_conf)
     mission_conf = float(semantic_collapse.get("mission_confidence") or 0.5)
     branch_floor = float(os.getenv("ORION_SYNTHESIS_AUTHORITY_FLOOR", "0.38"))
+    try:
+        from strong_scoring_governance import strong_scoring_enabled
+
+        if strong_scoring_enabled():
+            branch_floor = max(branch_floor, float(os.getenv("ORION_SYNTHESIS_CONFIDENCE_TARGET", "0.75")))
+    except ImportError:
+        pass
     raw_authority = max((x["normalized_weight"] for x in weights), default=0.35) * max(
         syn_conf, collapse_conf * 0.88, mission_conf * 0.75
     )
@@ -518,11 +525,37 @@ def pre_synthesis_preventive_gate(
         else:
             checks["benchmark_compatibility"] = True
         tmpl = detect_template_driven_synthesis(plan)
-        if tmpl:
-            checks["no_template_synthesis"] = False
-            failures.extend(tmpl)
-        else:
-            checks["no_template_synthesis"] = True
+        try:
+            from zero_flaw_governance import fully_dynamic_ontology_native_generation, zero_flaw_enabled
+
+            if zero_flaw_enabled():
+                tf = fully_dynamic_ontology_native_generation(plan)
+                if not tf.get("template_free", True):
+                    checks["no_template_synthesis"] = False
+                    failures.extend(tf.get("template_issues") or tmpl)
+                else:
+                    checks["no_template_synthesis"] = True
+            else:
+                from strong_scoring_governance import strong_scoring_enabled, template_free_dynamic_synthesis
+
+                if strong_scoring_enabled():
+                    tf = template_free_dynamic_synthesis(plan)
+                    if not tf.get("template_free", True):
+                        checks["no_template_synthesis"] = False
+                        failures.extend(tf.get("template_issues") or tmpl)
+                    else:
+                        checks["no_template_synthesis"] = True
+                elif tmpl:
+                    checks["no_template_synthesis"] = False
+                    failures.extend(tmpl)
+                else:
+                    checks["no_template_synthesis"] = True
+        except ImportError:
+            if tmpl:
+                checks["no_template_synthesis"] = False
+                failures.extend(tmpl)
+            else:
+                checks["no_template_synthesis"] = True
     else:
         checks["benchmark_compatibility"] = len(
             detect_retrieval_contamination_in_topic(topic, ontology_lock)

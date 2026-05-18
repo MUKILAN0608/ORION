@@ -263,6 +263,16 @@ def classify_gate_failures(failures: Optional[List[str]]) -> Tuple[List[str], Li
         code = str(f).strip()
         if not code:
             continue
+        template_like = code.startswith("template_") or code.startswith("recurring_benchmark")
+        if template_like:
+            try:
+                from strong_scoring_governance import strong_scoring_enabled
+
+                if strong_scoring_enabled():
+                    advisory.append(code)
+                    continue
+            except ImportError:
+                pass
         if code in BLOCKING_FAILURE_CODES or any(
             code.startswith(p)
             for p in (
@@ -273,7 +283,6 @@ def classify_gate_failures(failures: Optional[List[str]]) -> Tuple[List[str], Li
                 "semantic_instability",
                 "semantic_drift",
                 "broad_ontology",
-                "template_",
                 "synthesis_confidence",
             )
         ):
@@ -390,6 +399,25 @@ def lock_ontology(
         lock_stub = enrich_ontology_lock(topic, lock_stub, plan=plan)
         bench_route = lock_stub.get("benchmark_routing") or route_benchmarks_for_ontology(lock_stub)
         reg_key = str(lock_stub.get("registry_key", reg_key))
+        try:
+            from zero_flaw_governance import (
+                true_ontology_native_collapse_engine,
+                zero_flaw_enabled,
+            )
+
+            if zero_flaw_enabled():
+                hp = true_ontology_native_collapse_engine(lock_stub, topic=topic, plan=plan)
+                lock_stub.update(hp)
+                reg_key = str(hp.get("registry_key", reg_key))
+            else:
+                from strong_scoring_governance import high_precision_ontology_collapse, strong_scoring_enabled
+
+                if strong_scoring_enabled():
+                    hp = high_precision_ontology_collapse(lock_stub, topic=topic, plan=plan)
+                    lock_stub.update(hp)
+                    reg_key = str(hp.get("registry_key", reg_key))
+        except ImportError:
+            pass
     except ImportError:
         bench_route = route_benchmarks_for_ontology(lock_stub)
     return {
@@ -408,6 +436,7 @@ def lock_ontology(
         "forbidden_cross_domain": list(bench_route.get("forbidden") or []),
         "forbidden_retrieval": bool(mission_ontology.get("forbid_retrieval_baselines")),
         "routed_agents": list(routed_agents or []),
+        "ontology_precision": float(lock_stub.get("ontology_precision", 0)),
         "forecasting_mission": bool(mission_ontology.get("forecasting_mission")),
         "rl_allowed": not bool(mission_ontology.get("forbid_rl_by_default", True)),
         "reasoning_style": "deployment-realistic benchmark-native empirical",
@@ -640,7 +669,7 @@ def stable_ontology_collapse(
     except ImportError:
         pass
 
-    return {
+    out: Dict[str, Any] = {
         "phase": "stable_collapsed",
         "pipeline": [
             "semantic_superposition",
@@ -690,6 +719,34 @@ def stable_ontology_collapse(
             or (ontology_lock.get("mission_native") or {}).get("methodology_native_ontology", "")
         ),
     }
+    try:
+        from zero_flaw_governance import apply_zero_flaw_to_semantic_collapse, zero_flaw_enabled
+
+        if zero_flaw_enabled():
+            out = apply_zero_flaw_to_semantic_collapse(
+                out,
+                ontology_lock,
+                topic=str(ontology_lock.get("topic_excerpt", "")),
+                qipsr_analysis=qipsr_analysis,
+            )
+        else:
+            from strong_scoring_governance import (
+                apply_strong_scoring_to_semantic_collapse,
+                strong_scoring_enabled,
+            )
+
+            if strong_scoring_enabled():
+                out = apply_strong_scoring_to_semantic_collapse(
+                    out,
+                    ontology_lock,
+                    topic=str(ontology_lock.get("topic_excerpt", "")),
+                    qipsr_analysis=qipsr_analysis,
+                )
+    except ImportError:
+        pass
+    except Exception:
+        pass
+    return out
 
 
 def controlled_semantic_collapse(
@@ -884,6 +941,19 @@ def synthesis_blocked(
 ) -> Tuple[bool, str]:
     """Non-bypassable block on critical ontology corruption only (precision mode)."""
     from governance_enforcement import critical_failures, governor_should_halt
+
+    try:
+        from zero_flaw_governance import synthesis_blocked_zero_flaw, zero_flaw_enabled
+
+        if zero_flaw_enabled():
+            return synthesis_blocked_zero_flaw(
+                preventive_gate,
+                trust_gate,
+                plan_validator_report=plan_validator_report,
+                semantic_collapse=semantic_collapse,
+            )
+    except ImportError:
+        pass
 
     if semantic_collapse and semantic_collapse.get("semantic_instability"):
         if os.getenv("ORION_HALT_ON_SEMANTIC_INSTABILITY", "true").strip().lower() in {

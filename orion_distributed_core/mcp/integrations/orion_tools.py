@@ -138,4 +138,41 @@ def _register_orion_defaults(reg: OrionToolRegistry) -> None:
     reg.register("orion.qipsr_analysis", "Quantum-inspired probabilistic semantic reasoning", _qipsr)
     reg.register("orion.vnext_pipeline", "Full ORION vNext autonomous research pipeline", _vnext_run)
     reg.register("orion.memory_retrieve", "Retrieve semantic memory context for topic", _memory_retrieve)
+
+    async def _swarm_start(args: Dict[str, Any]) -> Dict[str, Any]:
+        from orion_distributed_core.swarm.coordinator import get_swarm_coordinator
+
+        topic = str(args.get("topic", ""))
+        coord = get_swarm_coordinator()
+        wf = await coord.start_swarm_workflow(
+            topic,
+            ontology_lock=args.get("ontology_lock") or {},
+            semantic_collapse=args.get("semantic_collapse") or {},
+        )
+        out = {"workflow_id": wf.workflow_id, "phase": wf.phase, "task_count": len(wf.task_ids)}
+        if args.get("execute", True):
+            out["execution"] = await coord.execute_swarm(wf.workflow_id)
+        return out
+
+    async def _swarm_decompose(args: Dict[str, Any]) -> Dict[str, Any]:
+        from orion_distributed_core.swarm.decomposition import SwarmTaskDecomposer
+        import uuid
+
+        topic = str(args.get("topic", ""))
+        wf_id = str(args.get("workflow_id") or f"swarm-{uuid.uuid4()}")
+        tasks = SwarmTaskDecomposer().decompose(
+            wf_id, topic, ontology_lock=args.get("ontology_lock") or {}
+        )
+        return {"workflow_id": wf_id, "tasks": [t.model_dump(mode="json") for t in tasks]}
+
+    reg.register(
+        "orion.swarm.execute",
+        "Start hierarchical swarm workflow with optional full execution",
+        _swarm_start,
+    )
+    reg.register(
+        "orion.swarm.decompose",
+        "Decompose research mission into distributed swarm subtasks",
+        _swarm_decompose,
+    )
     logger.info("Registered %s MCP tools", len(reg.list_tools()))

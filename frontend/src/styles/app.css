@@ -500,3 +500,219 @@ table.data-table a {
   max-height: 140px;
   overflow-y: auto;
 }
+
+/* —— Distributed Swarm Intelligence panel —— */
+.swarm-panel {
+  background: linear-gradient(145deg, var(--surface) 0%, #121820 100%);
+  border: 1px solid var(--border);
+  border-left: 3px solid #8b5cf6;
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem 1.15rem;
+  margin-bottom: 1.25rem;
+}
+
+.swarm-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.swarm-panel h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.swarm-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #a78bfa;
+  box-shadow: 0 0 8px rgba(167, 139, 250, 0.7);
+  display: inline-block;
+}
+
+.swarm-toggle-advantages {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--accent);
+  font-size: 0.8rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.swarm-toggle-advantages:hover {
+  border-color: var(--accent);
+  background: rgba(61, 139, 253, 0.08);
+}
+
+.swarm-advantages {
+  margin-bottom: 1rem;
+  padding: 0.85rem 1rem;
+  background: rgba(139, 92, 246, 0.06);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: 8px;
+}
+
+.swarm-advantages-lead {
+  margin: 0 0 0.85rem;
+  font-size: 0.9rem;
+  color: var(--text);
+  line-height: 1.55;
+}
+
+.swarm-advantages-lead strong {
+  color: #c4b5fd;
+  font-weight: 600;
+}
+
+.swarm-advantage-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.65rem;
+}
+
+@media (min-width: 720px) {
+  .swarm-advantage-list {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.swarm-advantage-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.5rem 0.6rem;
+  background: var(--surface-2);
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+
+.swarm-advantage-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #c4b5fd;
+}
+
+.swarm-advantage-detail {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.swarm-advantages-foot {
+  margin: 0.85rem 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.swarm-advantages-foot code {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: #a5b4fc;
+}
+
+.swarm-status-grid {
+  margin-bottom: 0.65rem;
+}
+
+.swarm-cluster-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+
+.swarm-chip {
+  font-size: 0.72rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.12);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  color: #ddd6fe;
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.swarm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.btn-swarm {
+  background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%);
+  color: #fff;
+  border: none;
+  padding: 0.55rem 1rem;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.btn-swarm:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.btn-swarm:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.swarm-badge {
+  font-size: 0.72rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  background: rgba(52, 211, 153, 0.15);
+  color: var(--success);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+.swarm-result-snippet {
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  background: var(--surface-2);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.swarm-result-label {
+  display: block;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+.swarm-result-meta {
+  font-size: 0.82rem;
+  color: var(--accent);
+}
+
+.swarm-merge-preview {
+  margin: 0.5rem 0 0;
+  font-size: 0.75rem;
+  font-family: var(--mono);
+  color: var(--muted);
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow-y: auto;
+}

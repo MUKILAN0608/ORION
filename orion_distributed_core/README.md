@@ -62,6 +62,27 @@ curl -s -X POST http://localhost:8000/api/mcp \
 | `ORION_OTEL_ENABLED` | `true` | OpenTelemetry init on startup |
 | `ORION_REDIS_STREAMS_ENABLED` | `false` | Optional Redis Streams mirror |
 
+## Distributed Swarm Intelligence
+
+Hierarchical multi-agent coordination (`orion_distributed_core/swarm/`):
+
+- **Queen → cluster leads → specialists** with dynamic spawning
+- **Semantic voting** and collaborative reasoning merge
+- **Kafka topics:** `orion.swarm.coordination`, `orion.swarm.tasks`, `orion.swarm.votes`
+- **Optional workers:** Celery (`ORION_SWARM_USE_CELERY`) and Ray (`ORION_SWARM_USE_RAY`)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ORION_SWARM_ENABLED` | `true` | Master swarm switch |
+| `ORION_SWARM_AUTO_ON_VNEXT` | `false` | Run swarm evidence pass inside vNext |
+| `ORION_SWARM_MAX_PARALLEL` | `8` | Async scheduler concurrency |
+| `ORION_SWARM_USE_CELERY` | `false` | Offload tasks to Celery+Redis |
+| `ORION_SWARM_USE_RAY` | `false` | Offload tasks to Ray cluster |
+
+**API:** `/api/swarm/health`, `/api/swarm/workflows/start`, `/api/swarm/clusters`, `/api/swarm/agents/spawn`
+
+**MCP tools:** `orion.swarm.execute`, `orion.swarm.decompose`
+
 ## Kafka topics
 
 - `orion.semantic.events`
@@ -73,6 +94,9 @@ curl -s -X POST http://localhost:8000/api/mcp \
 - `orion.novelty.analysis`
 - `orion.workflow.execution`
 - `orion.quantum_nlp.states`
+- `orion.swarm.coordination`
+- `orion.swarm.tasks`
+- `orion.swarm.votes`
 
 ## API
 
