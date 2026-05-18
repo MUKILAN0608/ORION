@@ -107,6 +107,16 @@ class DistributedSemanticMemoryEngine:
             except Exception as exc:
                 out["redis_ping"] = False
                 out["redis_error"] = str(exc)[:200]
+        if self.cfg.use_neo4j_temporal and self.cfg.neo4j_password:
+            try:
+                from orion_semantic_memory.backends.neo4j_client import ping_neo4j
+
+                neo = await ping_neo4j()
+                out["neo4j"] = neo
+                out["neo4j_connected"] = bool(neo.get("connected"))
+            except Exception as exc:
+                out["neo4j_connected"] = False
+                out["neo4j_error"] = str(exc)[:200]
         return out
 
     async def augment_context(

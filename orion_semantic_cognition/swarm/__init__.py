@@ -1,0 +1,1 @@
+# Ephemeral swarm working memory.

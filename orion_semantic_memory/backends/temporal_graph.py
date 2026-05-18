@@ -27,13 +27,11 @@ class TemporalMemoryGraph:
         if not self._cfg.neo4j_password:
             return
         try:
-            from neo4j import GraphDatabase
+            from orion_semantic_memory.backends.neo4j_client import get_neo4j_driver
 
-            self._driver = GraphDatabase.driver(
-                self._cfg.neo4j_uri,
-                auth=(self._cfg.neo4j_user, self._cfg.neo4j_password),
-            )
-            logger.info("Neo4j temporal graph enabled")
+            self._driver = get_neo4j_driver()
+            if self._driver:
+                logger.info("Neo4j temporal graph enabled (ADSM)")
         except Exception as exc:
             logger.warning("Neo4j unavailable: %s", exc)
             self._driver = None
@@ -90,6 +88,56 @@ class TemporalMemoryGraph:
     async def neighbors(
         self, node_id: str, direction: str = "out", limit: int = 16
     ) -> List[Tuple[str, Dict[str, Any]]]:
+        self._ensure_neo4j()
+        if self._driver is not None:
+
+            def _read() -> List[Tuple[str, Dict[str, Any]]]:
+                rows: List[Tuple[str, Dict[str, Any]]] = []
+                with self._driver.session() as session:
+                    if direction == "in":
+                        result = session.run(
+                            """
+                            MATCH (a:OrionMemoryNode)-[r:FOLLOWS]->(b:OrionMemoryNode {id: $id})
+                            RETURN a.id AS nid, r.rel_type AS rel, r.ts AS ts,
+                                   r.weight AS weight, r.uncertainty AS uncertainty
+                            LIMIT $lim
+                            """,
+                            id=node_id,
+                            lim=limit,
+                        )
+                    else:
+                        result = session.run(
+                            """
+                            MATCH (a:OrionMemoryNode {id: $id})-[r:FOLLOWS]->(b:OrionMemoryNode)
+                            RETURN b.id AS nid, r.rel_type AS rel, r.ts AS ts,
+                                   r.weight AS weight, r.uncertainty AS uncertainty
+                            LIMIT $lim
+                            """,
+                            id=node_id,
+                            lim=limit,
+                        )
+                    for rec in result:
+                        rows.append(
+                            (
+                                str(rec["nid"]),
+                                {
+                                    "relation": rec.get("rel"),
+                                    "ts": rec.get("ts"),
+                                    "weight": rec.get("weight"),
+                                    "uncertainty": rec.get("uncertainty"),
+                                    "source": "neo4j",
+                                },
+                            )
+                        )
+                return rows
+
+            try:
+                neo_rows = await asyncio.to_thread(_read)
+                if neo_rows:
+                    return neo_rows
+            except Exception as exc:
+                logger.debug("Neo4j neighbors read: %s", exc)
+
         out: List[Tuple[str, Dict[str, Any]]] = []
         if not self._nx.has_node(node_id):
             return out

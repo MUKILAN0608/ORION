@@ -40,6 +40,7 @@ EVENT_TYPE_ROUTING = {
     "semantic.memory.graph": SEMANTIC_MEMORY_EVENTS,
     "semantic.memory.replay": SEMANTIC_MEMORY_EVENTS,
     "semantic.memory.sync": SEMANTIC_MEMORY_EVENTS,
+    "semantic.memory.novelty.governance": SEMANTIC_MEMORY_EVENTS,
     "graph.update": GRAPH_EVENTS,
     "telemetry": TELEMETRY,
     "paper.ingestion": PAPER_INGESTION,

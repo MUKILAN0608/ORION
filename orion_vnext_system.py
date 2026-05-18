@@ -231,6 +231,14 @@ class OrionVNextState:
     profiling: Optional[Dict[str, Any]] = None
     scientific_council: str = ""
     research_pipeline_warnings: List[str] = field(default_factory=list)
+    saas_routing: Optional[Dict[str, Any]] = None
+    saas_ontology_native: Optional[Dict[str, Any]] = None
+    saas_literature: Optional[Dict[str, Any]] = None
+    saas_continuity: Optional[Dict[str, Any]] = None
+    saas_benchmark_lineage: Optional[Dict[str, Any]] = None
+    saas_plan_gate: Optional[Dict[str, Any]] = None
+    saas_report_gate: Optional[Dict[str, Any]] = None
+    saas_grade: Optional[Dict[str, Any]] = None
 
 
 def _derive_objective(topic: str, constraints: str) -> str:
@@ -624,19 +632,6 @@ Views:
         state.tasks = self._decompose(topic)
         state.routed_domain_agents = self._strict_domain_route(topic, selected_domains, strict_domain_lock)
         state.routed_domain_agents = enforce_domain_relevance(topic, state.routed_domain_agents, strict_domain_lock)
-        try:
-            from zero_flaw_governance import ontology_pure_domain_router, zero_flaw_enabled
-
-            if zero_flaw_enabled() and state.ontology_lock:
-                route_pure = ontology_pure_domain_router(
-                    topic, state.routed_domain_agents or [], state.ontology_lock
-                )
-                state.routed_domain_agents = route_pure.get("routed_agents") or state.routed_domain_agents
-                state.research_pipeline_warnings.append(
-                    f"routing_purity:{route_pure.get('routing_purity_score', 0)}"
-                )
-        except ImportError:
-            pass
         state.rl_gate = detect_rl_necessity(topic, constraints, goals)
         state.control_gate = detect_control_theory_necessity(topic, constraints, goals)
         from governance_enforcement import mission_ontology_profile
@@ -648,6 +643,23 @@ Views:
             topic, state.mission_ontology, state.routed_domain_agents
         )
         state.benchmark_lineage_card = state.ontology_lock.get("benchmark_card")
+        try:
+            from orion_saas_governance.integration import saas_harden_after_ontology_lock
+
+            saas_mission = saas_harden_after_ontology_lock(
+                topic=topic,
+                routed_agents=state.routed_domain_agents or [],
+                ontology_lock=state.ontology_lock or {},
+            )
+            state.ontology_lock = saas_mission.get("ontology_lock", state.ontology_lock)
+            state.routed_domain_agents = saas_mission.get("routed_agents", state.routed_domain_agents)
+            state.saas_routing = saas_mission.get("saas_routing")
+            state.saas_ontology_native = saas_mission.get("saas_ontology_native")
+            rp = (state.saas_routing or {}).get("routing_purity_score")
+            if rp is not None:
+                state.research_pipeline_warnings.append(f"saas_routing_purity:{rp}")
+        except Exception:
+            pass
         if not state.selected_domains:
             state.selected_domains = _infer_domains_from_agents(state.routed_domain_agents)
         self._log_step(1, "mission_and_routing", t)
@@ -660,7 +672,28 @@ Views:
             state.memory_context = _RETRIEVAL_CACHE[retrieval_key]
         else:
             vr_t = time.perf_counter()
-            state.memory_context = await self._run_blocking(retrieve_context, topic, 2, user_id, None)
+            try:
+                from orion_memory.integration import professional_retrieve_context
+
+                qipsr_early = {}
+                if state.ontology_lock:
+                    qipsr_early = {"ontology_lock": state.ontology_lock}
+                mem_result = await professional_retrieve_context(
+                    topic=topic,
+                    user_id=user_id or "",
+                    workflow_id=getattr(distributed_session, "workflow_id", "") or "",
+                    top_k=int(os.getenv("ORION_MEMORY_RETRIEVE_TOP_K", "4")),
+                    qipsr_analysis=qipsr_early,
+                )
+                state.memory_context = mem_result.context_text
+                self._profile["memory_layers"] = [
+                    {"tier": L.tier, "source": L.source, "latency_ms": L.latency_ms}
+                    for L in mem_result.layers
+                ]
+            except Exception:
+                state.memory_context = await self._run_blocking(
+                    retrieve_context, topic, 2, user_id, None
+                )
             self._profile["vector_latency_seconds"]["retrieve_context"] = round(time.perf_counter() - vr_t, 4)
             _RETRIEVAL_CACHE[retrieval_key] = self._trim_text(state.memory_context, 2500)
         if state.ontology_lock:
@@ -711,15 +744,25 @@ Views:
 
         from literature_intelligence_engine import stabilize_literature_corpus
 
-        lit_bundle = stabilize_literature_corpus(
-            topic, refs_raw, ontology_lock=state.ontology_lock, strict=True
-        )
-        state.literature_stabilization = lit_bundle
+        try:
+            from orion_saas_governance.integration import saas_harden_literature
+
+            saas_lit = saas_harden_literature(topic, refs_raw, state.ontology_lock or {})
+            lit_bundle = saas_lit.get("bundle") or {}
+            state.ranked_references = saas_lit.get("ranked_refs") or []
+            state.saas_literature = saas_lit
+            state.literature_stabilization = lit_bundle
+        except Exception:
+            lit_bundle = stabilize_literature_corpus(
+                topic, refs_raw, ontology_lock=state.ontology_lock, strict=True
+            )
+            state.literature_stabilization = lit_bundle
         from literature_intelligence_engine import hydrate_ranked_references_metadata
 
-        state.ranked_references = hydrate_ranked_references_metadata(
-            lit_bundle.get("ranked_refs") or [], refs_raw
-        )
+        if not state.ranked_references:
+            state.ranked_references = hydrate_ranked_references_metadata(
+                lit_bundle.get("ranked_refs") or [], refs_raw
+            )
         if not state.ranked_references and refs_raw:
             from agents.scientific_intelligence import rank_literature_relevance
 
@@ -762,18 +805,39 @@ Views:
                 state.ranked_references or [],
             )
         try:
-            from orion_semantic_memory.integration import augment_vnext_memory_context
+            from orion_memory.integration import professional_retrieve_context
 
             wf = getattr(distributed_session, "workflow_id", "") if distributed_session is not None else ""
-            state.memory_context = await augment_vnext_memory_context(
-                existing=state.memory_context or "",
+            qipsr_post = dict(analysis) if isinstance(analysis, dict) else {}
+            if state.ontology_lock:
+                qipsr_post["ontology_lock"] = state.ontology_lock
+            mem_result = await professional_retrieve_context(
                 topic=topic,
                 user_id=user_id or "",
                 workflow_id=wf,
-                qipsr_analysis=analysis if isinstance(analysis, dict) else {},
+                ranked_refs=state.ranked_references or [],
+                qipsr_analysis=qipsr_post,
             )
+            state.memory_context = mem_result.context_text
+            self._profile["memory_layers_post_qipsr"] = [
+                {"tier": L.tier, "source": L.source, "latency_ms": L.latency_ms}
+                for L in mem_result.layers
+            ]
         except Exception:
-            pass
+            try:
+                from orion_semantic_cognition.integration import hgfc_augment_memory_context
+
+                wf = getattr(distributed_session, "workflow_id", "") if distributed_session is not None else ""
+                state.memory_context = await hgfc_augment_memory_context(
+                    existing=state.memory_context or "",
+                    topic=topic,
+                    user_id=user_id or "",
+                    workflow_id=wf,
+                    ranked_refs=state.ranked_references or [],
+                    qipsr_analysis=analysis if isinstance(analysis, dict) else {},
+                )
+            except Exception:
+                pass
 
         from agents.quantum_nlp_service import enrich_literature_methodologies
 
@@ -859,6 +923,21 @@ Views:
                         "benchmark_lineage_confidence"
                     )
         except ImportError:
+            pass
+        try:
+            from orion_saas_governance.integration import saas_post_collapse
+
+            saas_pc = saas_post_collapse(
+                semantic_collapse=state.semantic_collapse or {},
+                ontology_lock=state.ontology_lock or {},
+                ranked_refs=state.ranked_references or [],
+                memory_context=state.memory_context or "",
+                topic=topic,
+            )
+            state.semantic_collapse = saas_pc.get("semantic_collapse", state.semantic_collapse)
+            state.saas_continuity = saas_pc.get("continuity")
+            state.saas_benchmark_lineage = saas_pc.get("benchmark_lineage")
+        except Exception:
             pass
         state.semantic_consistency_signal += "\n" + format_collapse_signal(state.semantic_collapse)
         if preventive_mode_enabled():
@@ -1095,6 +1174,44 @@ Views:
             topic=topic,
             literature_intelligence=state.literature_intelligence,
         )
+        try:
+            from orion_semantic_cognition.integration import hgfc_govern_gap_novelty
+
+            wf = getattr(distributed_session, "workflow_id", "") if distributed_session is not None else ""
+            hgfc_gov = await hgfc_govern_gap_novelty(
+                novelty_text=state.novelty or "",
+                gap_text=state.gap_dossier or "",
+                user_id=user_id or "",
+                workflow_id=wf,
+                ranked_refs=state.ranked_references or [],
+                methodology_bundle=state.methodology_bundle,
+                literature_intelligence=state.literature_intelligence,
+            )
+            if hgfc_gov.get("enabled") is not False and hgfc_gov.get("append_to_gap_input"):
+                state.novelty_validation = (
+                    state.novelty_validation + "\n" + str(hgfc_gov.get("append_to_gap_input", ""))
+                ).strip()
+            if hgfc_gov.get("governance_block"):
+                state.research_pipeline_warnings.append(
+                    f"hgfc_novelty_governance:block novelty_id={hgfc_gov.get('novelty_id', 'n/a')}"
+                )
+            state.research_pipeline_warnings.append(
+                f"hgfc_governance:collision={hgfc_gov.get('verdict', {}).get('collision_probability', 'n/a')}"
+            )
+            try:
+                from orion_saas_governance.integration import saas_novelty_wrap
+
+                saas_nov = saas_novelty_wrap(
+                    f"{state.gap_dossier}\n{state.novelty}",
+                    state.ontology_lock or {},
+                    hgfc_result=hgfc_gov,
+                )
+                if not saas_nov.get("accepted", True):
+                    state.research_pipeline_warnings.append("saas_novelty_governance:rejected")
+            except Exception:
+                pass
+        except Exception:
+            pass
         if distributed_session is not None and state.novelty_validation:
             await distributed_session.on_novelty(state.novelty_validation)
         self._log_step(5, "gap_and_novelty", t)
@@ -1259,18 +1376,37 @@ Views:
         formal_ok = rl_req or ctrl_req
         state.plan = self._sanitize_control_formalism(state.plan, formal_ok, topic)
         try:
-            from zero_flaw_governance import modality_native_benchmark_synthesizer, zero_flaw_enabled
+            from orion_saas_governance.integration import saas_pre_synthesis
 
-            if zero_flaw_enabled() and state.plan and state.ontology_lock:
-                bench_syn = modality_native_benchmark_synthesizer(
-                    state.plan,
-                    state.ontology_lock,
-                    semantic_collapse=state.semantic_collapse,
-                )
-                state.plan = bench_syn.get("sanitized_text", state.plan)
-                if state.semantic_collapse is not None:
-                    state.semantic_collapse["modality_benchmark_synthesis"] = bench_syn
+            crit = (state.preventive_gate or {}).get("critical_failures") or []
+            adv = (state.preventive_gate or {}).get("advisory_failures") or []
+            saas_plan = saas_pre_synthesis(
+                state.plan or "",
+                state.ontology_lock or {},
+                state.semantic_collapse or {},
+                stage="plan",
+                critical=list(crit) if crit else None,
+                advisory=list(adv) if adv else None,
+                memory_context=state.memory_context or "",
+            )
+            state.plan = saas_plan.get("sanitized_text", state.plan)
+            state.saas_plan_gate = saas_plan
+            if not saas_plan.get("allow_synthesis", True):
+                state.research_pipeline_warnings.append("saas_pre_synthesis:degraded_mode")
         except ImportError:
+            try:
+                from zero_flaw_governance import modality_native_benchmark_synthesizer, zero_flaw_enabled
+
+                if zero_flaw_enabled() and state.plan and state.ontology_lock:
+                    bench_syn = modality_native_benchmark_synthesizer(
+                        state.plan,
+                        state.ontology_lock,
+                        semantic_collapse=state.semantic_collapse,
+                    )
+                    state.plan = bench_syn.get("sanitized_text", state.plan)
+            except ImportError:
+                pass
+        except Exception:
             pass
         state.benchmark_intelligence = build_benchmark_intelligence(topic, state.plan)
         state.novelty_validation = validate_novelty_strength(
@@ -1435,6 +1571,26 @@ Views:
                 ontology=state.mission_ontology,
             )
             state.final_report = report
+            try:
+                from orion_saas_governance.integration import saas_pre_synthesis
+
+                crit = (state.preventive_gate or {}).get("critical_failures") or []
+                adv = (state.preventive_gate or {}).get("advisory_failures") or []
+                saas_report = saas_pre_synthesis(
+                    state.final_report or "",
+                    state.ontology_lock or {},
+                    state.semantic_collapse or {},
+                    stage="report",
+                    critical=list(crit) if crit else None,
+                    advisory=list(adv) if adv else None,
+                    memory_context=state.memory_context or "",
+                )
+                state.final_report = saas_report.get("sanitized_text", state.final_report)
+                state.saas_report_gate = saas_report
+                if not saas_report.get("allow_synthesis", True):
+                    state.research_pipeline_warnings.append("saas_report_synthesis:degraded_mode")
+            except Exception:
+                pass
             skip_self_critique = saver and should_skip_reflection(alignment)
             critique_thr = float(os.getenv("ORION_CRITIQUE_SKIP_ALIGNMENT", "0.88"))
             if skip_self_critique:
@@ -1494,34 +1650,42 @@ Report:
         self._log_step(11, "publication_agents", t)
 
         t = time.perf_counter()
-        await self._run_blocking(
-            store_research_cycle,
-            topic,
-            state.final_report,
-            state.plan,
-            state.evaluation,
-            literature,
-            state.gap_dossier,
-            user_id,
-        )
         try:
-            from orion_semantic_memory.integration import record_vnext_episode
+            from orion_memory.integration import professional_store_cycle
 
-            if distributed_session is not None:
-                await record_vnext_episode(
-                    workflow_id=distributed_session.workflow_id,
-                    user_id=user_id or "",
-                    topic=topic,
-                    literature_summary=str(literature)[:12000],
-                    gap_dossier=state.gap_dossier or "",
-                    plan_excerpt=str(state.plan or "")[:12000],
-                    ontology_registry_key=str((state.ontology_lock or {}).get("registry_key", "")),
-                    qipsr_analysis=analysis if isinstance(analysis, dict) else {},
-                    profiling_stages=self._profile.get("stage_seconds"),
-                )
+            wf_id = distributed_session.workflow_id if distributed_session is not None else ""
+            store_result = await professional_store_cycle(
+                topic=topic,
+                user_id=user_id or "",
+                workflow_id=wf_id,
+                report=state.final_report or "",
+                plan=state.plan or "",
+                evaluation=state.evaluation,
+                literature_summary=str(literature)[:12000],
+                gap_dossier=state.gap_dossier or "",
+                ontology_registry_key=str((state.ontology_lock or {}).get("registry_key", "")),
+                qipsr_analysis=analysis if isinstance(analysis, dict) else {},
+                profiling_stages=self._profile.get("stage_seconds"),
+            )
+            self._profile["memory_store"] = store_result.to_dict()
+        except Exception:
+            await self._run_blocking(
+                store_research_cycle,
+                topic,
+                state.final_report,
+                state.plan,
+                state.evaluation,
+                literature,
+                state.gap_dossier,
+                user_id,
+            )
+        self._log_step(12, "memory_store", t)
+        try:
+            from orion_saas_governance.integration import build_saas_grade_report
+
+            state.saas_grade = build_saas_grade_report(state)
         except Exception:
             pass
-        self._log_step(12, "memory_store", t)
         self._capture_system_metrics()
         self._profile["stage_seconds"]["total"] = round(time.perf_counter() - t0_total, 4)
         state.profiling = self._profile
@@ -1579,6 +1743,9 @@ Report:
             "rl_gate": state.rl_gate or {},
             "ontology_alignment_summary": ontology_alignment_summary,
         }
+        if state.saas_grade:
+            result_payload["saas_governance"] = state.saas_grade
+            result_payload["universal_core"] = state.saas_grade
         result_payload["research_proposal_markdown"] = build_research_proposal_markdown(result_payload)
         if state.swarm_evidence:
             result_payload["swarm_evidence"] = state.swarm_evidence

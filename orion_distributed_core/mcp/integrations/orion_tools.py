@@ -127,10 +127,27 @@ def _register_orion_defaults(reg: OrionToolRegistry) -> None:
         from memmory.vector_store import retrieve_context
 
         topic = str(args.get("topic", ""))
-        ctx = await asyncio.to_thread(
-            retrieve_context, topic, int(args.get("top_k", 3)), str(args.get("user_id", "")), None
-        )
-        return {"memory_context": ctx, "topic": topic}
+        try:
+            from orion_memory.integration import professional_retrieve_context
+
+            result = await professional_retrieve_context(
+                topic=topic,
+                user_id=str(args.get("user_id", "")),
+                workflow_id=str(args.get("workflow_id", "")),
+                top_k=int(args.get("top_k", 4)),
+            )
+            return {
+                "memory_context": result.context_text,
+                "topic": topic,
+                "layers": [L.to_dict() for L in result.layers],
+            }
+        except Exception:
+            from memmory.vector_store import retrieve_context
+
+            ctx = await asyncio.to_thread(
+                retrieve_context, topic, int(args.get("top_k", 3)), str(args.get("user_id", "")), None
+            )
+            return {"memory_context": ctx, "topic": topic}
 
     reg.register("orion.gap_discovery", "Scientific gap discovery for a research topic", _gap)
     reg.register("orion.research_planner", "Generate structured research plan", _planner)
@@ -250,6 +267,70 @@ def _register_orion_defaults(reg: OrionToolRegistry) -> None:
             "type": "object",
             "properties": {"node_id": {"type": "string"}, "limit": {"type": "integer"}},
             "required": ["node_id"],
+        },
+    )
+
+    async def _hgfc_govern(args: Dict[str, Any]) -> Dict[str, Any]:
+        from orion_semantic_cognition.integration import hgfc_govern_gap_novelty
+
+        return await hgfc_govern_gap_novelty(
+            novelty_text=str(args.get("novelty_text", "")),
+            gap_text=str(args.get("gap_text", "")),
+            user_id=str(args.get("user_id", "")),
+            workflow_id=str(args.get("workflow_id", "")),
+            ranked_refs=args.get("ranked_refs"),
+            methodology_bundle=args.get("methodology_bundle"),
+            literature_intelligence=args.get("literature_intelligence"),
+        )
+
+    async def _hgfc_retrieve(args: Dict[str, Any]) -> Dict[str, Any]:
+        from orion_semantic_cognition.integration import get_hgfc_engine
+
+        eng = get_hgfc_engine()
+        if eng is None:
+            return {"enabled": False, "reason": "hgfc_disabled"}
+        bundle = await eng.hybrid_retrieve_context(
+            topic=str(args.get("topic", "")),
+            user_id=str(args.get("user_id", "")),
+            workflow_id=str(args.get("workflow_id", "")),
+            ranked_refs=args.get("ranked_refs"),
+            qipsr_analysis=args.get("qipsr_analysis"),
+        )
+        return {
+            "enabled": True,
+            "context_text": bundle.context_text,
+            "vector_hits": len(bundle.vector_hits),
+            "graph_expansion": bundle.graph_expansion,
+        }
+
+    reg.register(
+        "orion.hgfc.govern_novelty",
+        "HGFC novelty governance — fingerprint, collision, quarantine",
+        _hgfc_govern,
+        input_schema={
+            "type": "object",
+            "properties": {
+                "novelty_text": {"type": "string"},
+                "gap_text": {"type": "string"},
+                "user_id": {"type": "string"},
+                "workflow_id": {"type": "string"},
+            },
+            "required": ["novelty_text"],
+        },
+    )
+    reg.register(
+        "orion.hgfc.hybrid_retrieve",
+        "HGFC hybrid vector + graph scientific retrieval",
+        _hgfc_retrieve,
+        input_schema={
+            "type": "object",
+            "properties": {
+                "topic": {"type": "string"},
+                "user_id": {"type": "string"},
+                "workflow_id": {"type": "string"},
+                "ranked_refs": {"type": "array"},
+            },
+            "required": ["topic"],
         },
     )
     logger.info("Registered %s MCP tools", len(reg.list_tools()))

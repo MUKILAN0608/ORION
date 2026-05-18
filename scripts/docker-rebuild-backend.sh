@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Rebuild and restart ORION backend (SaaS routes, API changes).
+# Fixes: docker-compose 1.29 + ~/.local urllib3 → "http+docker" URLSchemeUnknown
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH
+if [[ "${DOCKER_HOST:-}" == *"http+docker"* ]] || [[ "${DOCKER_HOST:-}" == *"npipe"* ]]; then
+  echo "Resetting invalid DOCKER_HOST: ${DOCKER_HOST}"
+  unset DOCKER_HOST
+fi
+export DOCKER_HOST="${DOCKER_HOST:-unix:///var/run/docker.sock}"
+
+DOCKER=(docker)
+if ! docker info >/dev/null 2>&1; then
+  DOCKER=(sudo docker)
+fi
+
+run_compose() {
+  if "${DOCKER[@]}" compose version >/dev/null 2>&1; then
+    env DOCKER_HOST="$DOCKER_HOST" "${DOCKER[@]}" compose "$@"
+    return
+  fi
+  if command -v docker-compose >/dev/null 2>&1; then
+    if [[ "${DOCKER[0]}" == "sudo" ]]; then
+      sudo env -u DOCKER_CONTEXT DOCKER_HOST="$DOCKER_HOST" PYTHONNOUSERSITE=1 docker-compose "$@"
+    else
+      env -u DOCKER_CONTEXT DOCKER_HOST="$DOCKER_HOST" PYTHONNOUSERSITE=1 docker-compose "$@"
+    fi
+    return
+  fi
+  echo "Install docker-compose-plugin: sudo apt-get install -y docker-compose-plugin"
+  exit 1
+}
+
+echo "DOCKER_HOST=$DOCKER_HOST"
+echo "Building backend..."
+run_compose build backend
+
+echo "Restarting backend..."
+if "${DOCKER[@]}" compose version >/dev/null 2>&1; then
+  run_compose up -d --no-deps backend
+else
+  "${DOCKER[@]}" rm -f orion-backend 2>/dev/null || true
+  run_compose up -d backend
+fi
+
+echo "Waiting for /health..."
+for i in $(seq 1 60); do
+  if curl -sf http://127.0.0.1:8000/health >/dev/null 2>&1; then
+    echo "Backend ready."
+    curl -s http://127.0.0.1:8000/api/saas/health | python3 -m json.tool 2>/dev/null || \
+      curl -s http://127.0.0.1:8000/api/saas/health
+    exit 0
+  fi
+  sleep 3
+done
+echo "Backend not ready — check: ${DOCKER[*]} logs orion-backend"
+exit 1

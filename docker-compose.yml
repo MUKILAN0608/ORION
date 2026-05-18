@@ -1,5 +1,5 @@
-# ORION — Kafka + Backend + Frontend (2 app containers)
-#   bash scripts/docker-up.sh
+# ORION full stack — databases: Redis, Kafka, Neo4j (+ Pinecone cloud, local FAISS/Chroma volumes)
+# Start: bash scripts/docker-up.sh   OR   docker-compose up -d
 
 services:
   kafka:
@@ -45,6 +45,44 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    container_name: orion-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - orion-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Optional local Neo4j — only if NOT using Neo4j Aura (see .env ORION_NEO4J_URI)
+  neo4j:
+    image: neo4j:5-community
+    container_name: orion-neo4j
+    profiles: ["local-neo4j"]
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      NEO4J_AUTH: neo4j/orion-neo4j-dev
+      NEO4J_PLUGINS: '["apoc"]'
+      NEO4J_server_memory_heap_initial__size: 512m
+      NEO4J_server_memory_heap_max__size: 1G
+    volumes:
+      - orion-neo4j-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:7474 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
   backend:
     build:
       context: .
@@ -53,16 +91,40 @@ services:
     env_file:
       - .env
     environment:
+      # --- Event bus ---
       ORION_KAFKA_BOOTSTRAP: kafka:9092
       ORION_KAFKA_ENABLED: "true"
       ORION_DISTRIBUTED_ENABLED: "true"
       ORION_MCP_SERVER_ENABLED: "true"
-      ORION_QIPSR_PRELOAD_EMBEDDINGS: "false"
       ORION_CORS_ORIGINS: "http://localhost:5173,http://127.0.0.1:5173,http://localhost"
+      ORION_QIPSR_PRELOAD_EMBEDDINGS: "false"
+      # --- Redis (ADSM + HGFC quarantine) ---
+      ORION_REDIS_URL: redis://redis:6379/0
+      ORION_SEMMEM_REDIS: "true"
+      # Neo4j: use ORION_NEO4J_* from .env (Aura neo4j+s://… or local bolt://neo4j:7687)
+      # --- ADSM ---
+      ORION_SEMANTIC_MEMORY_ENABLED: "true"
+      ORION_SEMMEM_PINECONE: "true"
+      ORION_SEMMEM_FAISS: "true"
+      ORION_SEMMEM_CHROMA: "true"
+      ORION_SEMMEM_CHROMA_PATH: /data/orion/chroma
+      ORION_SEMMEM_FAISS_PATH: /data/orion/faiss/semmem.npz
+      # --- HGFC ---
+      ORION_HGFC_ENABLED: "true"
+      ORION_HGFC_USE_TRANSFORMERS: "true"
+      ORION_HGFC_FAISS_COLLISION: "true"
+      ORION_HGFC_TELEMETRY: "true"
+      ORION_HGFC_INTERDISCIPLINARY: "true"
+      # --- Local caches (literature HTTP diskcache) ---
+      ORION_LITERATURE_CACHE_DIR: /data/orion/literature-cache
     ports:
       - "8000:8000"
+    volumes:
+      - orion-backend-data:/data/orion
     depends_on:
       kafka:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
@@ -88,3 +150,6 @@ services:
 
 volumes:
   orion-kafka-data:
+  orion-redis-data:
+  orion-neo4j-data:
+  orion-backend-data:

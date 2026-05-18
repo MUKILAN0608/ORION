@@ -27,10 +27,12 @@ except Exception:
 
 from api.distributed_routes import router as distributed_router
 from api.memory_routes import router as memory_router
+from api.cognition_routes import router as cognition_router
 from api.mcp_routes import router as mcp_router
 from api.swarm_routes import router as swarm_router
 from api.schemas import VNextRunRequest, VNextRunResponse
 from api.semantic_routes import router as semantic_router
+from api.saas_routes import router as saas_router
 from orion_distributed_core.bootstrap import shutdown_distributed, startup_distributed
 from orion_vnext_system import run_orion_vnext
 
@@ -47,8 +49,10 @@ app = FastAPI(
 app.include_router(semantic_router)
 app.include_router(distributed_router)
 app.include_router(memory_router)
+app.include_router(cognition_router)
 app.include_router(mcp_router)
 app.include_router(swarm_router)
+app.include_router(saas_router)
 
 
 @app.on_event("startup")
@@ -63,6 +67,15 @@ async def _preload_qipsr() -> None:
     except Exception:
         pass
     await startup_distributed()
+    try:
+        from orion_semantic_memory.backends.neo4j_client import ensure_neo4j_schema
+
+        if await ensure_neo4j_schema():
+            import logging
+
+            logging.getLogger("orion.neo4j").info("Neo4j Aura schema ready")
+    except Exception:
+        pass
 
 
 @app.on_event("shutdown")
@@ -71,6 +84,18 @@ async def _shutdown_distributed() -> None:
         from orion_semantic_memory.integration import shutdown_semantic_memory_engine
 
         await shutdown_semantic_memory_engine()
+    except Exception:
+        pass
+    try:
+        from orion_semantic_cognition.integration import shutdown_hgfc_engine
+
+        await shutdown_hgfc_engine()
+    except Exception:
+        pass
+    try:
+        from orion_semantic_memory.backends.neo4j_client import close_neo4j_driver
+
+        await close_neo4j_driver()
     except Exception:
         pass
     await shutdown_distributed()

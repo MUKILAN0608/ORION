@@ -72,6 +72,19 @@ class SwarmVNextSession:
             sandbox_context=sandbox_context,
         )
         try:
+            from orion_semantic_cognition.integration import hgfc_record_swarm
+
+            await hgfc_record_swarm(
+                self.vnext.workflow_id,
+                {
+                    "swarm_workflow_id": self.swarm_workflow.workflow_id,
+                    "result": result,
+                    "ephemeral": True,
+                },
+            )
+        except Exception:
+            pass
+        try:
             from orion_semantic_memory.integration import record_swarm_memory_share
 
             await record_swarm_memory_share(

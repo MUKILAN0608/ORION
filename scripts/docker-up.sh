@@ -73,7 +73,7 @@ echo "Stopping previous stack (Kafka data volume is kept)..."
 run_compose down --remove-orphans 2>/dev/null || true
 
 # docker-compose 1.29 + Docker 29.x: "recreate" hits KeyError ContainerConfig — remove explicitly
-_orion_containers=(orion-frontend orion-backend orion-kafka orion-kafka-ui)
+_orion_containers=(orion-frontend orion-backend orion-kafka orion-kafka-ui orion-redis)
 for name in "${_orion_containers[@]}"; do
   "${DOCKER[@]}" rm -f "$name" 2>/dev/null || true
 done
@@ -88,10 +88,10 @@ run_compose build backend frontend
 
 echo "Starting services..."
 if _has_compose_v2; then
-  run_compose up -d kafka kafka-ui backend frontend
+  run_compose up -d redis kafka kafka-ui backend frontend
 else
   # Legacy compose 1.29: create + start avoids broken recreate (ContainerConfig KeyError)
-  run_compose up -d kafka kafka-ui
+  run_compose up -d redis kafka kafka-ui
   run_compose up -d backend
   run_compose rm -sf frontend 2>/dev/null || true
   run_compose create frontend
@@ -115,5 +115,8 @@ echo ""
 echo "  Frontend:  http://localhost:5173"
 echo "  Backend:   http://localhost:8000"
 echo "  Kafka UI:  http://localhost:8080"
+echo "  Redis:     localhost:6379"
+echo "  Neo4j:     Aura (from .env) or local: docker-compose --profile local-neo4j up -d neo4j"
+echo "  Databases: docker/DATABASES.md"
 echo ""
 curl -sf http://127.0.0.1:8000/api/distributed/health | python3 -m json.tool 2>/dev/null | head -8 || true

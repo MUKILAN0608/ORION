@@ -410,3 +410,25 @@ def upsert_semantic_memory_vector(
 	except Exception as exc:
 		logger.warning("Semantic memory upsert failed: %s", exc)
 		return False
+
+
+def get_pinecone_memory_status() -> Dict[str, Any]:
+	"""SRE status for L0 validated scientific memory (no writes)."""
+	out: Dict[str, Any] = {
+		"available": bool(_PINECONE_API_KEY),
+		"index_name": _PINECONE_INDEX_NAME,
+		"namespace_mode": _MEMORY_SCOPE,
+		"default_namespace": _PINECONE_NAMESPACE,
+		"dimension": _PINECONE_DIMENSION,
+		"semantic_embeddings": _ENABLE_SEMANTIC_EMBEDDING,
+		"index_ready": False,
+		"disabled_reason": _disabled_reason or None,
+	}
+	if not _PINECONE_API_KEY:
+		out["disabled_reason"] = out["disabled_reason"] or "PINECONE_API_KEY not set"
+		return out
+	idx = _get_index()
+	out["index_ready"] = idx is not None
+	if not out["index_ready"] and _disabled_reason:
+		out["disabled_reason"] = _disabled_reason
+	return out
