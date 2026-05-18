@@ -37,6 +37,148 @@ docker logs -f orion-backend
 
 ---
 
+## Current system (2026)
+
+ORION today is a **fully ontology-native, validator-first autonomous scientific intelligence platform** — a scientific operating system, not a proposal generator, template synthesizer, or embedding-only retrieval engine.
+
+**Mission integrity always overrides generation complexity.**
+
+### System identity
+
+| Principle | Implementation |
+|-----------|----------------|
+| Ontology-native reasoning | Mission lock → vSTRICT collapse → **universal ontology governance** (no `general_ml` / `generic_ai` collapse) |
+| Validator-first synthesis | Benchmark lineage firewall → template firewall → deployment realism → graceful degradation |
+| Contamination-free memory | **HGFC** graph governance + **ADSM** episodic isolation + **universal core** firewalls |
+| Publication-grade output | Plan → evaluation → integrity stack → governor → optional self-critique → structured proposal |
+
+### Layered architecture (current)
+
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│  React UI (5173)  ·  Streamlit (legacy)  ·  FastAPI /docs (8000)          │
+└───────────────────────────────┬──────────────────────────────────────────┘
+                                │
+┌───────────────────────────────▼──────────────────────────────────────────┐
+│  ORION vNext pipeline (orion_vnext_system.py)                               │
+│  mission → literature → QIPSR → collapse → universal core → gap/plan/report │
+└───┬─────────────┬─────────────┬─────────────┬─────────────┬────────────────┘
+    │             │             │             │             │
+    ▼             ▼             ▼             ▼             ▼
+ semantic_    orion_saas_   orion_         orion_         orion_
+ engine       governance    semantic_      semantic_      distributed_
+ (QIPSR)      (universal    cognition      memory         core
+              core)         (HGFC)         (ADSM)         (Kafka/MCP/swarm)
+    │             │             │             │             │
+    └─────────────┴─────────────┴─────────────┴─────────────┘
+                              │
+                    orion_memory (unified L0–L4 facade)
+                              │
+         Pinecone · Redis · FAISS · Neo4j Aura · Kafka · (optional Chroma)
+```
+
+### Memory stack (unified)
+
+| Tier | Store | Package | Role |
+|------|-------|---------|------|
+| **L0** | Pinecone | `memmory/vector_store.py` | Validated long-term research cycles |
+| **L1** | Redis + FAISS | `orion_semantic_memory/` (ADSM) | Episodic workflow memory, replay, collision index |
+| **L2** | NetworkX / Neo4j | `orion_semantic_cognition/` (HGFC) | Graph-native scientific cognition, hybrid retrieval |
+| **L3** | Quarantine / federation | HGFC + ADSM | Cross-user novelty isolation |
+| **L4** | Swarm shared state | `orion_distributed_core/swarm/` | Queen/cluster specialist evidence |
+
+**Facade:** `orion_memory/` — `professional_retrieve_context` / `professional_store_cycle` orchestrates L0 → HGFC → ADSM for vNext.
+
+### Universal core governance (`orion_saas_governance/`)
+
+Enabled with `ORION_SAAS_GOVERNANCE=true`. Wired into vNext after ontology lock, literature, semantic collapse, novelty, and plan/report synthesis.
+
+| Engine | Function |
+|--------|----------|
+| `universal_ontology_governance_engine` | Preserves mission ontology; blocks blending and embedding-driven switching |
+| `universal_benchmark_lineage_engine` | Metrics/baselines only from task ontology; blocks BM25/DPR/RL/forecast leakage |
+| `ontology_constrained_graph_governance` | Graph traversal: lineage before semantic similarity (HGFC) |
+| `ontology_pure_domain_router` | Domain activation from lineage, not embedding proximity |
+| `global_semantic_continuity_engine` | Stabilizes reasoning trajectories globally |
+| `template_memory_firewall` | Blocks forecast/RL/retrieval template leakage |
+| `ontology_native_literature_engine` | Lineage-weighted paper filtering |
+| `graceful_governance_engine` | Isolates bad branches; avoids catastrophic halt |
+| `deployment_realism_envelope` | Latency, compute, throughput, robustness mandates |
+| `universal_novelty_governance_engine` | Saturation-aware, deployment-grounded novelty |
+
+**Priority order:** mission ontology → ontology lineage → benchmark lineage → modality → semantic continuity → literature → graceful governance → deployment realism → synthesis sophistication.
+
+**Grade output:** each vNext run can return `saas_governance` / `universal_core` with STRONG/WEAK dimension tiers.
+
+### Databases & infrastructure (Docker)
+
+| Service | Port | Purpose |
+|---------|------|---------|
+| **Backend** | 8000 | FastAPI + vNext + all governance packages |
+| **Frontend** | 5173 | React UI (swarm, distributed, vNext runs) |
+| **Redis** | 6379 | ADSM episodes, HGFC quarantine, swarm state |
+| **Kafka** | 9092 | Workflow events, semantic memory, novelty governance |
+| **Kafka UI** | 8080 | Topic inspection |
+| **Neo4j Aura** | cloud (`neo4j+s://…`) | Temporal graph + HGFC scientific graph (from `.env`) |
+| **Pinecone** | cloud | L0 vector research memory |
+
+Details: [docker/DATABASES.md](docker/DATABASES.md)
+
+### HTTP API (current surface)
+
+| Prefix | Purpose |
+|--------|---------|
+| `/vnext/run` | Full research pipeline |
+| `/semantic/*` | QIPSR analyze, retrieve, topology, uncertainty |
+| `/api/cognition/*` | HGFC health, hybrid retrieve, novelty govern |
+| `/api/memory/*` | Unified professional memory health + retrieve |
+| `/api/saas/*` | Universal core health, architecture, benchmark firewall, literature harden |
+| `/api/swarm/*` | Swarm clusters and evidence |
+| `/api/distributed/*` | Kafka/MCP distributed health |
+| `/api/mcp` | MCP JSON-RPC |
+
+### Recommended `.env` flags (current production profile)
+
+```bash
+# Core
+GEMINI_API_KEY=...
+ORION_SAAS_GOVERNANCE=true
+ORION_VSTRICT_LITE=true
+ORION_STRONG_SCORING=true
+
+# Memory
+ORION_HGFC_ENABLED=true
+ORION_SEMANTIC_MEMORY_ENABLED=true
+ORION_SEMMEM_REDIS=true
+ORION_SEMMEM_PINECONE=true
+ORION_SEMMEM_FAISS=true
+ORION_SEMMEM_NEO4J=true
+ORION_HGFC_NEO4J=true
+ORION_NEO4J_URI=neo4j+s://YOUR_INSTANCE.databases.neo4j.io
+
+# Distributed
+ORION_KAFKA_ENABLED=true
+ORION_DISTRIBUTED_ENABLED=true
+```
+
+### Verify the running system
+
+```bash
+curl -s http://localhost:8000/health
+curl -s http://localhost:8000/api/saas/health
+curl -s http://localhost:8000/api/cognition/health
+curl -s http://localhost:8000/api/memory/health
+python3 -m unittest tests.test_saas_governance tests.test_semantic_cognition -q
+```
+
+After code changes, rebuild the backend container:
+
+```bash
+bash scripts/docker-rebuild-backend.sh
+```
+
+---
+
 ## What's new (current improvements)
 
 Recent major additions to the codebase:
@@ -57,13 +199,16 @@ Recent major additions to the codebase:
 | **Docker full stack** | Backend + frontend (nginx) + Kafka + Kafka UI via `docker-compose.yml` |
 | **Distributed semantic memory (ADSM)** | Episodic + temporal graph + hierarchical layers + replay — Redis, Pinecone, FAISS, optional Chroma/Neo4j, Kafka `orion.semantic.memory.events` |
 | **Hybrid graph-centric cognition (HGFC)** | Graph-primary scientific memory, federated novelty isolation, novelty governance, hybrid vector+graph retrieval — `orion_semantic_cognition/` |
+| **Universal core / SaaS governance** | Ontology-native validator-first envelope across all domains — `orion_saas_governance/` |
+| **Unified professional memory** | L0–L4 facade over Pinecone + HGFC + ADSM — `orion_memory/` |
 
-> Deep dive: [semantic_engine/README.md](semantic_engine/README.md) · [orion_distributed_core/README.md](orion_distributed_core/README.md) · `orion_semantic_memory/` (ADSM) · `orion_semantic_cognition/` (HGFC)
+> Deep dive: [semantic_engine/README.md](semantic_engine/README.md) · [orion_distributed_core/README.md](orion_distributed_core/README.md) · `orion_semantic_memory/` (ADSM) · `orion_semantic_cognition/` (HGFC) · `orion_saas_governance/` · `orion_memory/README.md`
 
 ---
 
 ## Table of contents
 
+0. [Current system (2026)](#current-system-2026)
 1. [What is implemented](#1-what-is-implemented)
 2. [Architecture](#2-architecture)
 3. [ORION vNext pipeline](#3-orion-vnext-pipeline)
@@ -72,6 +217,7 @@ Recent major additions to the codebase:
 6. [Distributed & swarm intelligence](#6-distributed--swarm-intelligence)
 7. [Distributed semantic memory (ADSM)](#7-distributed-semantic-memory-adsm)
 7.5. [Hybrid graph-centric cognition (HGFC)](#75-hybrid-graph-centric-cognition-hgfc)
+7.6. [Universal core / SaaS-grade governance](#76-universal-core--saas-grade-governance)
 8. [Trust, literature, and domain safety](#8-trust-literature-and-domain-safety)
 9. [Outputs and artifacts](#9-outputs-and-artifacts)
 10. [HTTP API & frontend](#10-http-api--frontend)
@@ -123,11 +269,13 @@ Recent major additions to the codebase:
 |------|--------|----------|
 | **Distributed core (MCP + Kafka)** | ✅ | `orion_distributed_core/` |
 | **Swarm coordinator** | ✅ | `orion_distributed_core/swarm/` |
-| **FastAPI routes** | ✅ | `api/main.py`, `semantic_routes.py`, `swarm_routes.py`, `distributed_routes.py`, `mcp_routes.py` |
+| **FastAPI routes** | ✅ | `api/main.py`, `semantic_routes.py`, `cognition_routes.py`, `memory_routes.py`, `saas_routes.py`, `swarm_routes.py`, `distributed_routes.py`, `mcp_routes.py` |
 | **React UI** | ✅ | `frontend/` — SwarmPanel, DistributedPanel, ResultTabs |
 | **Docker stack** | ✅ | `docker-compose.yml`, `scripts/docker-up.sh` |
 | **Distributed semantic memory (ADSM)** | ✅ | `orion_semantic_memory/` — episodic, temporal graph, replay, swarm shared state |
 | **Hybrid graph-centric cognition (HGFC)** | ✅ | `orion_semantic_cognition/` — graph memory, novelty governance, federated isolation |
+| **Universal core / SaaS governance** | ✅ | `orion_saas_governance/` — ontology, benchmark, graph, template, literature, graceful, deployment, novelty |
+| **Unified professional memory (L0–L4)** | ✅ | `orion_memory/` — Pinecone + HGFC + ADSM facade for vNext |
 
 ---
 
@@ -140,26 +288,36 @@ Recent major additions to the codebase:
                │ HTTP / proxy
 ┌──────────────▼──────────────────────────────────────────────────┐
 │  FastAPI (api/main.py) — port 8000                               │
-│  /vnext/run  /semantic/*  /api/swarm/*  /api/distributed/*  /api/mcp │
+│  /vnext/run  /semantic/*  /api/cognition/*  /api/memory/*      │
+│  /api/saas/*  /api/swarm/*  /api/distributed/*  /api/mcp         │
 └──────────────┬──────────────────────────────────────────────────┘
                │
 ┌──────────────▼──────────────────────────────────────────────────┐
 │  ORION vNext (orion_vnext_system.py)                             │
-│  Literature → QIPSR → vSTRICT collapse → governance → agents     │
+│  Literature → QIPSR → vSTRICT → universal core → gap/plan/report │
 └──────────────┬──────────────────────────────────────────────────┘
                │
-     ┌─────────┴─────────┬─────────────────────┬──────────────────┐
-     ▼                   ▼                     ▼                  ▼
- semantic_engine/   governance stack      orion_distributed_core/  orion_semantic_memory/
- (QIPSR)            (strong/zero-flaw)    (MCP, Kafka, swarm)      (ADSM: Redis, Pinecone, …)
+     ┌─────────┴─────────┬──────────────┬──────────────┬───────────┐
+     ▼                   ▼              ▼              ▼           ▼
+ semantic_engine/  orion_saas_    orion_semantic_  orion_semantic_  orion_
+ (QIPSR)           governance      cognition        memory           distributed_core/
+                   (universal core) (HGFC)           (ADSM)           (Kafka/MCP/swarm)
+                         │              │              │
+                         └──────────────┴──────────────┘
+                                        │
+                              orion_memory/ (L0–L4 facade)
+                                        │
+                         Pinecone · Redis · FAISS · Neo4j · Kafka
 ```
 
-**Two memory layers (complementary):**
+**Memory layers (unified via `orion_memory/`):**
 
 | Layer | Package | Role |
 |-------|---------|------|
-| **Long-term vector memory** | `memmory/vector_store.py` (Pinecone) | Past research cycles — topic-scoped `retrieve_context` / `store_research_cycle` |
-| **Distributed semantic memory (ADSM)** | `orion_semantic_memory/` | Per-workflow **episodes**, **temporal graph**, **L0/L1/L2** compression, **replay** snapshots, **swarm shared** state |
+| **L0 — Long-term vector** | `memmory/vector_store.py` (Pinecone) | Past research cycles — `retrieve_context` / `store_research_cycle` |
+| **L1 — Episodic** | `orion_semantic_memory/` (ADSM) | Per-workflow episodes, replay, FAISS collision |
+| **L2 — Graph cognition** | `orion_semantic_cognition/` (HGFC) | Hybrid vector+graph retrieval, novelty governance |
+| **Governance envelope** | `orion_saas_governance/` | Universal core firewalls on ontology, benchmarks, templates, literature |
 
 ### Execution paths
 
@@ -178,20 +336,20 @@ For **current product behavior**, treat **Path A or B** as canonical.
 
 High-level order inside `OrionVNextSystem.run()`:
 
-1. **Mission and routing** — Mission text, domain requirements, task decomposition, RL necessity detection, domain relevance filter, **ontology lock** (`vstrict_lite.lock_ontology`).
-2. **Memory and web** — Pinecone `retrieve_context` → optional **HGFC hybrid augment** (`ORION_HGFC_ENABLED=true`, vector + graph + GraphRAG) or **ADSM augment** fallback; Semantic Scholar brief; parallel evidence bundle.
-3. **Ranking and intelligence** — Literature ranking, RL literature gate, literature intelligence, benchmark intelligence, failure diagnostics.
-4. **Semantic layer** — `analyze_quantum_semantics` (QIPSR) → **HGFC/ADSM context merge** (post-QIPSR, graph-expanded) → **`stable_ontology_collapse`** → strong/zero-flaw envelope → alignment warnings → semantic/graph specialists → optional debate/consensus.
+1. **Mission and routing** — Mission text, domain requirements, task decomposition, RL necessity detection, domain relevance filter, **ontology lock** (`vstrict_lite.lock_ontology`) → **universal core mission harden** (`saas_harden_after_ontology_lock`).
+2. **Memory and web** — `orion_memory.professional_retrieve_context` (L0 Pinecone → L2 HGFC with ontology-constrained graph → L1 ADSM); Semantic Scholar brief; parallel evidence bundle.
+3. **Ranking and intelligence** — **Ontology-native literature harden** (`saas_harden_literature`); RL literature gate; literature intelligence; benchmark intelligence; failure diagnostics.
+4. **Semantic layer** — `analyze_quantum_semantics` (QIPSR) → **post-QIPSR memory merge** (ontology_lock passed to HGFC) → **`stable_ontology_collapse`** → **universal post-collapse** (ontology + continuity + benchmark lineage) → strong/zero-flaw envelope → specialists → optional debate/consensus.
 5. **QIPSR literature methodology** — Embedding clusters for gap/novelty (when `ORION_QIPSR_METHODOLOGY=true`).
 6. **Goal and literature summary** — `understand_goal`, `fetch_and_summarize`.
-7. **Gap and novelty** — `find_gap`, `evaluate_novelty`, novelty validation, **HGFC governance** (fingerprint, collision, quarantine).
+7. **Gap and novelty** — `find_gap`, `evaluate_novelty`, **HGFC governance** + **universal novelty governance** (saturation-aware, deployment-grounded).
 8. **Domain experts and fusion** — Specialist briefs, interdisciplinary fusion, hypotheses.
-9. **Plan, evaluate, reflect** — Task-native `create_plan`, ontology alignment summary, RL sanitization.
+9. **Plan, evaluate, reflect** — Task-native `create_plan` → **universal pre-synthesis gate** (benchmark + template + deployment + graceful); ontology alignment summary; RL sanitization.
 10. **Integrity stack** — research_integrity, hallucination_prevention, scientific_critic, reproducibility_auditor, benchmark_validator.
 11. **Execution gate** — Optional halt on thin literature (`ORION_HALT_ON_GATE_FAILURE`).
-12. **Report** — `generate_report` → research governor → optional self-critique.
+12. **Report** — `generate_report` → research governor → **universal report pre-synthesis** → optional self-critique.
 13. **Publication agents** — publication_readiness, scopus, research_impact.
-14. **Store and return** — Pinecone `store_research_cycle` + **ADSM `record_episode`** (hierarchical layers, temporal graph, Kafka events, replay snapshot); profiling; `research_proposal_markdown`; distributed workflow ID.
+14. **Store and return** — `professional_store_cycle` (Pinecone + ADSM + HGFC); **`saas_governance` / `universal_core` grade report**; profiling; `research_proposal_markdown`; distributed workflow ID.
 
 **Optional:** Swarm evidence pass when `ORION_SWARM_AUTO_ON_VNEXT=true` — swarm results written to **ADSM shared Redis** (`record_swarm_shared`).
 
@@ -597,6 +755,7 @@ Key fields from `run_orion_vnext()` / `OrionVNextSystem.run()`:
 | `final_report` | Governor-processed manuscript |
 | `research_proposal_markdown` | Full structured proposal |
 | `structured_synthesis` | Dynamic markdown report |
+| `saas_governance` / `universal_core` | Universal dimension grades (ontology, benchmark, routing, continuity, literature, template, deployment, survivability) |
 | `distributed.workflow_id` | MCP workflow ID (when distributed on) |
 | `memory_context` | Pinecone history + optional ADSM auxiliary block |
 | `research_pipeline_warnings` | Alignment, halt, compute-saver warnings |
