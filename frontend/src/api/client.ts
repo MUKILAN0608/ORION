@@ -29,6 +29,23 @@ export async function runVNextPipeline(
   return data;
 }
 
+export async function briefingChat(body: {
+  message: string;
+  topic: string;
+  context?: Record<string, unknown>;
+}): Promise<{ reply: string }> {
+  const res = await fetch(`${API_BASE}/api/vnext/briefing`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json()) as { reply?: string; detail?: string };
+  if (!res.ok) {
+    throw new Error(typeof data.detail === "string" ? data.detail : `Briefing failed (${res.status})`);
+  }
+  return { reply: data.reply || "" };
+}
+
 export async function checkHealth(): Promise<boolean> {
   try {
     const res = await fetch(`${API_BASE}/health`);

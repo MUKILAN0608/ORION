@@ -42,6 +42,8 @@ export interface RefTableRow {
   benchmarkImportance: string;
   domainAlignment: string;
   url: string;
+  cluster: string;
+  connection: string;
 }
 
 export interface OrionResult {
@@ -80,7 +82,14 @@ export interface OrionResult {
   scopus_recommendations?: string;
   impact_estimate?: string;
   novelty_validation?: string;
+  novelty?: string;
+  gap_dossier?: string;
   hypotheses?: string;
+  evaluation?: Record<string, unknown> | string;
+  reflection?: string;
+  plan?: string;
+  universal_governance?: Record<string, unknown>;
+  universal_core?: Record<string, unknown>;
   graph_intelligence?: string;
   semantic_collapse?: Record<string, unknown>;
   distributed?: { workflow_id?: string };

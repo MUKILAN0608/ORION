@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AgentMode, OrionResult } from "../types/orion";
 import { checkHealth, runVNextPipeline } from "../api/client";
 import { getMergedReferences } from "../utils/refs";
+import { filterRefsByTopic } from "../utils/literaturePurify";
 import { useResearchSessions } from "./useResearchSessions";
 import { useSessionResults } from "./useSessionResults";
 import { useResearchVersions } from "./useResearchVersions";
@@ -16,6 +17,14 @@ export interface PipelineConfig {
   reasoningMode: string;
   strictDomainLock: boolean;
   agentMode: AgentMode;
+  /** Literature filter — default last 5 calendar years */
+  literatureYearMin: number;
+  literatureYearMax: number;
+}
+
+function defaultLiteratureYears() {
+  const y = new Date().getFullYear();
+  return { literatureYearMin: y - 5, literatureYearMax: y };
 }
 
 export function useOrionPipeline() {
@@ -33,6 +42,7 @@ export function useOrionPipeline() {
     reasoningMode: "hybrid",
     strictDomainLock: true,
     agentMode: "hybrid",
+    ...defaultLiteratureYears(),
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -124,7 +134,16 @@ export function useOrionPipeline() {
     [sessions, loadResult]
   );
 
-  const refs = result ? getMergedReferences(result) : [];
+  const rawRefs = useMemo(
+    () => (result ? getMergedReferences(result) : []),
+    [result]
+  );
+  const topicForRefs =
+    config.topic.trim() || (typeof result?.mission === "string" ? result.mission : "");
+  const refs = useMemo(
+    () => filterRefsByTopic(rawRefs, topicForRefs),
+    [rawRefs, topicForRefs]
+  );
   const workflowId =
     (result as { distributed?: { workflow_id?: string } } | null)?.distributed
       ?.workflow_id ?? null;

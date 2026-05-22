@@ -1,5 +1,8 @@
 import { Card } from "../ui/Card";
 import type { OrionResult } from "../../types/orion";
+import { sanitizeResearchText } from "../../utils/sanitizeReport";
+import { refineProse } from "../../utils/refineText";
+import { FormattedResearchText } from "./FormattedResearchText";
 
 type Props = {
   result: OrionResult | null;
@@ -7,7 +10,8 @@ type Props = {
 };
 
 export function MethodologyModule({ result, loading }: Props) {
-  const body = result?.research_proposal_markdown?.trim();
+  const raw = sanitizeResearchText(result?.research_proposal_markdown || "");
+  const body = refineProse(raw, 12000) || raw;
 
   if (loading && !result) {
     return (
@@ -31,18 +35,15 @@ export function MethodologyModule({ result, loading }: Props) {
     return (
       <Card title="Proposed methodology" className="ox-span-12" compact>
         <p className="ox-empty-hint">
-          This run did not return a methodology section. Check Outputs for other narrative sections, or re-run
-          with adjusted constraints.
+          This run did not return a methodology section. Re-run with clearer constraints or check Outputs.
         </p>
       </Card>
     );
   }
 
   return (
-    <Card title="Proposed methodology" className="ox-span-12" compact>
-      <article className="ox-methodology-body">
-        <pre className="ox-methodology-pre">{body}</pre>
-      </article>
+    <Card title="Proposed methodology" className="ox-span-12 ox-methodology-card" compact>
+      <FormattedResearchText text={body} className="ox-methodology-body" />
     </Card>
   );
 }

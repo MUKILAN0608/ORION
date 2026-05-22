@@ -1,105 +1,67 @@
-import type { LiteratureRef, OrionResult } from "../../types/orion";
-import { KpiStrip } from "./KpiStrip";
-import type { MetricCard } from "../../utils/researchMetrics";
+import type { OrionResult } from "../../types/orion";
 import { Card } from "../ui/Card";
-import { downloadFullReport, downloadFullReportJson, downloadFullReportPdf } from "../../utils/reportExport";
+import { buildResearchBrief } from "../../utils/researchBrief";
 
 type Props = {
   result: OrionResult | null;
-  metrics: MetricCard[];
-  refCount: number;
-  apiOk: boolean | null;
-  successMsg: string | null;
   hasPastResult: boolean;
   topic: string;
-  refs: LiteratureRef[];
   loading: boolean;
+  successMsg: string | null;
 };
 
 export function OverviewPanel({
   result,
-  metrics,
-  refCount,
-  apiOk,
-  successMsg,
   hasPastResult,
   topic,
-  refs,
   loading,
+  successMsg,
 }: Props) {
-  const summary =
-    result?.executive_summary ||
-    (typeof result?.formatted_report === "string"
-      ? result.formatted_report.slice(0, 600)
-      : null);
+  const brief = buildResearchBrief(result, topic);
+
+  if (!hasPastResult && !loading) {
+    return (
+      <div className="ox-research-brief-empty">
+        <p>Define your mission below, use <strong>+</strong> to add constraints, then launch research.</p>
+      </div>
+    );
+  }
+
+  if (loading && !result) {
+    return (
+      <div className="ox-research-brief-loading">
+        <span className="ox-spinner" aria-hidden />
+        <span>Running autonomous research…</span>
+      </div>
+    );
+  }
 
   return (
-    <>
-      <section className="ox-mission-banner ox-mission-banner-soft">
-        <div>
-          <h2>Scientific intelligence workspace</h2>
-          <p>
-            Autonomous literature synthesis and discovery — explore the corpus, methodology, and full outputs from
-            the workspace navigation.
+    <div className="ox-research-brief">
+      {successMsg && <div className="ox-alert ox-alert-success ox-alert-compact">{successMsg}</div>}
+
+      <Card title="Research topic" className="ox-brief-card" compact>
+        <p className="ox-brief-lead">{brief.topic}</p>
+      </Card>
+
+      <div className="ox-brief-grid">
+        <Card title="Problem statement" className="ox-brief-card" compact>
+          <p className="ox-brief-body">
+            {brief.problemStatement || "Problem framing will appear after the literature pass completes."}
           </p>
-        </div>
-      </section>
-
-      {successMsg && <div className="ox-alert ox-alert-success">{successMsg}</div>}
-
-      <KpiStrip metrics={metrics} refCount={refCount} loading={loading} apiOk={apiOk} />
-
-      {hasPastResult && result ? (
-        <Card
-          title="Executive synthesis"
-          className="ox-span-12"
-          compact
-          action={
-            <div className="ox-inline-actions">
-              <button
-                type="button"
-                className="ox-btn ox-btn-sm ox-btn-primary"
-                onClick={() => result && downloadFullReportPdf(result, topic, refs)}
-              >
-                PDF
-              </button>
-              <button
-                type="button"
-                className="ox-btn ox-btn-sm"
-                onClick={() => downloadFullReport(result, topic, refs)}
-              >
-                Markdown
-              </button>
-              <button
-                type="button"
-                className="ox-btn ox-btn-sm"
-                onClick={() => downloadFullReportJson(result, topic)}
-              >
-                JSON
-              </button>
-            </div>
-          }
-        >
-          <p className="ox-result-summary">
-            {summary ||
-              "Synthesis complete. Open Literature for the interactive corpus, Methodology for the proposed approach, and Outputs for the full document."}
-          </p>
-          {refCount > 0 && (
-            <div className="ox-result-meta">
-              <span>{refCount} sources linked to this synthesis</span>
-            </div>
-          )}
         </Card>
-      ) : (
-        !loading && (
-          <Card title="Welcome" className="ox-span-12" compact>
-            <p className="ox-empty-hint">
-              Describe your research mission in the composer below. Past runs stay in the sidebar for
-              quick return.
-            </p>
-          </Card>
-        )
+        <Card title="Research gap" className="ox-brief-card" compact>
+          <p className="ox-brief-body">
+            {brief.researchGap || "Gap synthesis will appear once the corpus is indexed."}
+          </p>
+        </Card>
+      </div>
+
+      {brief.noveltyNote && (
+        <Card title="Novelty" className="ox-brief-card" compact>
+          <p className="ox-brief-body">{brief.noveltyNote}</p>
+        </Card>
       )}
-    </>
+    </div>
   );
 }

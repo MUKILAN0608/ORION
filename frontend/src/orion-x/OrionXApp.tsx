@@ -7,14 +7,13 @@ import { Sidebar } from "./layout/Sidebar";
 import { WorkspaceView } from "./workspace/WorkspaceView";
 import { StatusStrip } from "./layout/StatusStrip";
 import { ResearchComposer } from "./layout/ResearchComposer";
-import { TopicMissionBar } from "./layout/TopicMissionBar";
+import { ResearchSettingsRail } from "./layout/ResearchSettingsRail";
 import { profilingStages } from "../utils/researchMetrics";
 import type { WorkspaceSection } from "./navigation";
 
 export default function OrionXApp() {
   const [activeSection, setActiveSection] = useState<WorkspaceSection>("overview");
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
-  const [constraintInput, setConstraintInput] = useState("");
   const [activeVersionId, setActiveVersionId] = useState<string | null>(null);
 
   const pipeline = useOrionPipeline();
@@ -22,7 +21,8 @@ export default function OrionXApp() {
   const events = useWorkflowActivity(pipeline.workflowId, pipeline.loading);
   const stages = profilingStages(pipeline.result);
   const versions = listForSession(pipeline.sessionId);
-  const topicPreview = pipeline.config.topic.trim() || pipeline.result?.mission || "";
+
+  const showSettingsRail = activeSection === "overview" && !pipeline.result;
 
   const onNewResearch = () => {
     pipeline.startNewSession();
@@ -36,13 +36,6 @@ export default function OrionXApp() {
     setPinnedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
-  };
-
-  const onAddConstraint = () => {
-    const c = constraintInput.trim();
-    if (!c) return;
-    pipeline.setConfig((prev) => ({ ...prev, constraints: [...prev.constraints, c] }));
-    setConstraintInput("");
   };
 
   const onSelectVersion = (versionId: string) => {
@@ -74,20 +67,10 @@ export default function OrionXApp() {
           />
 
           <div className="ox-workspace-col">
-            <TopicMissionBar
-              topicPreview={topicPreview}
-              config={pipeline.config}
-              setConfig={pipeline.setConfig}
-              versions={versions}
-              activeVersionId={activeVersionId}
-              onSelectVersion={onSelectVersion}
-              constraintInput={constraintInput}
-              setConstraintInput={setConstraintInput}
-              onAddConstraint={onAddConstraint}
-            />
             <WorkspaceView
               activeSection={activeSection}
               config={pipeline.config}
+              setConfig={pipeline.setConfig}
               loading={pipeline.loading}
               result={pipeline.result}
               refs={pipeline.refs}
@@ -97,18 +80,33 @@ export default function OrionXApp() {
               events={events}
               workflowId={pipeline.workflowId}
             />
-            <ResearchComposer
+            {activeSection === "overview" && (
+              <ResearchComposer
+                config={pipeline.config}
+                setConfig={pipeline.setConfig}
+                loading={pipeline.loading}
+                onLaunch={() => void pipeline.launch()}
+              />
+            )}
+            {pipeline.loading && (
+              <StatusStrip
+                loading={pipeline.loading}
+                workflowId={pipeline.workflowId}
+                stages={stages}
+              />
+            )}
+          </div>
+
+          {showSettingsRail && (
+            <ResearchSettingsRail
               config={pipeline.config}
               setConfig={pipeline.setConfig}
               loading={pipeline.loading}
-              onLaunch={() => void pipeline.launch()}
+              versions={versions}
+              activeVersionId={activeVersionId}
+              onSelectVersion={onSelectVersion}
             />
-            <StatusStrip
-              loading={pipeline.loading}
-              workflowId={pipeline.workflowId}
-              stages={stages}
-            />
-          </div>
+          )}
         </div>
 
         {pipeline.loading && (

@@ -1,6 +1,9 @@
 import type { LiteratureRef, OrionResult } from "../types/orion";
 import { jsPDF } from "jspdf";
 import { getMergedReferences, refsToTableRows } from "./refs";
+import { sanitizeResearchText } from "./sanitizeReport";
+import { buildEnterpriseOutputSections } from "./extractOutputSections";
+import { buildResearchBrief } from "./researchBrief";
 
 export type ReportSectionKey =
   | "executive_summary"
@@ -29,10 +32,10 @@ export const REPORT_SECTIONS: Array<{ title: string; key: ReportSectionKey }> = 
 function sectionText(result: OrionResult | null, key: ReportSectionKey): string {
   if (!result) return "";
   const raw = result[key];
-  if (typeof raw === "string" && raw.trim()) return raw.trim();
+  if (typeof raw === "string" && raw.trim()) return sanitizeResearchText(raw.trim());
   if (key === "formatted_report") {
     const alt = result.final_report;
-    return typeof alt === "string" ? alt.trim() : "";
+    return typeof alt === "string" ? sanitizeResearchText(alt.trim()) : "";
   }
   return "";
 }
@@ -75,11 +78,74 @@ export function exportSectionMarkdown(
   );
 }
 
+export function buildEnterpriseReportMarkdown(
+  result: OrionResult,
+  topic: string,
+  refs: LiteratureRef[] = getMergedReferences(result)
+): string {
+  const lines: string[] = [];
+  const stamp = new Date().toISOString();
+  const brief = buildResearchBrief(result, topic);
+
+  lines.push("# ORION X — Research Report");
+  lines.push("");
+  lines.push(`**Topic:** ${topic || result.mission || "Untitled research"}`);
+  lines.push(`**Generated:** ${stamp}`);
+  lines.push("");
+
+  if (brief.problemStatement) {
+    lines.push("## Problem statement");
+    lines.push("");
+    lines.push(brief.problemStatement);
+    lines.push("");
+  }
+  if (brief.researchGap) {
+    lines.push("## Research gap");
+    lines.push("");
+    lines.push(brief.researchGap);
+    lines.push("");
+  }
+  if (brief.noveltyNote) {
+    lines.push("## Novelty");
+    lines.push("");
+    lines.push(brief.noveltyNote);
+    lines.push("");
+  }
+
+  for (const section of buildEnterpriseOutputSections(result)) {
+    lines.push(`## ${section.title}`);
+    lines.push("");
+    lines.push(section.body);
+    lines.push("");
+  }
+
+  if (refs.length) {
+    lines.push("## Literature corpus (excerpt)");
+    lines.push("");
+    const rows = refsToTableRows(refs, topic);
+    lines.push("| # | Year | Title | Cluster | Relevance |");
+    lines.push("| --- | --- | --- | --- | --- |");
+    rows.slice(0, 80).forEach((r, i) => {
+      const title = r.title.replace(/\|/g, "\\|");
+      lines.push(`| ${i + 1} | ${r.year} | ${title} | ${r.cluster} | ${r.relevanceScore.toFixed(2)} |`);
+    });
+    lines.push("");
+  }
+
+  lines.push("---");
+  lines.push("");
+  lines.push("*ORION X Scientific Intelligence Cloud*");
+  return lines.join("\n");
+}
+
 export function buildFullReportMarkdown(
   result: OrionResult,
   topic: string,
   refs: LiteratureRef[] = getMergedReferences(result)
 ): string {
+  const enterprise = buildEnterpriseReportMarkdown(result, topic, refs);
+  if (buildEnterpriseOutputSections(result).length > 0) return enterprise;
+
   const lines: string[] = [];
   const stamp = new Date().toISOString();
 
@@ -219,7 +285,7 @@ export function downloadFullReportPdf(
   refs?: LiteratureRef[]
 ) {
   const merged = refs ?? getMergedReferences(result);
-  const md = buildFullReportMarkdown(result, topic, merged);
+  const md = buildEnterpriseReportMarkdown(result, topic, merged);
   const plain = stripMarkdownForPdf(md);
 
   const doc = new jsPDF({ unit: "pt", format: "a4" });
@@ -241,7 +307,7 @@ export function downloadFullReportPdf(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
   needSpace(22);
-  doc.text("ORION X — Research report", margin, y);
+  doc.text("ORION X — Enterprise Research Report", margin, y);
   y += 22;
 
   doc.setFont("helvetica", "normal");
@@ -279,7 +345,7 @@ export function downloadFullReportPdf(
     doc.setFont("helvetica", "italic");
     doc.setFontSize(9);
     doc.text(
-      "… Body truncated for PDF size. Use Markdown export for the complete text.",
+      "… Body truncated for PDF size. Re-run with a narrower scope for a shorter report.",
       margin,
       y
     );

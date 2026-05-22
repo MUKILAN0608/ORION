@@ -1,5 +1,6 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { PipelineConfig } from "../../hooks/useOrionPipeline";
+import { mergeUniqueConstraints, sentenceTokenize } from "../../utils/sentenceTokenize";
 
 type Props = {
   config: PipelineConfig;
@@ -10,6 +11,8 @@ type Props = {
 
 export function ResearchComposer({ config, setConfig, loading, onLaunch }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [constraintDraft, setConstraintDraft] = useState("");
+  const [constraintsOpen, setConstraintsOpen] = useState(false);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -25,10 +28,55 @@ export function ResearchComposer({ config, setConfig, loading, onLaunch }: Props
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, []);
 
+  const addConstraints = () => {
+    const parts = sentenceTokenize(constraintDraft);
+    if (!parts.length) return;
+    setConfig((c) => ({
+      ...c,
+      constraints: mergeUniqueConstraints(c.constraints, parts),
+    }));
+    setConstraintDraft("");
+    setConstraintsOpen(false);
+  };
+
   return (
-    <footer className="ox-composer" role="form" aria-label="Research composer">
+    <footer className="ox-composer ox-composer-main-only" role="form" aria-label="Research composer">
       <div className="ox-composer-inner">
+        {config.constraints.length > 0 && (
+          <div className="ox-composer-constraints">
+            {config.constraints.map((c, i) => (
+              <span key={i} className="ox-composer-chip">
+                {c}
+                <button
+                  type="button"
+                  aria-label="Remove constraint"
+                  disabled={loading}
+                  onClick={() =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      constraints: prev.constraints.filter((_, idx) => idx !== i),
+                    }))
+                  }
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
         <div className="ox-composer-main">
+          <button
+            type="button"
+            className={`ox-composer-add ${constraintsOpen ? "active" : ""}`}
+            disabled={loading}
+            onClick={() => setConstraintsOpen((o) => !o)}
+            aria-label="Add constraints"
+            aria-expanded={constraintsOpen}
+            title="Add constraints"
+          >
+            <span aria-hidden>+</span>
+          </button>
           <textarea
             ref={textareaRef}
             className="ox-composer-input"
@@ -39,7 +87,7 @@ export function ResearchComposer({ config, setConfig, loading, onLaunch }: Props
             }}
             onKeyDown={onKeyDown}
             onInput={resize}
-            placeholder="Define your research mission — domain, objectives, and constraints…"
+            placeholder="Research mission — objectives, domain, and success criteria…"
             rows={1}
             disabled={loading}
             aria-label="Research mission"
@@ -67,34 +115,30 @@ export function ResearchComposer({ config, setConfig, loading, onLaunch }: Props
           </button>
         </div>
 
-        <div className="ox-composer-toolbar">
-          <div className="ox-composer-selects">
-            <label className="ox-composer-field">
-              <span>Novelty</span>
-              <select
-                value={config.novelty}
+        {constraintsOpen && (
+          <div className="ox-composer-constraints-popover" role="dialog" aria-label="Add constraints">
+            <p className="ox-composer-popover-hint">Each sentence becomes an active constraint for the run.</p>
+            <div className="ox-composer-constraint-row">
+              <textarea
+                className="ox-composer-constraint-input"
+                value={constraintDraft}
                 disabled={loading}
-                onChange={(e) => setConfig((c) => ({ ...c, novelty: e.target.value }))}
+                onChange={(e) => setConstraintDraft(e.target.value)}
+                placeholder="Scope, datasets, baselines, evaluation requirements…"
+                rows={2}
+                autoFocus
+              />
+              <button
+                type="button"
+                className="ox-btn ox-btn-sm ox-btn-primary"
+                disabled={loading || !constraintDraft.trim()}
+                onClick={addConstraints}
               >
-                <option value="moderate">Moderate</option>
-                <option value="high">High</option>
-                <option value="breakthrough">Breakthrough</option>
-              </select>
-            </label>
-            <label className="ox-composer-field">
-              <span>Depth</span>
-              <select
-                value={config.depth}
-                disabled={loading}
-                onChange={(e) => setConfig((c) => ({ ...c, depth: e.target.value }))}
-              >
-                <option value="standard">Standard</option>
-                <option value="deep">Deep</option>
-                <option value="exhaustive">Exhaustive</option>
-              </select>
-            </label>
+                Apply
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </footer>
   );

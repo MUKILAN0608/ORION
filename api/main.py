@@ -30,7 +30,12 @@ from api.memory_routes import router as memory_router
 from api.cognition_routes import router as cognition_router
 from api.mcp_routes import router as mcp_router
 from api.swarm_routes import router as swarm_router
-from api.schemas import VNextRunRequest, VNextRunResponse
+from api.schemas import (
+    BriefingChatRequest,
+    BriefingChatResponse,
+    VNextRunRequest,
+    VNextRunResponse,
+)
 from api.semantic_routes import router as semantic_router
 from api.saas_routes import router as saas_router
 from api.expansion_routes import router as expansion_router
@@ -184,6 +189,46 @@ async def run_vnext(body: VNextRunRequest) -> VNextRunResponse:
             status_code=500,
             detail={"status": "error", "error": detail, "elapsed_seconds": elapsed},
         ) from exc
+
+
+@app.post("/api/vnext/briefing", response_model=BriefingChatResponse)
+async def briefing_chat(body: BriefingChatRequest) -> BriefingChatResponse:
+    """Interactive briefing analyst — explains gaps, methodology, and literature limits."""
+    msg = (body.message or "").strip()
+    if not msg:
+        raise HTTPException(status_code=400, detail="message is required")
+    topic = (body.topic or "Research").strip()
+    ctx = body.context or {}
+    gap = str(ctx.get("gap_dossier") or "")[:2000]
+    summary = str(ctx.get("executive_summary") or "")[:2000]
+    method = str(ctx.get("research_proposal_markdown") or "")[:2000]
+    novelty = str(ctx.get("novelty_validation") or "")[:800]
+    ref_n = ctx.get("ref_count", 0)
+    prompt = (
+        "You are ORION Briefing Agent — a senior research analyst speaking to the principal investigator.\n"
+        "Answer clearly in 2–5 sentences. Focus on: research findings, proposed methodology, "
+        "what prior literature lacks or under-addresses, and actionable gaps. "
+        "Do NOT mention domain locks, ontology governance, internal validators, or system configuration.\n\n"
+        f"Mission: {topic}\n"
+        f"Sources indexed: {ref_n}\n"
+        f"Gap dossier excerpt:\n{gap}\n\n"
+        f"Executive summary excerpt:\n{summary}\n\n"
+        f"Methodology excerpt:\n{method}\n\n"
+        f"Novelty:\n{novelty}\n\n"
+        f"User question: {msg}\n\n"
+        "Reply:"
+    )
+    try:
+        from gemini_client import ask_gemini
+
+        reply = ask_gemini(
+            prompt=prompt,
+            generation_config={"temperature": 0.35, "max_output_tokens": 512},
+            model_name="gemini-1.5-flash",
+        )
+        return BriefingChatResponse(reply=(reply or "").strip())
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 if _FRONTEND_DIST.is_dir():

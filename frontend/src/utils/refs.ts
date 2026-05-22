@@ -1,6 +1,11 @@
 import type { LiteratureRef, RefTableRow } from "../types/orion";
+import { clusterDisplayName, paperConnectionSummary } from "./literatureConnections";
 
-export function refsToTableRows(refs: LiteratureRef[]): RefTableRow[] {
+export function refsToTableRows(
+  refs: LiteratureRef[],
+  topic = "",
+  labelMap?: Map<string, string>
+): RefTableRow[] {
   return refs.map((ref) => {
     let year = ref.year;
     if (year === undefined || year === null || year === "" || year === "Unknown") {
@@ -33,7 +38,7 @@ export function refsToTableRows(refs: LiteratureRef[]): RefTableRow[] {
       [datasets, metrics].filter(Boolean).join(" · ") || benchmarkImportance;
 
     return {
-      title: ref.title || "Unknown",
+      title: (ref.title || "Unknown").trim(),
       year: String(year),
       citations,
       relevanceScore: rel,
@@ -41,6 +46,8 @@ export function refsToTableRows(refs: LiteratureRef[]): RefTableRow[] {
       benchmarkImportance: benchmark || benchmarkImportance,
       domainAlignment: domainAlign,
       url: ref.url || "",
+      cluster: clusterDisplayName(ref, labelMap),
+      connection: paperConnectionSummary(ref, topic, labelMap),
     };
   });
 }

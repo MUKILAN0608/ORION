@@ -239,6 +239,7 @@ class OrionVNextState:
     saas_plan_gate: Optional[Dict[str, Any]] = None
     saas_report_gate: Optional[Dict[str, Any]] = None
     saas_grade: Optional[Dict[str, Any]] = None
+    universal_stabilization: Optional[Dict[str, Any]] = None
     expansion_workflow: Optional[Dict[str, Any]] = None
     expansion_literature: Optional[Dict[str, Any]] = None
     expansion_complete: Optional[Dict[str, Any]] = None
@@ -664,6 +665,30 @@ Views:
         except Exception:
             pass
         try:
+            from orion_universal_stabilization.integration import stabilize_after_ontology_lock
+
+            stab = stabilize_after_ontology_lock(
+                topic=topic,
+                routed_agents=state.routed_domain_agents or [],
+                ontology_lock=state.ontology_lock or {},
+            )
+            state.ontology_lock = stab.get("ontology_lock", state.ontology_lock)
+            state.routed_domain_agents = stab.get("routed_agents", state.routed_domain_agents)
+            us = stab.get("universal_stabilization") or {}
+            state.universal_stabilization = {**(state.universal_stabilization or {}), **us}
+            hol = (us.get("hard_ontology_lock") or {})
+            if hol and not hol.get("passed"):
+                state.research_pipeline_warnings.append(
+                    f"universal_stabilization:ontology_lock_failed:{','.join(hol.get('violations', [])[:4])}"
+                )
+            tsr = us.get("two_stage_router") or {}
+            if tsr.get("routing_purity") is not None:
+                state.research_pipeline_warnings.append(
+                    f"universal_routing_purity:{tsr.get('routing_purity')}"
+                )
+        except Exception:
+            pass
+        try:
             from orion_expansion.config import expansion_enabled
             from orion_expansion.integration import expansion_on_workflow_start
 
@@ -722,6 +747,22 @@ Views:
             state.memory_context = purge_cross_domain_memory(
                 state.memory_context, state.ontology_lock
             )
+            try:
+                from orion_universal_stabilization.integration import stabilize_memory
+
+                mem_stab = stabilize_memory(state.memory_context, state.ontology_lock)
+                state.memory_context = mem_stab.get("memory_context", state.memory_context)
+                eq = mem_stab.get("embedding_quarantine") or {}
+                state.universal_stabilization = {
+                    **(state.universal_stabilization or {}),
+                    "embedding_quarantine": eq,
+                }
+                if eq and not eq.get("passed"):
+                    state.research_pipeline_warnings.append(
+                        "universal_stabilization:embedding_quarantine_failed"
+                    )
+            except Exception:
+                pass
         if distributed_session is not None and state.memory_context:
             await distributed_session.on_memory(state.memory_context)
 
@@ -774,6 +815,22 @@ Views:
             state.ranked_references = saas_lit.get("ranked_refs") or []
             state.saas_literature = saas_lit
             state.literature_stabilization = lit_bundle
+            try:
+                from orion_universal_stabilization.integration import stabilize_literature
+
+                lit_stab = stabilize_literature(
+                    topic,
+                    state.ranked_references or refs_raw,
+                    state.ontology_lock or {},
+                )
+                if lit_stab.get("ranked_refs"):
+                    state.ranked_references = lit_stab["ranked_refs"]
+                state.universal_stabilization = {
+                    **(state.universal_stabilization or {}),
+                    "literature": lit_stab.get("literature_stabilization"),
+                }
+            except Exception:
+                pass
         except Exception:
             lit_bundle = stabilize_literature_corpus(
                 topic, refs_raw, ontology_lock=state.ontology_lock, strict=True
@@ -973,6 +1030,23 @@ Views:
             state.semantic_collapse = saas_pc.get("semantic_collapse", state.semantic_collapse)
             state.saas_continuity = saas_pc.get("continuity")
             state.saas_benchmark_lineage = saas_pc.get("benchmark_lineage")
+        except Exception:
+            pass
+        try:
+            from orion_universal_stabilization.integration import stabilize_post_collapse
+
+            us_pc = stabilize_post_collapse(
+                semantic_collapse=state.semantic_collapse or {},
+                ontology_lock=state.ontology_lock or {},
+                memory_context=state.memory_context or "",
+                topic=topic,
+            )
+            state.semantic_collapse = us_pc.get("semantic_collapse", state.semantic_collapse)
+            state.universal_stabilization = {
+                **(state.universal_stabilization or {}),
+                "semantic_continuity": us_pc.get("semantic_continuity"),
+                "post_collapse_lock": us_pc.get("hard_ontology_lock"),
+            }
         except Exception:
             pass
         try:
@@ -1263,6 +1337,24 @@ Views:
                     state.research_pipeline_warnings.append("saas_novelty_governance:rejected")
             except Exception:
                 pass
+            try:
+                from orion_universal_stabilization.integration import stabilize_novelty
+
+                nov_stab = stabilize_novelty(
+                    f"{state.gap_dossier}\n{state.novelty}",
+                    state.ontology_lock or {},
+                    hgfc_result=hgfc_gov,
+                )
+                state.universal_stabilization = {
+                    **(state.universal_stabilization or {}),
+                    "novelty": nov_stab,
+                }
+                if nov_stab and not nov_stab.get("passed", True):
+                    state.research_pipeline_warnings.append(
+                        "universal_stabilization:novelty_realism_failed"
+                    )
+            except Exception:
+                pass
         except Exception:
             pass
         if distributed_session is not None and state.novelty_validation:
@@ -1446,6 +1538,32 @@ Views:
             state.saas_plan_gate = saas_plan
             if not saas_plan.get("allow_synthesis", True):
                 state.research_pipeline_warnings.append("saas_pre_synthesis:degraded_mode")
+            try:
+                from orion_universal_stabilization.integration import stabilize_pre_synthesis
+
+                us_plan = stabilize_pre_synthesis(
+                    text=state.plan or "",
+                    topic=topic,
+                    ontology_lock=state.ontology_lock or {},
+                    semantic_collapse=state.semantic_collapse or {},
+                    ranked_refs=state.ranked_references or [],
+                    memory_context=state.memory_context or "",
+                    rl_gate=state.rl_gate,
+                    critical_failures=list(crit) if crit else None,
+                    state=state,
+                    stage="plan",
+                )
+                state.plan = us_plan.get("sanitized_text", state.plan)
+                state.universal_stabilization = {
+                    **(state.universal_stabilization or {}),
+                    "validator_first_plan": us_plan.get("validator_first"),
+                }
+                if not us_plan.get("allow_synthesis", True):
+                    state.research_pipeline_warnings.append(
+                        "universal_stabilization:validator_first_blocked_plan"
+                    )
+            except Exception:
+                pass
         except ImportError:
             try:
                 from zero_flaw_governance import modality_native_benchmark_synthesizer, zero_flaw_enabled
@@ -1642,6 +1760,28 @@ Views:
                 state.saas_report_gate = saas_report
                 if not saas_report.get("allow_synthesis", True):
                     state.research_pipeline_warnings.append("saas_report_synthesis:degraded_mode")
+                try:
+                    from orion_universal_stabilization.integration import stabilize_pre_synthesis
+
+                    us_report = stabilize_pre_synthesis(
+                        text=state.final_report or "",
+                        topic=topic,
+                        ontology_lock=state.ontology_lock or {},
+                        semantic_collapse=state.semantic_collapse or {},
+                        ranked_refs=state.ranked_references or [],
+                        memory_context=state.memory_context or "",
+                        rl_gate=state.rl_gate,
+                        critical_failures=list(crit) if crit else None,
+                        state=state,
+                        stage="report",
+                    )
+                    state.final_report = us_report.get("sanitized_text", state.final_report)
+                    state.universal_stabilization = {
+                        **(state.universal_stabilization or {}),
+                        "validator_first_report": us_report.get("validator_first"),
+                    }
+                except Exception:
+                    pass
             except Exception:
                 pass
             skip_self_critique = saver and should_skip_reflection(alignment)
@@ -1812,6 +1952,24 @@ Report:
         if state.saas_grade:
             result_payload["saas_governance"] = state.saas_grade
             result_payload["universal_core"] = state.saas_grade
+        if state.universal_stabilization:
+            result_payload["universal_stabilization"] = state.universal_stabilization
+            try:
+                from orion_universal_stabilization.orchestrator import (
+                    UniversalCoreStabilizationOrchestrator,
+                )
+
+                stab_grade = UniversalCoreStabilizationOrchestrator().build_stabilization_grade(
+                    state.universal_stabilization
+                )
+                result_payload["universal_stabilization_grade"] = stab_grade
+                if result_payload.get("universal_core"):
+                    result_payload["universal_core"] = {
+                        **result_payload["universal_core"],
+                        "stabilization": stab_grade,
+                    }
+            except Exception:
+                pass
         if state.expansion_workflow or state.expansion_literature or state.expansion_complete:
             result_payload["expansion"] = {
                 "workflow": state.expansion_workflow,

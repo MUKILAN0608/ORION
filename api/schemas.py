@@ -21,3 +21,13 @@ class VNextRunResponse(BaseModel):
     result: Optional[Dict[str, Any]] = None
     error: Optional[str] = None
     elapsed_seconds: Optional[float] = None
+
+
+class BriefingChatRequest(BaseModel):
+    message: str = Field(..., min_length=1)
+    topic: str = ""
+    context: Dict[str, Any] = Field(default_factory=dict)
+
+
+class BriefingChatResponse(BaseModel):
+    reply: str = ""

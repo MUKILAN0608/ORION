@@ -143,15 +143,16 @@ class UniversalCoreOrchestrator:
     """
 
     PRIORITY_ORDER = [
-        "mission_integrity",
+        "mission_ontology",
         "ontology_lineage",
         "benchmark_lineage",
         "modality_lineage",
-        "semantic_continuity",
-        "literature_credibility",
-        "graceful_governance",
         "deployment_realism",
-        "synthesis_sophistication",
+        "robustness_science",
+        "literature_credibility",
+        "semantic_continuity",
+        "interdisciplinary_validation",
+        "semantic_similarity",
     ]
 
     def __init__(self, cfg: Optional[SaaSGovernanceConfig] = None) -> None:
@@ -165,6 +166,13 @@ class UniversalCoreOrchestrator:
         ontology_lock: Dict[str, Any],
     ) -> Dict[str, Any]:
         route = ontology_pure_router(topic, routed_agents, ontology_lock, cfg=self.cfg)
+        try:
+            from orion_universal_stabilization.engines import two_stage_domain_router
+
+            route = two_stage_domain_router(topic, routed_agents, ontology_lock, cfg=None)
+            routed_agents = route.get("stage2_routed_agents", routed_agents)
+        except ImportError:
+            pass
         ont = universal_ontology_governance_engine(
             ontology_lock, topic=topic, cfg=self.cfg
         )

@@ -1,8 +1,8 @@
-import { Card } from "../ui/Card";
-import type { LiteratureRef } from "../../types/orion";
-import { LiteratureGalaxy } from "./LiteratureGalaxy";
-import { LiteratureClusterChart } from "./LiteratureClusterChart";
+import { useMemo } from "react";
+import type { LiteratureRef, OrionResult } from "../../types/orion";
+import { buildClusterLabelMap } from "../../utils/clusterLabels";
 import { LiteratureModule } from "./LiteratureModule";
+import { ResearchPaperMap } from "./ResearchPaperMap";
 
 type Props = {
   refs: LiteratureRef[];
@@ -10,28 +10,31 @@ type Props = {
   topic: string;
   yearMin: number;
   yearMax: number;
+  result?: OrionResult | null;
 };
 
-export function LiteratureExplorer({ refs, loading, topic, yearMin, yearMax }: Props) {
+export function LiteratureExplorer({ refs, loading, topic, yearMin, yearMax, result }: Props) {
+  const labelMap = useMemo(() => buildClusterLabelMap(result ?? null), [result]);
+
   return (
-    <div className="ox-literature-explorer">
-      <div className="ox-literature-visual-grid">
-        <Card title="Corpus field" className="ox-lit-galaxy-card" compact>
-          <div className="ox-lit-galaxy-host">
-            <LiteratureGalaxy
-              refs={refs}
-              loading={loading}
-              topic={topic}
-              yearMin={yearMin}
-              yearMax={yearMax}
-            />
-          </div>
-        </Card>
-        <Card title="Method families (volume)" className="ox-lit-chart-card" compact>
-          <LiteratureClusterChart refs={refs} yearMin={yearMin} yearMax={yearMax} />
-        </Card>
-      </div>
-      <LiteratureModule refs={refs} loading={loading} yearMin={yearMin} yearMax={yearMax} />
+    <div className="ox-literature-explorer ox-literature-polished">
+      <ResearchPaperMap
+        refs={refs}
+        loading={loading}
+        topic={topic}
+        yearMin={yearMin}
+        yearMax={yearMax}
+        labelMap={labelMap}
+        expanded
+      />
+      <LiteratureModule
+        refs={refs}
+        loading={loading}
+        yearMin={yearMin}
+        yearMax={yearMax}
+        topic={topic}
+        labelMap={labelMap}
+      />
     </div>
   );
 }

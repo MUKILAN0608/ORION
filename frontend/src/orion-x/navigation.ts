@@ -8,7 +8,7 @@ export type WorkspaceSection =
 
 /** Primary workspace destinations (Diagnostics / logs is opened from the sidebar footer). */
 export const WORKSPACE_SECTIONS: Array<{ id: WorkspaceSection; label: string }> = [
-  { id: "overview", label: "Overview" },
+  { id: "overview", label: "Research" },
   { id: "literature", label: "Literature" },
   { id: "methodology", label: "Methodology" },
   { id: "analytics", label: "Analytics" },

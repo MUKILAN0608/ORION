@@ -9,6 +9,8 @@
     "preview": "npx vite preview"
   },
   "dependencies": {
+    "cytoscape": "^3.33.4",
+    "cytoscape-fcose": "^2.2.0",
     "jspdf": "^2.5.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
