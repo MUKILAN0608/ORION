@@ -28,8 +28,9 @@
   --ox-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --ox-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
   --ox-shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.55);
-  --ox-radius: 10px;
-  --ox-radius-lg: 14px;
+  --ox-radius: 12px;
+  --ox-radius-lg: 18px;
+  --ox-radius-xl: 24px;
   --ox-font: "Inter", system-ui, sans-serif;
   --ox-mono: "JetBrains Mono", ui-monospace, monospace;
   --ox-sidebar-w: 272px;
@@ -3927,4 +3928,321 @@ body {
   font-size: 13px;
   line-height: 1.6;
   color: var(--ox-text-secondary);
+}
+
+/* —— Home hero (idle / loading) —— */
+.ox-workspace-scroll-overview {
+  display: flex;
+  flex-direction: column;
+}
+
+.ox-workspace-scroll-overview > * {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.ox-home-hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: min(72vh, 640px);
+  padding: 32px 24px 120px;
+  gap: 12px;
+}
+
+.ox-home-logo {
+  border-radius: var(--ox-radius-xl);
+  box-shadow: 0 0 48px var(--ox-accent-glow);
+  object-fit: contain;
+}
+
+.ox-home-logo-pulse {
+  animation: ox-logo-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes ox-logo-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.04); opacity: 0.92; }
+}
+
+.ox-home-title {
+  margin: 8px 0 0;
+  font-size: clamp(2.5rem, 6vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  color: var(--ox-text);
+}
+
+.ox-home-tagline {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ox-text-muted);
+  letter-spacing: 0.06em;
+}
+
+.ox-home-hint,
+.ox-home-status {
+  margin: 8px 0 0;
+  max-width: 420px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ox-text-secondary);
+}
+
+.ox-home-hero-loading .ox-spinner-lg {
+  margin-top: 8px;
+}
+
+.ox-spinner-lg {
+  width: 40px;
+  height: 40px;
+}
+
+/* Loading overlay */
+.ox-loading-logo {
+  border-radius: var(--ox-radius-xl);
+  box-shadow: 0 0 40px var(--ox-accent-glow);
+}
+
+.ox-loading-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.32em;
+  text-indent: 0.32em;
+}
+
+.ox-loading-caption {
+  font-size: 13px;
+  color: var(--ox-text-secondary);
+}
+
+/* Sidebar polish */
+.ox-sidebar-logo {
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.ox-sidebar-brand-hero {
+  gap: 12px;
+  padding: 16px 14px !important;
+}
+
+.ox-sidebar-new-btn {
+  width: 100%;
+  justify-content: center;
+  border-radius: var(--ox-radius-lg) !important;
+  padding: 11px 14px !important;
+  font-weight: 600;
+}
+
+.ox-sidebar-nav-item {
+  border-radius: var(--ox-radius-lg) !important;
+  padding: 10px 12px !important;
+  font-weight: 500;
+}
+
+.ox-session-card {
+  border-radius: var(--ox-radius-lg) !important;
+}
+
+/* Research brief — professional blocks */
+.ox-research-brief-pro {
+  max-width: 720px;
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-bottom: 24px;
+}
+
+.ox-brief-block {
+  border-radius: var(--ox-radius-xl);
+  border: 1px solid var(--ox-border);
+  background: var(--ox-surface-raised);
+  overflow: hidden;
+  box-shadow: var(--ox-shadow-sm);
+}
+
+.ox-brief-block-title {
+  margin: 0;
+  padding: 14px 20px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--ox-text-muted);
+  border-bottom: 1px solid var(--ox-border);
+}
+
+.ox-brief-block-body {
+  padding: 18px 22px 22px;
+}
+
+.ox-brief-topic {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--ox-text);
+  letter-spacing: -0.02em;
+}
+
+.ox-brief-prose {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ox-text-secondary);
+}
+
+.ox-brief-muted {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ox-text-muted);
+}
+
+.ox-brief-block-constraints {
+  border-color: color-mix(in srgb, var(--ox-accent) 25%, var(--ox-border));
+  background: color-mix(in srgb, var(--ox-accent-soft) 40%, var(--ox-surface-raised));
+}
+
+.ox-brief-constraint-list {
+  margin: 0;
+  padding: 0 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ox-text-secondary);
+}
+
+/* Composer polish */
+.ox-composer-main {
+  border-radius: var(--ox-radius-xl) !important;
+  padding: 12px 14px !important;
+  box-shadow: var(--ox-shadow), 0 0 0 1px color-mix(in srgb, var(--ox-accent) 8%, transparent);
+  transition: box-shadow 0.2s var(--ox-ease), border-color 0.2s var(--ox-ease);
+}
+
+.ox-composer-main:focus-within {
+  border-color: color-mix(in srgb, var(--ox-accent) 45%, var(--ox-border-strong));
+  box-shadow: 0 0 0 3px var(--ox-accent-soft), var(--ox-shadow);
+}
+
+.ox-composer-add {
+  border-radius: 14px !important;
+}
+
+.ox-composer-send {
+  border-radius: 14px !important;
+}
+
+.ox-composer-constraints-popover {
+  border-radius: var(--ox-radius-xl) !important;
+}
+
+.ox-card {
+  border-radius: var(--ox-radius-xl) !important;
+}
+
+/* Paper map clusters */
+.ox-paper-map-clusters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--ox-border);
+}
+
+.ox-paper-cluster-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--ox-surface-overlay);
+  border: 1px solid var(--ox-border);
+  font-size: 11px;
+  max-width: 100%;
+}
+
+.ox-paper-cluster-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ox-paper-cluster-name {
+  color: var(--ox-text-secondary);
+  line-height: 1.3;
+}
+
+.ox-paper-map-cy {
+  border-radius: var(--ox-radius-lg);
+}
+
+/* Analytics governance */
+.ox-analytics-governance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.ox-analytics-gov-card {
+  border-radius: var(--ox-radius-xl);
+  border: 1px solid var(--ox-border);
+  background: var(--ox-surface-raised);
+  overflow: hidden;
+  box-shadow: var(--ox-shadow-sm);
+}
+
+.ox-analytics-gov-title {
+  margin: 0;
+  padding: 14px 18px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: center;
+  border-bottom: 1px solid var(--ox-border);
+  color: var(--ox-text);
+}
+
+.ox-analytics-gov-chart {
+  padding: 12px 8px 4px;
+  min-height: 200px;
+}
+
+.ox-analytics-gov-body {
+  padding: 14px 18px 18px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.ox-analytics-gov-text {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.ox-analytics-hero-center {
+  text-align: center;
+}
+
+.ox-empty-center {
+  text-align: center;
+  padding: 48px 16px;
+}
+
+.ox-methodology-lead {
+  margin: 0 0 14px;
+  font-size: 12px;
+  color: var(--ox-text-muted);
 }

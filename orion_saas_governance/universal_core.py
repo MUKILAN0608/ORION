@@ -69,7 +69,12 @@ def universal_ontology_governance_engine(
         try:
             from precision_stabilization import semantic_coherence_enforcer
 
-            drift = semantic_coherence_enforcer(memory_context, ontology_lock)
+            drift = semantic_coherence_enforcer(
+                topic,
+                ontology_lock,
+                {"collapsed_ontology": collapsed_ontology or ontology_lock.get("registry_key", "")},
+                context_excerpt=memory_context[:4000],
+            )
             if drift.get("ontology_switch_detected") or drift.get("retrieval_leak_detected"):
                 violations.append("embedding_driven_ontology_switch")
                 core["ontology_drift_probability"] = max(

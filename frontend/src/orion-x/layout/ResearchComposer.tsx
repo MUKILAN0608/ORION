@@ -117,7 +117,10 @@ export function ResearchComposer({ config, setConfig, loading, onLaunch }: Props
 
         {constraintsOpen && (
           <div className="ox-composer-constraints-popover" role="dialog" aria-label="Add constraints">
-            <p className="ox-composer-popover-hint">Each sentence becomes an active constraint for the run.</p>
+            <p className="ox-composer-popover-hint">
+              Each sentence becomes an active constraint. ORION X 10/10 report governance (ontology lock,
+              gap quality firewall, benchmark-lineage, validator-first) applies to every run.
+            </p>
             <div className="ox-composer-constraint-row">
               <textarea
                 className="ox-composer-constraint-input"

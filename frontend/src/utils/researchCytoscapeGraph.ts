@@ -10,6 +10,17 @@ export type CyElement = {
 const MAX_PAPERS = 72;
 const MAX_CLUSTERS = 8;
 
+export const CLUSTER_PALETTE = [
+  "#6366f1",
+  "#22d3ee",
+  "#34d399",
+  "#fbbf24",
+  "#fb7185",
+  "#a78bfa",
+  "#f472b6",
+  "#38bdf8",
+];
+
 function refKey(r: LiteratureRef, i: number): string {
   const u = (r.url || "").trim();
   return u ? `p-${i}-${u.slice(-10)}` : `p-${i}`;
@@ -60,16 +71,18 @@ export function buildResearchCytoscapeElements(
 
   clusters.forEach(([label, members], ci) => {
     const hubId = `hub-${ci}`;
-    const hubLabel = label.length > 36 ? `${label.slice(0, 34)}…` : label;
+    const color = CLUSTER_PALETTE[ci % CLUSTER_PALETTE.length];
     elements.push({
       data: {
         id: hubId,
-        label: hubLabel,
+        label,
         kind: "cluster",
         count: members.length,
         clusterName: label,
+        clusterColor: color,
+        clusterIndex: ci,
       },
-      classes: "node-cluster",
+      classes: `node-cluster node-cluster-${ci % CLUSTER_PALETTE.length}`,
     });
     elements.push({
       data: { id: `e-mh-${ci}`, source: missionId, target: hubId, kind: "RELATED_TO" },

@@ -145,8 +145,15 @@ def find_gap(summary: str):
     """
     Extract a rigorous evidence-backed gap dossier from the literature summary.
     """
+    try:
+        from config.orion_x_orchestration import orion_x_gap_governance_block
+
+        ox_gap = orion_x_gap_governance_block()
+    except ImportError:
+        ox_gap = ""
     prompt = f"""
 {strict_mode_block()}
+{ox_gap}
 
 ROLE:
 You are a professional research-gap identification agent.

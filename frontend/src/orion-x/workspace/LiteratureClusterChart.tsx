@@ -37,7 +37,7 @@ export function LiteratureClusterChart({ refs, yearMin, yearMax }: Props) {
       const y = parseYear(r);
       if (y < lo || y > hi) continue;
       const raw = (r.methodology_family || r.methodology || "General").trim() || "General";
-      const name = raw.length > 36 ? `${raw.slice(0, 34)}…` : raw;
+      const name = raw;
       counts.set(name, (counts.get(name) ?? 0) + 1);
     }
     return Array.from(counts.entries())
@@ -70,7 +70,7 @@ export function LiteratureClusterChart({ refs, yearMin, yearMax }: Props) {
           <YAxis
             type="category"
             dataKey="name"
-            width={118}
+            width={160}
             tick={{ fill: "var(--ox-text-secondary)", fontSize: 10 }}
             interval={0}
           />

@@ -88,6 +88,10 @@ def hard_ontology_lock_engine(
     }
 
 
+def _topic_from_lock(ontology_lock: Dict[str, Any]) -> str:
+    return str(ontology_lock.get("topic_excerpt") or ontology_lock.get("topic") or "").strip()
+
+
 def embedding_quarantine_firewall(
     memory_context: str,
     ontology_lock: Dict[str, Any],
@@ -110,7 +114,13 @@ def embedding_quarantine_firewall(
     try:
         from precision_stabilization import semantic_coherence_enforcer
 
-        drift = semantic_coherence_enforcer(sanitized, ontology_lock)
+        sc = (ontology_lock.get("semantic_collapse") or {}) if isinstance(ontology_lock.get("semantic_collapse"), dict) else {}
+        drift = semantic_coherence_enforcer(
+            _topic_from_lock(ontology_lock),
+            ontology_lock,
+            sc or {"collapsed_ontology": ontology_lock.get("registry_key", "")},
+            context_excerpt=sanitized[:4000],
+        )
         if drift.get("ontology_switch_detected"):
             contamination = max(contamination, 0.4)
             violations.append("embedding_driven_ontology_switch")

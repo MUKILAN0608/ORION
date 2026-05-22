@@ -111,8 +111,10 @@ export default function OrionXApp() {
 
         {pipeline.loading && (
           <div className="ox-loading-overlay" role="status" aria-live="polite">
-            <span className="ox-spinner" aria-hidden />
-            <span>Running discovery…</span>
+            <img src="/orion_logo.png" alt="" className="ox-loading-logo" width={72} height={72} />
+            <span className="ox-loading-title">ORION</span>
+            <span className="ox-spinner ox-spinner-lg" aria-hidden />
+            <span className="ox-loading-caption">Running discovery…</span>
           </div>
         )}
       </div>

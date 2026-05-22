@@ -517,12 +517,19 @@ CONFIDENCE_JSON: {{"consensus": <0-1 float>, "contradiction_risk": <0-1 float>, 
 Views:
 {debate_views}
 """
-        synthesis = await self._run_blocking(
-            ask_gemini,
-            prompt,
-            {"temperature": 0.1, "top_p": 0.7, "max_output_tokens": 800},
-            "gemini-1.5-flash",
-        )
+        try:
+            synthesis = await self._run_blocking(
+                ask_gemini,
+                prompt,
+                {"temperature": 0.1, "top_p": 0.7, "max_output_tokens": 800},
+                "gemini-1.5-flash",
+            )
+        except Exception as exc:
+            synthesis = (
+                "[Gemini unavailable — debate synthesis skipped]\n"
+                f"Reason: {exc}\n\n"
+                "CONFIDENCE_JSON: {\"consensus\": 0.55, \"contradiction_risk\": 0.35, \"evidence_strength\": 0.5}"
+            )
         return {"debate_views": debate_views, "consensus_synthesis": synthesis}
 
     async def _run_specialists(
@@ -537,10 +544,14 @@ Views:
         jobs = []
         used_ids = []
         sem = asyncio.Semaphore(max(2, min(int(os.getenv("ORION_MAX_CONCURRENT_AGENTS", "32")), 64)))
+        agent_timeout = float(os.getenv("ORION_AGENT_TIMEOUT_SEC", "90"))
 
         async def _guard(coro):
             async with sem:
-                return await coro
+                try:
+                    return await asyncio.wait_for(coro, timeout=agent_timeout)
+                except asyncio.TimeoutError:
+                    return f"[Agent timed out after {int(agent_timeout)}s — skipped to protect pipeline]"
 
         for agent_id in agent_ids:
             spec = self.registry.get(agent_id)
@@ -619,6 +630,27 @@ Views:
         )
         if not state.goals.strip():
             state.goals = _derive_objective(topic, constraints)
+        try:
+            from gemini_client import gemini_api_status
+
+            gstat = gemini_api_status()
+            if not gstat.get("ok"):
+                err = str(gstat.get("error", "unknown"))
+                if gstat.get("leaked_key") or "leaked" in err.lower():
+                    msg = (
+                        "GEMINI_API_KEY is invalid or leaked — create a new key in Google AI Studio, "
+                        "update .env, and restart the backend."
+                    )
+                    logger.error("%s Continuing with non-Gemini fallbacks.", msg)
+                    state.research_pipeline_warnings.append(f"gemini_leaked_key: {msg}")
+                else:
+                    logger.warning("Gemini preflight failed (pipeline continues with fallbacks): %s", err)
+                    state.research_pipeline_warnings.append(f"gemini_preflight: {err[:240]}")
+        except RuntimeError:
+            raise
+        except Exception as exc:
+            logger.warning("Gemini preflight skipped: %s", exc)
+
         logger.info("Starting ORION vNext optimized pipeline | topic=%s | mode=%s", topic, agent_mode)
         if distributed_session is not None:
             await distributed_session.on_start()
@@ -1142,8 +1174,15 @@ Views:
                 )
         except ImportError:
             pass
+        try:
+            from config.orion_x_orchestration import orion_x_binding_block
+
+            orion_x_block = orion_x_binding_block(topic, compact=True)
+        except ImportError:
+            orion_x_block = ""
         context_base = self._trim_text(
             (
+            f"{orion_x_block}\n\n" if orion_x_block else ""
             f"{precision_block}"
             f"{collapse_block}"
             f"{state.mission}\n"
@@ -1164,6 +1203,7 @@ Views:
         t = time.perf_counter()
         min_refs_floor = int(os.getenv("ORION_GATE_MIN_REFS", "12"))
         refs_ok = len(state.ranked_references or []) >= min_refs_floor
+        logger.info("[STEP 03a] core reasoning specialists (%d agents)", len(core_reasoning_ids))
         state.citation_trends = await self._run_specialists(core_reasoning_ids, topic, context_base, 220, state.agent_mode)
         semantic_optional = ["semantic_compression", "memory_intelligence"]
         active_semantic = without_quantum_llm_agent(
@@ -1185,9 +1225,11 @@ Views:
             from agents.quantum_nlp_service import build_quantum_brief
 
             qipsr_brief = build_quantum_brief(analysis, topic) + "\n"
+        logger.info("[STEP 03b] semantic specialists (%d agents)", len(active_semantic))
         state.semantic_intelligence = qipsr_brief + await self._run_specialists(
             active_semantic, topic, context_base + "\n" + state.citation_trends, 220, state.agent_mode
         )
+        logger.info("[STEP 03c] graph specialists (%d agents)", len(active_graph))
         state.graph_intelligence = await self._run_specialists(
             active_graph, topic, context_base + "\n" + state.semantic_intelligence, 220, state.agent_mode
         )
@@ -1204,6 +1246,7 @@ Views:
                 ),
             }
         else:
+            logger.info("[STEP 03d] specialist debate")
             debate = await self._debate_and_consensus(
                 topic, context_base + "\n" + state.graph_intelligence, state.agent_mode
             )
@@ -1269,6 +1312,17 @@ Views:
                 f"Methodology clusters (QIPSR):\n{meth_brief}\n\n{gap_input}",
                 7500,
             )
+        try:
+            from config.orion_x_orchestration import (
+                detect_undergraduate_gaps,
+                orion_x_gap_governance_block,
+            )
+
+            gx = orion_x_gap_governance_block()
+            if gx:
+                gap_input = self._trim_text(f"{gx}\n\n{gap_input}", 7800)
+        except ImportError:
+            pass
         gap_kw = {
             "topic": topic,
             "ranked_refs": state.ranked_references or [],
@@ -1295,6 +1349,14 @@ Views:
             state.novelty = await self._run_blocking(
                 evaluate_novelty_quantum, gap_input, state.gap_dossier, **gap_kw
             )
+            try:
+                from config.orion_x_orchestration import detect_undergraduate_gaps
+
+                weak = detect_undergraduate_gaps(state.gap_dossier or "")
+                for w in weak[:4]:
+                    state.research_pipeline_warnings.append(f"orion_x_gap:{w}")
+            except ImportError:
+                pass
         state.novelty_validation = validate_novelty_strength(
             state.gap_dossier,
             state.ranked_references or [],
@@ -1807,14 +1869,17 @@ Scientific council critiques (must be addressed or explicitly rebutted with evid
 Report:
 {state.final_report}
 """
-                revised = await self._run_blocking(
-                    ask_gemini,
-                    critique_prompt,
-                    {"temperature": 0.08, "top_p": 0.7, "max_output_tokens": 1800},
-                    "gemini-1.5-flash",
-                )
-                if isinstance(revised, str) and revised.strip():
-                    state.final_report = revised.strip()
+                try:
+                    revised = await self._run_blocking(
+                        ask_gemini,
+                        critique_prompt,
+                        {"temperature": 0.08, "top_p": 0.7, "max_output_tokens": 1800},
+                        None,
+                    )
+                    if isinstance(revised, str) and revised.strip() and not revised.strip().startswith("[ORION Gemini fallback"):
+                        state.final_report = revised.strip()
+                except Exception as exc:
+                    state.research_pipeline_warnings.append(f"self_critique_skipped: {exc}")
         self._log_step(10, "report_and_governor", t)
 
         pub_context = (

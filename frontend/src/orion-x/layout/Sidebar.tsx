@@ -67,13 +67,10 @@ export function Sidebar({
   return (
     <aside className="ox-sidebar">
       <div className="ox-sidebar-brand ox-sidebar-brand-hero">
-        <div className="ox-brand-mark" aria-hidden>
-          <span className="ox-brand-orbit" />
-          <span className="ox-brand-core">O</span>
-        </div>
+        <img src="/orion_logo.png" alt="" className="ox-sidebar-logo" width={40} height={40} />
         <div className="ox-sidebar-brand-text">
           <strong className="ox-brand-name">ORION</strong>
-          <span className="ox-brand-tagline">Research intelligence</span>
+          <span className="ox-brand-tagline">Scientific intelligence</span>
         </div>
         <span className={`ox-status-chip ${apiClass}`} title="API status">
           <span className="dot" />

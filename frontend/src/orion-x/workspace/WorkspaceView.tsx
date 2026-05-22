@@ -45,7 +45,7 @@ export function WorkspaceView({
   const hideHeader = activeSection === "overview";
 
   return (
-    <div className="ox-workspace-scroll">
+    <div className={`ox-workspace-scroll ${activeSection === "overview" ? "ox-workspace-scroll-overview" : ""}`}>
       {!hideHeader && (
         <header className="ox-workspace-header">
           <h1 className="ox-workspace-title">{sectionLabel(activeSection)}</h1>
@@ -64,6 +64,7 @@ export function WorkspaceView({
           topic={topic}
           loading={loading}
           successMsg={successMsg}
+          constraints={config.constraints}
         />
       )}
 
@@ -81,7 +82,7 @@ export function WorkspaceView({
       {activeSection === "methodology" && <MethodologyModule result={result} loading={loading} />}
 
       {activeSection === "analytics" && (
-        <AnalyticsDashboard result={result} topic={topic} refs={refs} loading={loading} />
+        <AnalyticsDashboard result={result} topic={topic} loading={loading} />
       )}
 
       {activeSection === "outputs" && (

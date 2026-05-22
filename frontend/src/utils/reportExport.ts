@@ -2,8 +2,10 @@ import type { LiteratureRef, OrionResult } from "../types/orion";
 import { jsPDF } from "jspdf";
 import { getMergedReferences, refsToTableRows } from "./refs";
 import { sanitizeResearchText } from "./sanitizeReport";
-import { buildEnterpriseOutputSections } from "./extractOutputSections";
-import { buildResearchBrief } from "./researchBrief";
+import {
+  buildEnterpriseOutputSections,
+  buildFullReportOutputSections,
+} from "./extractOutputSections";
 
 export type ReportSectionKey =
   | "executive_summary"
@@ -78,14 +80,14 @@ export function exportSectionMarkdown(
   );
 }
 
+/** Full PDF report (sections 1–11), excluding constraints and constraint profiles. */
 export function buildEnterpriseReportMarkdown(
   result: OrionResult,
   topic: string,
-  refs: LiteratureRef[] = getMergedReferences(result)
+  _refs: LiteratureRef[] = getMergedReferences(result)
 ): string {
   const lines: string[] = [];
   const stamp = new Date().toISOString();
-  const brief = buildResearchBrief(result, topic);
 
   lines.push("# ORION X — Research Report");
   lines.push("");
@@ -93,42 +95,10 @@ export function buildEnterpriseReportMarkdown(
   lines.push(`**Generated:** ${stamp}`);
   lines.push("");
 
-  if (brief.problemStatement) {
-    lines.push("## Problem statement");
-    lines.push("");
-    lines.push(brief.problemStatement);
-    lines.push("");
-  }
-  if (brief.researchGap) {
-    lines.push("## Research gap");
-    lines.push("");
-    lines.push(brief.researchGap);
-    lines.push("");
-  }
-  if (brief.noveltyNote) {
-    lines.push("## Novelty");
-    lines.push("");
-    lines.push(brief.noveltyNote);
-    lines.push("");
-  }
-
-  for (const section of buildEnterpriseOutputSections(result)) {
+  for (const section of buildFullReportOutputSections(result, topic)) {
     lines.push(`## ${section.title}`);
     lines.push("");
     lines.push(section.body);
-    lines.push("");
-  }
-
-  if (refs.length) {
-    lines.push("## Literature corpus (excerpt)");
-    lines.push("");
-    const rows = refsToTableRows(refs, topic);
-    lines.push("| # | Year | Title | Cluster | Relevance |");
-    lines.push("| --- | --- | --- | --- | --- |");
-    rows.slice(0, 80).forEach((r, i) => {
-      const title = r.title.replace(/\|/g, "\\|");
-      lines.push(`| ${i + 1} | ${r.year} | ${title} | ${r.cluster} | ${r.relevanceScore.toFixed(2)} |`);
-    });
     lines.push("");
   }
 
@@ -144,7 +114,7 @@ export function buildFullReportMarkdown(
   refs: LiteratureRef[] = getMergedReferences(result)
 ): string {
   const enterprise = buildEnterpriseReportMarkdown(result, topic, refs);
-  if (buildEnterpriseOutputSections(result).length > 0) return enterprise;
+  if (buildFullReportOutputSections(result, topic).length > 0) return enterprise;
 
   const lines: string[] = [];
   const stamp = new Date().toISOString();
@@ -351,24 +321,6 @@ export function downloadFullReportPdf(
     );
     y += lineBody * 2;
     doc.setFont("helvetica", "normal");
-  }
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  needSpace(20);
-  doc.text("References (excerpt)", margin, y);
-  y += 16;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  let refLines = 0;
-  for (const row of refsToTableRows(merged).slice(0, 100)) {
-    if (refLines++ > 120) break;
-    const block = `${row.year} · ${row.title}`;
-    for (const line of doc.splitTextToSize(block, maxW)) {
-      needSpace(11);
-      doc.text(line, margin, y);
-      y += 11;
-    }
   }
 
   doc.save(`orion-report-${slugify(topic)}-${Date.now()}.pdf`);

@@ -23,13 +23,14 @@ warnings.filterwarnings(
 )
 warnings.simplefilter("ignore", FutureWarning)
 
-_DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+_DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
 _GEMINI_REQUEST_TIMEOUT_SECONDS = int(os.getenv("GEMINI_TIMEOUT_SECONDS", "45"))
 _MODEL_CANDIDATES = [
 	_DEFAULT_MODEL,
 	"gemini-2.0-flash",
 	"gemini-flash-latest",
 	"gemini-flash-lite-latest",
+	"gemini-2.5-flash",
 	"gemini-1.5-flash",
 ]
 _DEFAULT_CONFIG: Dict[str, Any] = {
@@ -119,5 +120,61 @@ def ask_gemini(
 			continue
 
 	if last_error:
-		raise RuntimeError(f"Gemini request failed for all candidate models: {last_error}")
+		msg = f"Gemini request failed for all candidate models: {last_error}"
+		if _gemini_soft_fail_enabled():
+			return f"[ORION Gemini fallback — {last_error}]"
+		raise RuntimeError(msg)
+	if _gemini_soft_fail_enabled():
+		return "[ORION Gemini fallback — empty response from all candidate models]"
 	raise RuntimeError("Gemini returned an empty response.")
+
+
+def _gemini_soft_fail_enabled() -> bool:
+	"""When true, return a tagged fallback string instead of raising (keeps pipeline alive)."""
+	return os.getenv("ORION_GEMINI_SOFT_FAIL", "true").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def gemini_api_status() -> Dict[str, Any]:
+	"""Quick probe for startup / pipeline preflight (tries model candidates)."""
+	global _preferred_model_name
+	try:
+		_ensure_configured()
+	except Exception as exc:
+		return {"ok": False, "error": str(exc)}
+
+	def _normalize_model_name(name: str) -> str:
+		candidate = (name or "").strip()
+		if not candidate:
+			return candidate
+		if candidate.startswith("models/"):
+			return candidate
+		return f"models/{candidate}"
+
+	ordered: list[str] = []
+	if _preferred_model_name:
+		ordered.append(_preferred_model_name)
+	for candidate in _MODEL_CANDIDATES:
+		if candidate and candidate not in ordered:
+			ordered.append(candidate)
+
+	last_error = "no models configured"
+	for model in ordered:
+		try:
+			model_obj = genai.GenerativeModel(_normalize_model_name(model))
+			model_obj.generate_content(
+				"Reply with OK only.",
+				generation_config={"max_output_tokens": 8},
+				request_options={"timeout": 12},
+			)
+			_preferred_model_name = model
+			return {"ok": True, "model": model}
+		except Exception as exc:
+			last_error = str(exc)
+
+	msg = last_error
+	return {
+		"ok": False,
+		"error": msg,
+		"models_tried": ordered,
+		"leaked_key": "leaked" in msg.lower(),
+	}

@@ -137,8 +137,18 @@ _FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 
 
 @app.get("/health")
-async def health() -> Dict[str, str]:
-    return {"status": "ok", "service": "orion-vnext-api"}
+async def health() -> Dict[str, Any]:
+    out: Dict[str, Any] = {"status": "ok", "service": "orion-vnext-api"}
+    try:
+        from gemini_client import gemini_api_status
+
+        out["gemini"] = gemini_api_status()
+        if not out["gemini"].get("ok"):
+            out["status"] = "degraded"
+    except Exception as exc:
+        out["gemini"] = {"ok": False, "error": str(exc)}
+        out["status"] = "degraded"
+    return out
 
 
 @app.get("/api/config")

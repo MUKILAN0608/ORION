@@ -106,6 +106,14 @@ _DEPLOYMENT_CONCRETE = (
 
 def ultimate_governance_prompt_block(topic: str = "") -> str:
     """Condensed system prompt block for all ORION agents."""
+    try:
+        from config.orion_x_orchestration import orion_x_binding_block
+
+        ox = orion_x_binding_block(topic, compact=True)
+        if ox:
+            return ox
+    except ImportError:
+        pass
     fc = task_invokes_canonical_forecast_math(topic or "")
     forecast_rule = (
         "Forecast math (PSH, Eb(h), Diebold–Mariano) permitted — benchmark-native only."

@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import cytoscape, { type Core, type LayoutOptions } from "cytoscape";
 import fcose from "cytoscape-fcose";
 import type { LiteratureRef } from "../../types/orion";
-import { buildResearchCytoscapeElements } from "../../utils/researchCytoscapeGraph";
+import {
+  buildResearchCytoscapeElements,
+  CLUSTER_PALETTE,
+} from "../../utils/researchCytoscapeGraph";
 import { GRAPH_EDGE_LEGEND } from "../../utils/literatureConnections";
 
 cytoscape.use(fcose);
@@ -17,7 +20,8 @@ const LAYOUT_OPTS: LayoutOptions = {
   padding: 56,
   nodeDimensionsIncludeLabels: false,
   nodeRepulsion: 8000,
-  idealEdgeLength: (edge) => (edge.source().data("kind") === "mission" ? 140 : 90),
+  idealEdgeLength: (edge: { source: () => { data: (k: string) => string } }) =>
+    edge.source().data("kind") === "mission" ? 140 : 90,
   edgeElasticity: 0.35,
   nestingFactor: 0.12,
   gravity: 0.4,
@@ -93,6 +97,29 @@ export function ResearchPaperMap({
     }
     if (elements.length < 2) return;
 
+    const clusterStyles = CLUSTER_PALETTE.map((color, i) => ({
+      selector: `.node-cluster-${i}`,
+      style: {
+        width: 56,
+        height: 56,
+        shape: "round-rectangle" as const,
+        "background-color": color,
+        "background-opacity": 0.22,
+        "border-color": color,
+        "border-width": 3,
+        color: "#f8fafc",
+        "font-size": 9,
+        "font-weight": 600 as unknown as number,
+        "text-max-width": 128,
+        "text-wrap": "wrap" as const,
+        "text-opacity": 1,
+        "text-valign": "center" as const,
+        "text-halign": "center" as const,
+        "text-margin-y": 0,
+        "box-shadow": `0 0 20px ${color}66`,
+      },
+    }));
+
     const cy = cytoscape({
       container: host,
       elements: elements.map((el) => ({ ...el })),
@@ -147,20 +174,11 @@ export function ResearchPaperMap({
             "box-shadow": "0 0 24px #6366f1",
           },
         },
+        ...clusterStyles,
         {
           selector: ".node-cluster",
           style: {
-            width: 44,
-            height: 44,
-            shape: "round-rectangle",
-            "background-color": "#1e3a5f",
-            "border-color": "#38bdf8",
-            "font-size": 8,
-            "text-max-width": 100,
             "text-opacity": 1,
-            "text-valign": "center",
-            "text-halign": "center",
-            "text-margin-y": 0,
           },
         },
         {
@@ -271,6 +289,14 @@ export function ResearchPaperMap({
 
   const paperCount = elements.filter((e) => e.data.kind === "paper").length;
   const clusterCount = elements.filter((e) => e.data.kind === "cluster").length;
+  const clusterLegend = useMemo(() => {
+    return elements
+      .filter((e) => e.data.kind === "cluster")
+      .map((e) => ({
+        name: String(e.data.clusterName || e.data.label || ""),
+        color: String(e.data.clusterColor || CLUSTER_PALETTE[0]),
+      }));
+  }, [elements]);
   const isLarge = expanded || fullscreen;
 
   return (
@@ -311,6 +337,16 @@ export function ResearchPaperMap({
           </aside>
         )}
       </div>
+      {clusterLegend.length > 0 && (
+        <div className="ox-paper-map-clusters">
+          {clusterLegend.map((c) => (
+            <span key={c.name} className="ox-paper-cluster-chip">
+              <span className="ox-paper-cluster-dot" style={{ background: c.color }} aria-hidden />
+              <span className="ox-paper-cluster-name">{c.name}</span>
+            </span>
+          ))}
+        </div>
+      )}
       <div className="ox-paper-map-legend">
         {GRAPH_EDGE_LEGEND.map((item) => (
           <span key={item.kind} className={`ox-paper-legend-item ox-legend-${item.kind}`}>

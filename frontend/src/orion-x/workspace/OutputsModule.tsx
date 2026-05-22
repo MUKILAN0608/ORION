@@ -19,8 +19,8 @@ export function OutputsModule({ result, topic, refs }: Props) {
         <div>
           <h3 className="ox-download-title">Research deliverables</h3>
           <p className="ox-download-desc">
-            Hypotheses, stress testing, benchmark risks, systems realism, and evaluation scores — export as a
-            publication-grade PDF.
+            Full 11-section publication PDF (identity through scientific verdict). Constraints are
+            excluded; governance sections 7–11 are shown in the tabs below.
           </p>
         </div>
         <div className="ox-download-actions">
