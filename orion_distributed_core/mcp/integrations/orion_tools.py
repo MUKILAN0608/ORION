@@ -333,4 +333,56 @@ def _register_orion_defaults(reg: OrionToolRegistry) -> None:
             "required": ["topic"],
         },
     )
+
+    async def _expansion_orchestrate(args: Dict[str, Any]) -> Dict[str, Any]:
+        from orion_expansion.integration import get_expansion_engine
+
+        eng = get_expansion_engine()
+        if eng is None:
+            return {"enabled": False}
+        return eng.orchestration.select_agents(
+            list(args.get("routed_agents") or []),
+            workflow_id=str(args.get("workflow_id", "")),
+            topic=str(args.get("topic", "")),
+        )
+
+    async def _expansion_graphrag(args: Dict[str, Any]) -> Dict[str, Any]:
+        from orion_expansion.integration import get_expansion_engine
+
+        eng = get_expansion_engine()
+        if eng is None:
+            return {"enabled": False}
+        return await eng.graph_native.graphrag_retrieve(
+            topic=str(args.get("topic", "")),
+            ranked_refs=args.get("ranked_refs"),
+            ontology_lock=args.get("ontology_lock"),
+            workflow_id=str(args.get("workflow_id", "")),
+        )
+
+    async def _expansion_analytics(args: Dict[str, Any]) -> Dict[str, Any]:
+        from orion_expansion.integration import get_expansion_engine
+
+        eng = get_expansion_engine()
+        if eng is None:
+            return {"enabled": False}
+        return eng.analytics.run_analytics_bundle(
+            list(args.get("ranked_refs") or []),
+            topic=str(args.get("topic", "")),
+        )
+
+    reg.register(
+        "orion.expansion.orchestrate",
+        "Self-improving orchestration — agent selection and workload routing",
+        _expansion_orchestrate,
+    )
+    reg.register(
+        "orion.expansion.graphrag",
+        "Graph-native GraphRAG retrieval (HGFC + influence propagation)",
+        _expansion_graphrag,
+    )
+    reg.register(
+        "orion.expansion.analytics",
+        "Distributed scientific analytics — clustering, citations, trends",
+        _expansion_analytics,
+    )
     logger.info("Registered %s MCP tools", len(reg.list_tools()))

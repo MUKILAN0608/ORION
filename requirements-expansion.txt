@@ -1,0 +1,36 @@
+# ORION Advanced Expansion Layer — optional production dependencies
+# Install: pip install -r requirements-expansion.txt
+# Or: bash scripts/install-expansion-deps.sh
+
+# --- Component 1: Self-improving orchestration ---
+gymnasium>=0.29.0
+stable-baselines3>=2.3.0
+# ray[rllib] is large; ray base already in requirements.txt
+shimmy>=2.0.0
+
+# --- Component 2: Multimodal scientific intelligence ---
+pymupdf>=1.24.0
+pdfplumber>=0.11.0
+pillow>=10.0.0
+# LayoutParser (CPU layout detection; optional detectron2 for full accuracy)
+layoutparser>=0.3.4
+# Docling (IBM) — document understanding
+docling>=2.0.0
+
+# --- Component 3: Observability + telemetry ---
+opentelemetry-exporter-otlp-proto-grpc>=1.20.0
+opentelemetry-exporter-jaeger-thrift>=1.20.0
+opentelemetry-instrumentation-fastapi>=0.41b0
+prometheus-client>=0.19.0
+
+# --- Component 6: Distributed analytics ---
+dask[complete]>=2024.1.0
+distributed>=2024.1.0
+# pyspark already in requirements.txt
+apache-flink-libraries>=1.18.0; python_version >= "3.10"
+
+# --- Component 7: Graph-native (GNN optional) ---
+torch-geometric>=2.5.0
+
+# --- Workflow scheduling (analytics orchestration) ---
+apache-airflow>=2.8.0; python_version >= "3.10"

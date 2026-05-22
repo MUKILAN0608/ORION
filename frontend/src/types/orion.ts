@@ -80,6 +80,10 @@ export interface OrionResult {
   scopus_recommendations?: string;
   impact_estimate?: string;
   novelty_validation?: string;
+  hypotheses?: string;
+  graph_intelligence?: string;
+  semantic_collapse?: Record<string, unknown>;
+  distributed?: { workflow_id?: string };
   [key: string]: unknown;
 }
 

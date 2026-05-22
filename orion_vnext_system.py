@@ -239,6 +239,9 @@ class OrionVNextState:
     saas_plan_gate: Optional[Dict[str, Any]] = None
     saas_report_gate: Optional[Dict[str, Any]] = None
     saas_grade: Optional[Dict[str, Any]] = None
+    expansion_workflow: Optional[Dict[str, Any]] = None
+    expansion_literature: Optional[Dict[str, Any]] = None
+    expansion_complete: Optional[Dict[str, Any]] = None
 
 
 def _derive_objective(topic: str, constraints: str) -> str:
@@ -660,6 +663,25 @@ Views:
                 state.research_pipeline_warnings.append(f"saas_routing_purity:{rp}")
         except Exception:
             pass
+        try:
+            from orion_expansion.config import expansion_enabled
+            from orion_expansion.integration import expansion_on_workflow_start
+
+            if expansion_enabled():
+                wf = getattr(distributed_session, "workflow_id", "") if distributed_session else ""
+                state.expansion_workflow = await expansion_on_workflow_start(
+                    topic=topic,
+                    workflow_id=wf,
+                    ontology_lock=state.ontology_lock or {},
+                    routed_agents=state.routed_domain_agents or [],
+                )
+                ds = (state.expansion_workflow or {}).get("domain_swarms", {}).get("matched_swarms")
+                if ds:
+                    state.research_pipeline_warnings.append(
+                        f"expansion_domain_swarms:{len(ds)}"
+                    )
+        except Exception:
+            pass
         if not state.selected_domains:
             state.selected_domains = _infer_domains_from_agents(state.routed_domain_agents)
         self._log_step(1, "mission_and_routing", t)
@@ -795,6 +817,20 @@ Views:
             )
         state.failure_diagnostics = build_failure_diagnostics(topic, constraints)
         self._profile["api_latency_seconds"]["semantic_scholar"] = round(time.perf_counter() - api_t, 4)
+        try:
+            from orion_expansion.config import expansion_enabled
+            from orion_expansion.integration import expansion_on_literature
+
+            if expansion_enabled():
+                wf = getattr(distributed_session, "workflow_id", "") if distributed_session else ""
+                state.expansion_literature = await expansion_on_literature(
+                    topic=topic,
+                    workflow_id=wf,
+                    ranked_refs=state.ranked_references or [],
+                    ontology_lock=state.ontology_lock or {},
+                )
+        except Exception:
+            pass
 
         qctx = trim_context_for_quantum(state.memory_context, state.web_intelligence)
         analysis = await self._run_blocking(prime_session_analysis, topic, qctx)
@@ -937,6 +973,23 @@ Views:
             state.semantic_collapse = saas_pc.get("semantic_collapse", state.semantic_collapse)
             state.saas_continuity = saas_pc.get("continuity")
             state.saas_benchmark_lineage = saas_pc.get("benchmark_lineage")
+        except Exception:
+            pass
+        try:
+            from orion_expansion.config import expansion_enabled
+            from orion_expansion.integration import expansion_on_semantic_collapse
+
+            if expansion_enabled():
+                wf = getattr(distributed_session, "workflow_id", "") if distributed_session else ""
+                exp_sc = await expansion_on_semantic_collapse(
+                    semantic_collapse=state.semantic_collapse or {},
+                    ontology_lock=state.ontology_lock or {},
+                    workflow_id=wf,
+                )
+                if exp_sc.get("branch_pruning", {}).get("pruned_count"):
+                    state.research_pipeline_warnings.append(
+                        f"expansion_branch_prune:{exp_sc['branch_pruning']['pruned_count']}"
+                    )
         except Exception:
             pass
         state.semantic_consistency_signal += "\n" + format_collapse_signal(state.semantic_collapse)
@@ -1686,6 +1739,19 @@ Report:
             state.saas_grade = build_saas_grade_report(state)
         except Exception:
             pass
+        try:
+            from orion_expansion.config import expansion_enabled
+            from orion_expansion.integration import expansion_on_complete
+
+            if expansion_enabled():
+                wf = distributed_session.workflow_id if distributed_session is not None else ""
+                state.expansion_complete = await expansion_on_complete(
+                    workflow_id=wf,
+                    topic=topic,
+                    profiling=state.profiling,
+                )
+        except Exception:
+            pass
         self._capture_system_metrics()
         self._profile["stage_seconds"]["total"] = round(time.perf_counter() - t0_total, 4)
         state.profiling = self._profile
@@ -1746,6 +1812,12 @@ Report:
         if state.saas_grade:
             result_payload["saas_governance"] = state.saas_grade
             result_payload["universal_core"] = state.saas_grade
+        if state.expansion_workflow or state.expansion_literature or state.expansion_complete:
+            result_payload["expansion"] = {
+                "workflow": state.expansion_workflow,
+                "literature": state.expansion_literature,
+                "complete": state.expansion_complete,
+            }
         result_payload["research_proposal_markdown"] = build_research_proposal_markdown(result_payload)
         if state.swarm_evidence:
             result_payload["swarm_evidence"] = state.swarm_evidence

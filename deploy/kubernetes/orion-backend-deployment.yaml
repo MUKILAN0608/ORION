@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orion-backend
+  labels:
+    app: orion
+    component: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: orion
+      component: backend
+  template:
+    metadata:
+      labels:
+        app: orion
+        component: backend
+    spec:
+      containers:
+        - name: backend
+          image: orion_backend:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: orion-secrets
+            - configMapRef:
+                name: orion-config
+          env:
+            - name: ORION_EXPANSION_ENABLED
+              value: "true"
+            - name: ORION_KAFKA_BOOTSTRAP
+              value: "orion-kafka:9092"
+            - name: ORION_REDIS_URL
+              value: "redis://orion-redis:6379/0"
+          resources:
+            requests:
+              memory: "2Gi"
+              cpu: "500m"
+            limits:
+              memory: "8Gi"
+              cpu: "4"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 120
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /api/expansion/health
+              port: 8000
+            initialDelaySeconds: 60
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orion-backend
+spec:
+  selector:
+    app: orion
+    component: backend
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: ClusterIP

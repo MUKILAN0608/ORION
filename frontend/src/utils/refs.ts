@@ -45,6 +45,46 @@ export function refsToTableRows(refs: LiteratureRef[]): RefTableRow[] {
   });
 }
 
-export function getReferences(result: { ranked_references?: LiteratureRef[]; literature_references?: LiteratureRef[] }): LiteratureRef[] {
+const REF_MERGE_CAP = 250;
+
+function refDedupeKey(r: LiteratureRef): string {
+  const u = (r.url || "").trim().toLowerCase();
+  if (u) return `u:${u}`;
+  const t = (r.title || "").trim().toLowerCase();
+  return `t:${t.slice(0, 160)}`;
+}
+
+/** Ranked list only (legacy / single-source). */
+export function getReferences(result: {
+  ranked_references?: LiteratureRef[];
+  literature_references?: LiteratureRef[];
+}): LiteratureRef[] {
   return result.ranked_references || result.literature_references || [];
+}
+
+/**
+ * Merges ranked + full literature lists, dedupes by URL/title, keeps higher relevance,
+ * caps at {@link REF_MERGE_CAP} for UI performance.
+ */
+export function getMergedReferences(result: {
+  ranked_references?: LiteratureRef[];
+  literature_references?: LiteratureRef[];
+}): LiteratureRef[] {
+  const ranked = result.ranked_references || [];
+  const lit = result.literature_references || [];
+  const map = new Map<string, LiteratureRef>();
+  const upsert = (r: LiteratureRef) => {
+    const k = refDedupeKey(r);
+    const prev = map.get(k);
+    if (!prev) {
+      map.set(k, r);
+      return;
+    }
+    const a = Number(prev.relevance_score ?? 0) || 0;
+    const b = Number(r.relevance_score ?? 0) || 0;
+    map.set(k, b > a ? r : prev);
+  };
+  for (const r of ranked) upsert(r);
+  for (const r of lit) upsert(r);
+  return Array.from(map.values()).slice(0, REF_MERGE_CAP);
 }

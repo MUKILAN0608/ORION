@@ -33,6 +33,7 @@ from api.swarm_routes import router as swarm_router
 from api.schemas import VNextRunRequest, VNextRunResponse
 from api.semantic_routes import router as semantic_router
 from api.saas_routes import router as saas_router
+from api.expansion_routes import router as expansion_router
 from orion_distributed_core.bootstrap import shutdown_distributed, startup_distributed
 from orion_vnext_system import run_orion_vnext
 
@@ -53,6 +54,7 @@ app.include_router(cognition_router)
 app.include_router(mcp_router)
 app.include_router(swarm_router)
 app.include_router(saas_router)
+app.include_router(expansion_router)
 
 
 @app.on_event("startup")
@@ -67,6 +69,12 @@ async def _preload_qipsr() -> None:
     except Exception:
         pass
     await startup_distributed()
+    try:
+        from orion_expansion.observability.otel import init_expansion_otel
+
+        init_expansion_otel()
+    except Exception:
+        pass
     try:
         from orion_semantic_memory.backends.neo4j_client import ensure_neo4j_schema
 
@@ -90,6 +98,12 @@ async def _shutdown_distributed() -> None:
         from orion_semantic_cognition.integration import shutdown_hgfc_engine
 
         await shutdown_hgfc_engine()
+    except Exception:
+        pass
+    try:
+        from orion_expansion.integration import shutdown_expansion_engine
+
+        await shutdown_expansion_engine()
     except Exception:
         pass
     try:

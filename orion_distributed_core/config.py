@@ -43,21 +43,9 @@ class DistributedConfig:
     def from_env(cls) -> "DistributedConfig":
         bootstrap = os.getenv("ORION_KAFKA_BOOTSTRAP", os.getenv("KAFKA_BOOTSTRAP_SERVERS", ""))
         use_kafka = _env_bool("ORION_KAFKA_ENABLED") and bool(bootstrap.strip())
-        topics = [
-            "orion.semantic.events",
-            "orion.agent.outputs",
-            "orion.memory.updates",
-            "orion.semantic.memory.events",
-            "orion.graph.events",
-            "orion.telemetry",
-            "orion.paper.ingestion",
-            "orion.novelty.analysis",
-            "orion.workflow.execution",
-            "orion.quantum_nlp.states",
-            "orion.swarm.coordination",
-            "orion.swarm.tasks",
-            "orion.swarm.votes",
-        ]
+        from orion_distributed_core.kafka.event_routing.topics import ALL_TOPICS
+
+        topics = list(ALL_TOPICS)
         consume = os.getenv("ORION_KAFKA_CONSUME_TOPICS", "").strip()
         consume_topics = [t.strip() for t in consume.split(",") if t.strip()] or [
             "orion.workflow.execution",

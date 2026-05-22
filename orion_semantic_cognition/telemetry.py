@@ -89,16 +89,20 @@ class HGFCTelemetrySink:
     ) -> AsyncIterator[None]:
         """Optional distributed trace + local timing span."""
         t0 = time.perf_counter()
-        if self._otel:
-            try:
-                from orion_distributed_core.telemetry.tracing import span as otel_span
+        try:
+            if self._otel:
+                try:
+                    from orion_distributed_core.telemetry.tracing import span as otel_span
 
-                with otel_span(f"orion.hgfc.{name}", workflow_id=workflow_id):
+                    with otel_span(f"orion.hgfc.{name}", workflow_id=workflow_id):
+                        yield
+                except ImportError:
                     yield
-            except Exception:
+            else:
                 yield
-        else:
-            yield
-        dt = (time.perf_counter() - t0) * 1000
-        if self._enabled:
-            logger.debug("hgfc.trace.%s ms=%.2f workflow=%s", name, dt, workflow_id or "")
+        finally:
+            dt = (time.perf_counter() - t0) * 1000
+            if self._enabled:
+                logger.debug(
+                    "hgfc.trace.%s ms=%.2f workflow=%s", name, dt, workflow_id or ""
+                )

@@ -353,7 +353,7 @@ def analyze_literature_methodologies(
 
     preload_embedding_model(cfg)
     blobs = [_paper_blob(r) for r in refs]
-    max_papers = int(os.getenv("ORION_QIPSR_METHODOLOGY_MAX_PAPERS", "60"))
+    max_papers = int(os.getenv("ORION_QIPSR_METHODOLOGY_MAX_PAPERS", "200"))
     if len(blobs) > max_papers:
         blobs = blobs[:max_papers]
         refs = refs[:max_papers]

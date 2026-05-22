@@ -115,6 +115,15 @@ services:
       ORION_HGFC_FAISS_COLLISION: "true"
       ORION_HGFC_TELEMETRY: "true"
       ORION_HGFC_INTERDISCIPLINARY: "true"
+      # --- Expansion Layer ---
+      ORION_EXPANSION_ENABLED: "true"
+      ORION_EXPANSION_AUTO_ON_VNEXT: "true"
+      ORION_EXPANSION_TELEMETRY: "true"
+      ORION_EXPANSION_DOMAIN_SWARMS: "true"
+      ORION_EXPANSION_ANALYTICS: "true"
+      ORION_EXPANSION_GRAPH_NATIVE: "true"
+      ORION_EXPANSION_ANALYTICS_BACKEND: "local"
+      ORION_EXPANSION_RL_BACKEND: "thompson"
       # --- Local caches (literature HTTP diskcache) ---
       ORION_LITERATURE_CACHE_DIR: /data/orion/literature-cache
     ports:

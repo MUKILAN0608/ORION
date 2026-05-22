@@ -39,11 +39,13 @@ echo "Building backend..."
 run_compose build backend
 
 echo "Restarting backend..."
+# docker-compose 1.29 + Docker 29.x: recreate hits KeyError 'ContainerConfig' on old containers.
+"${DOCKER[@]}" rm -f orion-backend 2>/dev/null || true
+"${DOCKER[@]}" ps -aq --filter "name=orion-backend" | xargs -r "${DOCKER[@]}" rm -f 2>/dev/null || true
 if "${DOCKER[@]}" compose version >/dev/null 2>&1; then
-  run_compose up -d --no-deps backend
+  run_compose up -d --no-deps --force-recreate backend
 else
-  "${DOCKER[@]}" rm -f orion-backend 2>/dev/null || true
-  run_compose up -d backend
+  run_compose up -d --no-deps --force-recreate backend
 fi
 
 echo "Waiting for /health..."

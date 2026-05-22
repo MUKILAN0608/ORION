@@ -15,6 +15,8 @@ QUANTUM_NLP_STATES = "orion.quantum_nlp.states"
 SWARM_COORDINATION = "orion.swarm.coordination"
 SWARM_TASKS = "orion.swarm.tasks"
 SWARM_VOTES = "orion.swarm.votes"
+EXPANSION_EVENTS = "orion.expansion.events"
+ANALYTICS_EVENTS = "orion.analytics.events"
 
 ALL_TOPICS = [
     SEMANTIC_EVENTS,
@@ -30,6 +32,8 @@ ALL_TOPICS = [
     SWARM_COORDINATION,
     SWARM_TASKS,
     SWARM_VOTES,
+    EXPANSION_EVENTS,
+    ANALYTICS_EVENTS,
 ]
 
 EVENT_TYPE_ROUTING = {
@@ -50,4 +54,10 @@ EVENT_TYPE_ROUTING = {
     "swarm.coordination": SWARM_COORDINATION,
     "swarm.task": SWARM_TASKS,
     "swarm.vote": SWARM_VOTES,
+    "expansion.workflow.start": EXPANSION_EVENTS,
+    "expansion.workflow.complete": EXPANSION_EVENTS,
+    "expansion.literature.ready": EXPANSION_EVENTS,
+    "expansion.telemetry": EXPANSION_EVENTS,
+    "analytics.cluster": ANALYTICS_EVENTS,
+    "analytics.trend": ANALYTICS_EVENTS,
 }

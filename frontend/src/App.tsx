@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentMode, OrionResult } from "./types/orion";
 import { checkHealth, runVNextPipeline } from "./api/client";
-import { getReferences } from "./utils/refs";
+import { getMergedReferences } from "./utils/refs";
 import { MetricsRow } from "./components/MetricsRow";
 import { ProgressBars } from "./components/ProgressBars";
 import { ResultTabs } from "./components/ResultTabs";
@@ -64,7 +64,7 @@ export default function App() {
     }
   }, [topic, constraints, strictDomainLock, agentMode]);
 
-  const refs = result ? getReferences(result) : [];
+  const refs = result ? getMergedReferences(result) : [];
   const litIntel = (result?.literature_intelligence || {}) as Record<string, unknown>;
   const warnings = result?.research_pipeline_warnings || [];
   const stages = result?.profiling?.stage_seconds || {};

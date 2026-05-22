@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { OrionResult, TabId } from "../types/orion";
-import { refsToTableRows, getReferences } from "../utils/refs";
+import { refsToTableRows, getMergedReferences } from "../utils/refs";
 import { literatureTrendData, splitH2Sections } from "../utils/markdown";
 import { RefsTable } from "./RefsTable";
 import { JsonBlock } from "./JsonBlock";
@@ -34,7 +34,7 @@ interface Props {
 
 export function ResultTabs({ result }: Props) {
   const [tab, setTab] = useState<TabId>("executive");
-  const refs = getReferences(result);
+  const refs = getMergedReferences(result);
   const rows = refsToTableRows(refs);
   const litIntel = (result.literature_intelligence || {}) as Record<string, unknown>;
   const recency = (result.literature_recency_policy || {}) as Record<string, unknown>;

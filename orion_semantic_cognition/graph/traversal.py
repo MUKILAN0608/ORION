@@ -9,6 +9,18 @@ import networkx as nx
 from orion_semantic_cognition.models import GraphRelKind
 
 
+def _iter_out_edges(graph: nx.Graph, nid: str):
+    """Yield (successor, edge_key, edge_data) for MultiDiGraph or DiGraph."""
+    if isinstance(graph, (nx.MultiDiGraph, nx.MultiGraph)):
+        yield from (
+            (v, k, d)
+            for _u, v, k, d in graph.out_edges(nid, keys=True, data=True)
+        )
+        return
+    for _u, v, d in graph.out_edges(nid, data=True):
+        yield v, "default", d
+
+
 def expand_from_seeds(
     graph: nx.MultiDiGraph,
     seed_ids: List[str],
@@ -42,7 +54,7 @@ def expand_from_seeds(
             )
             if len(results) >= limit:
                 return results
-            for _, succ, key, edata in graph.out_edges(nid, keys=True):
+            for succ, key, edata in _iter_out_edges(graph, nid):
                 rel = str(edata.get("rel", key))
                 if rel not in rel_filter:
                     continue

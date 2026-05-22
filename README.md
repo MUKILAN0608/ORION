@@ -52,6 +52,33 @@ ORION today is a **fully ontology-native, validator-first autonomous scientific 
 | Contamination-free memory | **HGFC** graph governance + **ADSM** episodic isolation + **universal core** firewalls |
 | Publication-grade output | Plan → evaluation → integrity stack → governor → optional self-critique → structured proposal |
 
+### Advanced Expansion Layer (`orion_expansion/`)
+
+Enabled with `ORION_EXPANSION_ENABLED=true`. Seven production modules integrated with MCP, Kafka, swarm, HGFC, and QIPSR:
+
+| Component | Capability |
+|-----------|------------|
+| Self-improving orchestration | RL-lite agent selection, branch pruning, workflow optimization |
+| Multimodal intelligence | PDF/figure/table fusion (PyMuPDF when installed) |
+| Observability | Spans, workflow replay, Kafka `orion.expansion.events` |
+| Cloud deployment | K8s / Helm / Terraform skeletons under `deploy/` |
+| Domain swarms | Healthcare, robotics, cybersecurity, climate, wireless, RL, quantum, bioinformatics |
+| Distributed analytics | Clustering, citations, publication trends |
+| Graph-native engine | GraphRAG via HGFC, Neo4j citation traversal |
+
+API: `/api/expansion/*` · MCP: `orion.expansion.orchestrate`, `orion.expansion.graphrag`, `orion.expansion.analytics`
+
+**Install all optional stacks:**
+
+```bash
+bash scripts/install-expansion-deps.sh
+# or: pip install -r requirements-expansion.txt
+```
+
+Verify: `curl http://localhost:8000/api/expansion/capabilities`
+
+See [orion_expansion/README.md](orion_expansion/README.md).
+
 ### Layered architecture (current)
 
 ```
@@ -133,6 +160,7 @@ Details: [docker/DATABASES.md](docker/DATABASES.md)
 | `/api/cognition/*` | HGFC health, hybrid retrieve, novelty govern |
 | `/api/memory/*` | Unified professional memory health + retrieve |
 | `/api/saas/*` | Universal core health, architecture, benchmark firewall, literature harden |
+| `/api/expansion/*` | Orchestration, multimodal, analytics, GraphRAG, telemetry replay |
 | `/api/swarm/*` | Swarm clusters and evidence |
 | `/api/distributed/*` | Kafka/MCP distributed health |
 | `/api/mcp` | MCP JSON-RPC |
@@ -168,7 +196,8 @@ curl -s http://localhost:8000/health
 curl -s http://localhost:8000/api/saas/health
 curl -s http://localhost:8000/api/cognition/health
 curl -s http://localhost:8000/api/memory/health
-python3 -m unittest tests.test_saas_governance tests.test_semantic_cognition -q
+curl -s http://localhost:8000/api/expansion/health
+python3 -m unittest tests.test_saas_governance tests.test_semantic_cognition tests.test_expansion -q
 ```
 
 After code changes, rebuild the backend container:
@@ -218,6 +247,7 @@ Recent major additions to the codebase:
 7. [Distributed semantic memory (ADSM)](#7-distributed-semantic-memory-adsm)
 7.5. [Hybrid graph-centric cognition (HGFC)](#75-hybrid-graph-centric-cognition-hgfc)
 7.6. [Universal core / SaaS-grade governance](#76-universal-core--saas-grade-governance)
+7.7. [Advanced Expansion Layer](#77-advanced-expansion-layer)
 8. [Trust, literature, and domain safety](#8-trust-literature-and-domain-safety)
 9. [Outputs and artifacts](#9-outputs-and-artifacts)
 10. [HTTP API & frontend](#10-http-api--frontend)
@@ -712,6 +742,41 @@ PYTHONNOUSERSITE=1 docker-compose up -d backend
 ```
 
 Works alongside ADSM (`ORION_SEMANTIC_MEMORY_ENABLED=true`) — HGFC governs **generated** novelty; ADSM stores **episodic** workflow state.
+
+## 7.7 Advanced Expansion Layer
+
+**Package:** `orion_expansion/` — self-optimizing orchestration, multimodal science, telemetry, domain swarms, distributed analytics, graph-native GraphRAG, and cloud deployment skeletons.
+
+| Component | Module | vNext hook |
+|-----------|--------|------------|
+| Self-improving orchestration | `orchestration/adaptive.py` | Mission start — agent selection |
+| Multimodal intelligence | `multimodal/pipeline.py` | API `/multimodal/index` |
+| Observability | `observability/telemetry.py` | Complete — replay + Kafka events |
+| Domain swarms | `domain_swarms/registry.py` | Mission — ontology match (8 domains) |
+| Distributed analytics | `analytics/engine.py` | Literature — clustering + trends |
+| Graph-native engine | `graph_native/engine.py` | Literature — HGFC GraphRAG |
+| Cloud deployment | `deploy/kubernetes`, `deploy/helm`, `deploy/terraform` | Ops / IaC |
+
+```bash
+ORION_EXPANSION_ENABLED=true
+ORION_EXPANSION_AUTO_ON_VNEXT=true
+```
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /api/expansion/health` | Component readiness |
+| `GET /api/expansion/architecture` | Seven expansion modules |
+| `POST /api/expansion/workflow/start` | Orchestration + domain swarms |
+| `POST /api/expansion/literature/analyze` | Analytics + GraphRAG |
+| `GET /api/expansion/telemetry/replay/{workflow_id}` | Workflow replay |
+| `GET /api/expansion/capabilities` | Optional dependency probe (PyMuPDF, SB3, Dask, OTEL, …) |
+| `GET /api/expansion/metrics` | Prometheus scrape endpoint |
+
+**Optional packages** (`requirements-expansion.txt`): `pymupdf`, `docling`, `layoutparser`, `stable-baselines3`, `gymnasium`, `dask`, `opentelemetry-exporter-otlp-proto-grpc`, `prometheus-client`, `torch-geometric`, `ray`, `apache-airflow`.
+
+vNext results include `expansion` with workflow, literature, and complete telemetry payloads.
+
+Package reference: [`orion_expansion/README.md`](orion_expansion/README.md)
 
 ---
 
