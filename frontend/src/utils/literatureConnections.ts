@@ -8,6 +8,31 @@ export function clusterDisplayName(
   return resolveClusterName(ref, labelMap);
 }
 
+/** Primary scientific focus of the paper (for literature table). */
+export function paperTopicFocus(ref: LiteratureRef): string {
+  const family = (ref.methodology_family || "").trim();
+  if (family) return family;
+  const meth = (ref.methodology || "").trim();
+  if (meth && meth.length < 120) return meth;
+  const title = (ref.title || "Untitled").trim();
+  return title.length > 100 ? `${title.slice(0, 98)}…` : title;
+}
+
+/** Limitations / drawbacks for literature comparison column. */
+export function paperDrawback(ref: LiteratureRef): string {
+  const rel = Number(ref.relevance_score ?? 0);
+  const parts: string[] = [];
+  if (rel < 0.45) parts.push("Weak mission alignment — peripheral to core ontology.");
+  else if (rel < 0.65) parts.push("Partial coverage of operational requirements.");
+  const cites = parseInt(String(ref.citations ?? "0"), 10) || 0;
+  if (cites < 8) parts.push("Limited citation impact or narrow venue.");
+  if (!(ref.reported_metrics || []).length) parts.push("Evaluation metrics not clearly documented.");
+  const bench = (ref.benchmark_importance || "").toLowerCase();
+  if (bench === "emerging") parts.push("Benchmark lineage still maturing.");
+  if (!parts.length) return "Suitable supporting evidence; validate claims against mission benchmarks.";
+  return parts.join(" ");
+}
+
 export function paperConnectionSummary(
   ref: LiteratureRef,
   topic: string,

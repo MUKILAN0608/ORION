@@ -1,5 +1,10 @@
 import type { LiteratureRef, RefTableRow } from "../types/orion";
-import { clusterDisplayName, paperConnectionSummary } from "./literatureConnections";
+import {
+  clusterDisplayName,
+  paperConnectionSummary,
+  paperDrawback,
+  paperTopicFocus,
+} from "./literatureConnections";
 
 export function refsToTableRows(
   refs: LiteratureRef[],
@@ -48,6 +53,8 @@ export function refsToTableRows(
       url: ref.url || "",
       cluster: clusterDisplayName(ref, labelMap),
       connection: paperConnectionSummary(ref, topic, labelMap),
+      paperTopic: paperTopicFocus(ref),
+      drawback: paperDrawback(ref),
     };
   });
 }

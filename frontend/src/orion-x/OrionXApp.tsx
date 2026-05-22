@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ThemeProvider } from "../context/ThemeContext";
 import { useOrionPipeline } from "../hooks/useOrionPipeline";
 import { useWorkflowActivity } from "../hooks/useWorkflowActivity";
@@ -15,6 +15,7 @@ export default function OrionXApp() {
   const [activeSection, setActiveSection] = useState<WorkspaceSection>("overview");
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [activeVersionId, setActiveVersionId] = useState<string | null>(null);
+  const [newVersionMode, setNewVersionMode] = useState(false);
 
   const pipeline = useOrionPipeline();
   const { listForSession, getVersion } = useResearchVersions();
@@ -22,7 +23,17 @@ export default function OrionXApp() {
   const stages = profilingStages(pipeline.result);
   const versions = listForSession(pipeline.sessionId);
 
-  const showSettingsRail = activeSection === "overview" && !pipeline.result;
+  const hasResult = Boolean(pipeline.result);
+  const showComposer =
+    activeSection === "overview" && (!hasResult || newVersionMode) && !pipeline.loading;
+  const showSettingsRail =
+    activeSection === "overview" && ((!hasResult && !pipeline.loading) || newVersionMode);
+  const showNewVersionFab =
+    activeSection === "overview" && hasResult && !newVersionMode && !pipeline.loading;
+
+  useEffect(() => {
+    if (pipeline.loading) setNewVersionMode(false);
+  }, [pipeline.loading]);
 
   const onNewResearch = () => {
     pipeline.startNewSession();
@@ -30,6 +41,7 @@ export default function OrionXApp() {
     pipeline.setError(null);
     setActiveSection("overview");
     setActiveVersionId(null);
+    setNewVersionMode(false);
   };
 
   const onTogglePin = (id: string) => {
@@ -43,6 +55,12 @@ export default function OrionXApp() {
     if (!v) return;
     setActiveVersionId(versionId);
     pipeline.applySnapshot(v.sessionId, v.topic, v.result);
+    setNewVersionMode(false);
+  };
+
+  const openNewVersion = () => {
+    setNewVersionMode(true);
+    setActiveSection("overview");
   };
 
   return (
@@ -56,6 +74,7 @@ export default function OrionXApp() {
               pipeline.selectSession(id);
               setActiveSection("overview");
               setActiveVersionId(null);
+              setNewVersionMode(false);
             }}
             onNewResearch={onNewResearch}
             activeSection={activeSection}
@@ -80,12 +99,13 @@ export default function OrionXApp() {
               events={events}
               workflowId={pipeline.workflowId}
             />
-            {activeSection === "overview" && (
+            {showComposer && (
               <ResearchComposer
                 config={pipeline.config}
                 setConfig={pipeline.setConfig}
                 loading={pipeline.loading}
                 onLaunch={() => void pipeline.launch()}
+                defaultExpanded
               />
             )}
             {pipeline.loading && (
@@ -94,6 +114,19 @@ export default function OrionXApp() {
                 workflowId={pipeline.workflowId}
                 stages={stages}
               />
+            )}
+            {showNewVersionFab && (
+              <button
+                type="button"
+                className="ox-new-version-fab"
+                onClick={openNewVersion}
+                title="Run a new version with updated mission"
+              >
+                <span className="ox-new-version-icon" aria-hidden>
+                  +
+                </span>
+                <span className="ox-new-version-text">New version</span>
+              </button>
             )}
           </div>
 

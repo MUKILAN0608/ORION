@@ -2,7 +2,7 @@ import type { OrionResult } from "../types/orion";
 import { refineProse } from "./refineText";
 import { sanitizeResearchText } from "./sanitizeReport";
 
-function pickString(v: unknown, max = 2400): string {
+function pickString(v: unknown, max = 12000): string {
   if (typeof v !== "string" || !v.trim()) return "";
   const t = v.trim();
   return t.length > max ? `${t.slice(0, max)}…` : t;
@@ -42,7 +42,7 @@ export function extractCoreProblemStatement(raw: string): string {
   let text = kept.join("\n").trim();
   text = text.replace(/\*\*Constraints?\*\*[\s\S]*?(?=\n\n|\*\*|$)/gi, "").trim();
   text = text.replace(/Research constraints:[\s\S]*?(?=\n\n|Expected outcomes|$)/gi, "").trim();
-  return refineProse(text, 1200);
+  return refineProse(text, 10000);
 }
 
 export function buildResearchBrief(
@@ -86,8 +86,8 @@ export function buildResearchBrief(
   return {
     topic: topic.trim() || pickString(result.mission, 400) || "Research mission",
     problemStatement: extractCoreProblemStatement(problemRaw),
-    researchGap: refineProse(gap, 1200),
-    noveltyNote: refineProse(novelty, 900),
+    researchGap: refineProse(gap, 10000),
+    noveltyNote: refineProse(novelty, 8000),
     constraints,
   };
 }

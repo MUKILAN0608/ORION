@@ -44,6 +44,8 @@ export interface RefTableRow {
   url: string;
   cluster: string;
   connection: string;
+  paperTopic: string;
+  drawback: string;
 }
 
 export interface OrionResult {

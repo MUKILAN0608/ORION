@@ -301,11 +301,11 @@ export function ResearchPaperMap({
 
   return (
     <div
-      className={`ox-paper-map ${isLarge ? "ox-paper-map-large" : ""} ${fullscreen ? "ox-paper-map-fs" : ""}`}
+      className={`ox-paper-map ox-paper-map-premium ${isLarge ? "ox-paper-map-large" : ""} ${fullscreen ? "ox-paper-map-fs" : ""}`}
     >
       <div className="ox-paper-map-toolbar">
         <div>
-          <span className="ox-paper-map-title">Research intelligence map</span>
+          <span className="ox-paper-map-title">Research intelligence mindmap</span>
           <span className="ox-paper-map-meta">
             {loading
               ? "Indexing…"

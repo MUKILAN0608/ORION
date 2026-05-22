@@ -30,8 +30,8 @@ export function OverviewPanel({
         <h1 className="ox-home-title">ORION</h1>
         <p className="ox-home-tagline">Scientific intelligence cloud</p>
         <p className="ox-home-hint">
-          Define your mission below. Use <strong>+</strong> to add constraints separately from the problem
-          statement.
+          Define your mission in the chat bar below. Use <strong>+</strong> for constraints — kept separate
+          from the problem statement.
         </p>
       </div>
     );
@@ -52,16 +52,14 @@ export function OverviewPanel({
     <div className="ox-research-brief ox-research-brief-pro">
       {successMsg && <div className="ox-alert ox-alert-success ox-alert-compact">{successMsg}</div>}
 
-      <section className="ox-brief-block">
-        <h2 className="ox-brief-block-title">Research topic</h2>
-        <div className="ox-brief-block-body">
-          <p className="ox-brief-topic">{brief.topic}</p>
-        </div>
-      </section>
+      <header className="ox-brief-mission-header">
+        <p className="ox-brief-mission-label">Research mission</p>
+        <h1 className="ox-brief-mission-title">{brief.topic}</h1>
+      </header>
 
       <section className="ox-brief-block">
         <h2 className="ox-brief-block-title">Core problem statement</h2>
-        <div className="ox-brief-block-body">
+        <div className="ox-brief-block-body ox-brief-block-body-full">
           {brief.problemStatement ? (
             <FormattedResearchText text={brief.problemStatement} className="ox-brief-prose" />
           ) : (
@@ -72,7 +70,7 @@ export function OverviewPanel({
 
       <section className="ox-brief-block">
         <h2 className="ox-brief-block-title">Research gap</h2>
-        <div className="ox-brief-block-body">
+        <div className="ox-brief-block-body ox-brief-block-body-full">
           {brief.researchGap ? (
             <FormattedResearchText text={brief.researchGap} className="ox-brief-prose" />
           ) : (
@@ -97,7 +95,7 @@ export function OverviewPanel({
       {brief.noveltyNote && (
         <section className="ox-brief-block">
           <h2 className="ox-brief-block-title">Novelty assessment</h2>
-          <div className="ox-brief-block-body">
+          <div className="ox-brief-block-body ox-brief-block-body-full">
             <FormattedResearchText text={brief.noveltyNote} className="ox-brief-prose" />
           </div>
         </section>

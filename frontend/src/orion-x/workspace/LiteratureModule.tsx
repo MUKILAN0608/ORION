@@ -43,6 +43,8 @@ export function LiteratureModule({ refs, loading, yearMin, yearMax, topic, label
                 <th className="ox-lit-col-num">#</th>
                 <th>Year</th>
                 <th>Title</th>
+                <th>Paper topic</th>
+                <th>Drawbacks & limitations</th>
                 <th>Methodology cluster</th>
                 <th>Alignment rationale</th>
                 <th className="ox-lit-col-num">Relevance</th>
@@ -63,6 +65,8 @@ export function LiteratureModule({ refs, loading, yearMin, yearMax, topic, label
                       <span title={r.title}>{r.title}</span>
                     )}
                   </td>
+                  <td className="ox-lit-topic-cell">{r.paperTopic}</td>
+                  <td className="ox-lit-drawback-cell">{r.drawback}</td>
                   <td className="ox-lit-cluster-cell">{r.cluster}</td>
                   <td className="ox-lit-connection-cell">{r.connection}</td>
                   <td className="ox-lit-num">
