@@ -205,11 +205,27 @@ Abstract / provided text:
     # -----------------------------
     # 3. Research-Agent Prompt
     # -----------------------------
+    rdq_depth = ""
+    ox_binding = ""
+    try:
+        from config.orion_x_validator_first import orion_x_stage_binding_block
+
+        ox_binding = orion_x_stage_binding_block(topic, compact=True)
+    except ImportError:
+        pass
+    try:
+        from config.orion_x_research_document_quality import literature_synthesis_depth_block
+
+        rdq_depth = literature_synthesis_depth_block()
+    except ImportError:
+        pass
     prompt = f"""
 {strict_mode_block(topic)}
+{ox_binding}
+{rdq_depth}
 
 ROLE:
-You are a professional literature synthesis agent.
+You are a professional literature synthesis agent operating as a scientific review board — NOT a title collector or semantic neighbor expander.
 
 OBJECTIVE:
 Produce a clear, reviewer-grade synthesis grounded strictly in the provided paper blocks (Semantic Scholar, arXiv, and/or tier-3 bibliographic sources).
@@ -237,9 +253,13 @@ OUTPUT FORMAT (EXACT):
 1) Paper-wise Evidence Table
 For each paper (cite as Paper 1, Paper 2, ... matching LITERATURE DATA):
 - Paper ID:
-- Methodology (quote or paraphrase ONLY from that paper's abstract/text; else "Not inferable from provided text"):
-- Core contribution (same rule):
-- Reported limitation (same rule):
+- Core Scientific Objective (operational problem; trace to abstract or "Not inferable"):
+- Methodology (architecture, pipeline, learning/fusion; trace to abstract or "Not inferable"):
+- Benchmark & Evaluation (datasets, metrics, protocol; trace to abstract or "Not inferable"):
+- Deployment Context (edge/cloud, compute, latency; trace to abstract or "Not inferable"):
+- Strengths (robustness, deployment, methodological; trace to abstract or "Not inferable"):
+- Limitations (OOD, scalability, benchmark weaknesses; trace to abstract or "Not inferable"):
+- Research Relevance (gap left unresolved; mission link; trace to abstract or "Not inferable"):
 
 2) Cross-Paper Convergence (max 3 bullets)
 - ...

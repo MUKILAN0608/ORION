@@ -45,6 +45,8 @@ export function useOrionPipeline() {
     ...defaultLiteratureYears(),
   });
   const [loading, setLoading] = useState(false);
+  const [loadingStartedAt, setLoadingStartedAt] = useState<number | null>(null);
+  const [loadingTick, setLoadingTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [result, setResult] = useState<OrionResult | null>(null);
@@ -54,6 +56,15 @@ export function useOrionPipeline() {
   useEffect(() => {
     checkHealth().then(setApiOk);
   }, []);
+
+  useEffect(() => {
+    if (!loading) {
+      setLoadingStartedAt(null);
+      return;
+    }
+    const id = window.setInterval(() => setLoadingTick((t) => t + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [loading]);
 
   const launch = useCallback(async () => {
     const t = config.topic.trim();
@@ -65,6 +76,8 @@ export function useOrionPipeline() {
     const ac = new AbortController();
     abortRef.current = ac;
     setLoading(true);
+    setLoadingStartedAt(Date.now());
+    setLoadingTick(0);
     setError(null);
     setSuccessMsg(null);
     const runId = sessionId;
@@ -159,10 +172,17 @@ export function useOrionPipeline() {
     []
   );
 
+  const loadingElapsedSec =
+    loading && loadingStartedAt != null
+      ? Math.floor((Date.now() - loadingStartedAt) / 1000)
+      : 0;
+  void loadingTick;
+
   return {
     config,
     setConfig,
     loading,
+    loadingElapsedSec,
     error,
     successMsg,
     result,

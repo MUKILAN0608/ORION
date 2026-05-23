@@ -29,6 +29,19 @@ def evaluate_trust_execution_gate(state: Any, topic: str) -> Dict[str, Any]:
     control_gate = getattr(state, "control_gate", None) or {}
 
     ontology_blob = build_ontology_alignment_summary(topic, ranked, plan)
+    cluster_labels: list = []
+    methodology_bundle = getattr(state, "methodology_bundle", None)
+    try:
+        from config.orion_x_validator_first import extract_cluster_labels
+
+        cluster_labels = extract_cluster_labels(methodology_bundle)
+    except ImportError:
+        if isinstance(methodology_bundle, dict):
+            cluster_labels = [
+                str(c.get("label", ""))
+                for c in (methodology_bundle.get("clusters") or [])
+                if c.get("label")
+            ]
     ultimate = evaluate_ultimate_governance(
         topic=topic_s,
         plan=plan,
@@ -38,6 +51,9 @@ def evaluate_trust_execution_gate(state: Any, topic: str) -> Dict[str, Any]:
         ontology_blob=ontology_blob,
         gap_text=str(getattr(state, "gap_dossier", "") or getattr(state, "novelty", "") or ""),
         literature_intelligence=getattr(state, "literature_intelligence", None),
+        ontology_lock=getattr(state, "ontology_lock", None),
+        cluster_labels=cluster_labels,
+        report_text=str(getattr(state, "final_report", "") or ""),
     )
 
     checks = dict(ultimate.get("checks") or {})
@@ -86,15 +102,18 @@ def trust_gate_halt_requested(gate: Optional[Dict[str, Any]]) -> bool:
     if governor_should_halt(gate):
         return True
     try:
-        from vstrict_lite import vstrict_lite_enabled
+        from config.orion_x_validator_first import halt_on_trust_gate_failure_default
 
-        from vstrict_lite import precision_governance_mode
+        if halt_on_trust_gate_failure_default():
+            default_halt = "true"
+        else:
+            from vstrict_lite import precision_governance_mode, vstrict_lite_enabled
 
-        default_halt = (
-            "false"
-            if precision_governance_mode()
-            else ("true" if (hard_governance_enabled() or vstrict_lite_enabled()) else "false")
-        )
+            default_halt = (
+                "false"
+                if precision_governance_mode()
+                else ("true" if (hard_governance_enabled() or vstrict_lite_enabled()) else "false")
+            )
     except ImportError:
         default_halt = "true" if hard_governance_enabled() else "false"
     env_halt = os.getenv("ORION_HALT_ON_TRUST_GATE_FAILURE", default_halt).strip().lower() in {

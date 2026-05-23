@@ -285,8 +285,24 @@ def create_plan(gap: str, topic: str = ""):
     else:
         dataset_repro = "- Three publicly documented datasets or corpora with institutions/sources, or \"Not confirmed publicly available\".\n"
 
+    meth_structure = ""
+    ox_binding = ""
+    try:
+        from config.orion_x_validator_first import orion_x_stage_binding_block
+
+        ox_binding = orion_x_stage_binding_block(topic, compact=True)
+    except ImportError:
+        pass
+    try:
+        from config.orion_x_research_document_quality import orion_x_methodology_structure_block
+
+        meth_structure = orion_x_methodology_structure_block()
+    except ImportError:
+        pass
     prompt = f"""
 {strict_mode_block(mission_blob)}
+{ox_binding}
+{meth_structure}
 
 ROLE:
 You are a principal investigator designing a publication-grade, unique, and testable research plan.

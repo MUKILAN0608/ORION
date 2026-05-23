@@ -44,6 +44,19 @@ from agents.performance_ecosystem import performance_swarm_enabled, performance_
 from agents.vnext_agents import build_agent_registry, route_domain_expert_agents, run_specialist_brief
 from agents.normal_agents import run_normal_agent
 from config.domain_requirements import build_domain_requirements_brief
+from config.pipeline_performance import (
+    literature_bundle_k,
+    literature_summary_cap,
+    memory_retrieve_top_k,
+    pipeline_fast_mode,
+    pipeline_skip_expansion,
+    pipeline_skip_hgfc,
+    pipeline_skip_methodology_qipsr,
+    pipeline_skip_mission_layers,
+    pipeline_skip_second_memory,
+    pipeline_skip_swarm,
+    semantic_scholar_bundle_target,
+)
 from config.system_status import build_combined_constraints_profile
 from gemini_client import ask_gemini
 from integrations.literature.env_bootstrap import load_literature_env
@@ -62,7 +75,11 @@ from memmory.vector_store import retrieve_context, store_research_cycle
 from orion_strict_mode import task_invokes_canonical_forecast_math
 from report.dynamic_vnext_report import build_dynamic_vnext_report
 from report.research_proposal_format import build_research_proposal_markdown
-from report.report_generator import generate_report, run_final_research_governor
+from report.report_generator import (
+    _build_raw_report,
+    generate_report,
+    run_final_research_governor,
+)
 from scientific_memory_ledger import append_contradiction_event
 from orion_governance import (
     memory_sandbox_prefix,
@@ -95,7 +112,7 @@ def _semantic_scholar_refs_bundle(topic: str) -> Dict[str, Any]:
     if os.getenv("ORION_STOCHASTIC_RETRIEVAL", "false").strip().lower() in {"1", "true", "yes", "on"}:
         start_offset = int(random.choice([0, 20, 40]))
     year_window = max(1, int(os.getenv("ORION_LITERATURE_YEAR_WINDOW", "5")))
-    target = int(os.getenv("ORION_SS_BUNDLE_TARGET", "70"))
+    target = semantic_scholar_bundle_target()
     refs_payload = get_recent_semantic_scholar_evidence(
         topic=topic, target_count=target, year_window=year_window, start_offset=start_offset
     )
@@ -313,6 +330,15 @@ class OrionVNextSystem:
     @staticmethod
     def _run_blocking(func, *args, **kwargs):
         return asyncio.to_thread(func, *args, **kwargs)
+
+    @staticmethod
+    async def _run_blocking_timeout(func, timeout_sec: float, *args, **kwargs):
+        if timeout_sec <= 0:
+            return await OrionVNextSystem._run_blocking(func, *args, **kwargs)
+        return await asyncio.wait_for(
+            asyncio.to_thread(func, *args, **kwargs),
+            timeout=timeout_sec,
+        )
 
     @staticmethod
     async def _run_cpu_bound(func, *args, **kwargs):
@@ -652,6 +678,15 @@ Views:
             logger.warning("Gemini preflight skipped: %s", exc)
 
         logger.info("Starting ORION vNext optimized pipeline | topic=%s | mode=%s", topic, agent_mode)
+        if pipeline_fast_mode():
+            state.research_pipeline_warnings.append(
+                "pipeline_fast_mode: reduced literature bundle, skipped expansion/swarm/HGFC layers"
+            )
+            logger.info(
+                "ORION fast pipeline | bundle_k=%s ss_target=%s",
+                literature_bundle_k(),
+                semantic_scholar_bundle_target(),
+            )
         if distributed_session is not None:
             await distributed_session.on_start()
         await self._run_blocking(preload_quantum_nlp)
@@ -1011,6 +1046,20 @@ Views:
             + f" mean_ev={state.literature_intelligence.get('mean_evidence_strength', 0)}"
             + f" methodology_backend={state.methodology_bundle.get('backend', 'n/a')}"
         )
+        try:
+            from config.orion_x_validator_first import run_methodology_cluster_governance
+
+            cluster_gov = run_methodology_cluster_governance(
+                topic,
+                state.methodology_bundle,
+                state.ontology_lock,
+            )
+            for v in (cluster_gov.get("violations") or [])[:6]:
+                state.research_pipeline_warnings.append(f"orion_x_cluster_gov:{v}")
+            if cluster_gov.get("halt_recommended"):
+                state.research_pipeline_warnings.append("orion_x_validator_first:cluster_halt_recommended")
+        except ImportError:
+            pass
         quantum_scores = {
             "semantic_alignment": analysis.get("semantic_alignment"),
             "coherence": analysis.get("coherence"),
@@ -1180,9 +1229,17 @@ Views:
             orion_x_block = orion_x_binding_block(topic, compact=True)
         except ImportError:
             orion_x_block = ""
+        lineage_block = ""
+        try:
+            from config.orion_x_validator_first import ontology_lineage_prompt_block
+
+            lineage_block = ontology_lineage_prompt_block(state.ontology_lock)
+        except ImportError:
+            pass
         context_base = self._trim_text(
             (
             f"{orion_x_block}\n\n" if orion_x_block else ""
+            f"{lineage_block}\n\n" if lineage_block else ""
             f"{precision_block}"
             f"{collapse_block}"
             f"{state.mission}\n"
@@ -1551,6 +1608,17 @@ Views:
         for attempt in range(replan_max + 1):
             if plan_blocked:
                 break
+            try:
+                from config.orion_x_validator_first import apply_benchmark_firewall_to_plan
+
+                state.plan = apply_benchmark_firewall_to_plan(
+                    topic,
+                    state.plan or "",
+                    state.ontology_lock,
+                    state.ranked_references,
+                )
+            except ImportError:
+                pass
             state.plan, gov_report = enforce_governance_on_text(
                 state.plan or "",
                 topic=topic,
@@ -1774,28 +1842,56 @@ Views:
             else:
                 state.final_report = _halt_report_markdown(topic, state)
         else:
-            report = await self._run_blocking(
-                generate_report,
-                goal_report,
-                state.gap_dossier + "\n\nNovelty:\n" + state.novelty,
-                state.plan,
-                state.evaluation,
-                state.reflection,
-                topic,
-                strict_domain_lock,
-                "orion-journal-v1",
-            )
-            report = await self._run_blocking(
-                run_final_research_governor,
-                report,
-                topic,
-                state.plan,
-                state.evaluation,
-                "orion-journal-v1",
-                strict_domain_lock,
-                state.rl_gate,
-                state.control_gate,
-            )
+            gap_blob = state.gap_dossier + "\n\nNovelty:\n" + state.novelty
+            report_timeout = float(os.getenv("ORION_REPORT_GENERATION_TIMEOUT_SEC", "90"))
+            governor_timeout = float(os.getenv("ORION_REPORT_GOVERNOR_TIMEOUT_SEC", "60"))
+            try:
+                report = await self._run_blocking_timeout(
+                    generate_report,
+                    report_timeout,
+                    goal_report,
+                    gap_blob,
+                    state.plan,
+                    state.evaluation,
+                    state.reflection,
+                    topic,
+                    strict_domain_lock,
+                    "orion-journal-v1",
+                    state.rl_gate,
+                    state.control_gate,
+                )
+            except asyncio.TimeoutError:
+                state.research_pipeline_warnings.append(
+                    f"report_generation_timeout: exceeded {report_timeout:.0f}s; "
+                    "using structured ORION X raw report (refinement skipped)"
+                )
+                report = await self._run_blocking(
+                    _build_raw_report,
+                    goal_report,
+                    gap_blob,
+                    state.plan,
+                    state.evaluation,
+                    state.reflection,
+                    topic,
+                )
+            try:
+                report = await self._run_blocking_timeout(
+                    run_final_research_governor,
+                    governor_timeout,
+                    report,
+                    topic,
+                    state.plan,
+                    state.evaluation,
+                    "orion-journal-v1",
+                    strict_domain_lock,
+                    state.rl_gate,
+                    state.control_gate,
+                )
+            except asyncio.TimeoutError:
+                state.research_pipeline_warnings.append(
+                    f"report_governor_timeout: exceeded {governor_timeout:.0f}s; "
+                    "continuing with pre-governor report"
+                )
             report, _ = enforce_governance_on_text(
                 report,
                 topic=topic,
@@ -1846,7 +1942,14 @@ Views:
                     pass
             except Exception:
                 pass
-            skip_self_critique = saver and should_skip_reflection(alignment)
+            skip_self_critique = os.getenv("ORION_SKIP_REPORT_SELF_CRITIQUE", "true").strip().lower() in {
+                "1",
+                "true",
+                "yes",
+                "on",
+            }
+            if not skip_self_critique:
+                skip_self_critique = saver and should_skip_reflection(alignment)
             critique_thr = float(os.getenv("ORION_CRITIQUE_SKIP_ALIGNMENT", "0.88"))
             if skip_self_critique:
                 state.research_pipeline_warnings.append(
@@ -1950,11 +2053,20 @@ Report:
 
             if expansion_enabled():
                 wf = distributed_session.workflow_id if distributed_session is not None else ""
-                state.expansion_complete = await expansion_on_complete(
-                    workflow_id=wf,
-                    topic=topic,
-                    profiling=state.profiling,
-                )
+                exp_timeout = float(os.getenv("ORION_EXPANSION_COMPLETE_TIMEOUT_SEC", "25"))
+                try:
+                    state.expansion_complete = await asyncio.wait_for(
+                        expansion_on_complete(
+                            workflow_id=wf,
+                            topic=topic,
+                            profiling=state.profiling,
+                        ),
+                        timeout=exp_timeout,
+                    )
+                except asyncio.TimeoutError:
+                    state.research_pipeline_warnings.append(
+                        f"expansion_on_complete:timeout after {exp_timeout:.0f}s"
+                    )
         except Exception:
             pass
         self._capture_system_metrics()
@@ -2041,13 +2153,33 @@ Report:
                 "literature": state.expansion_literature,
                 "complete": state.expansion_complete,
             }
+        logger.info("vnext post-processing: research proposal markdown")
         result_payload["research_proposal_markdown"] = build_research_proposal_markdown(result_payload)
+        max_api_refs = int(os.getenv("ORION_API_MAX_RANKED_REFS", "60"))
+        if max_api_refs > 0 and len(result_payload.get("ranked_references") or []) > max_api_refs:
+            result_payload["ranked_references"] = list(
+                (result_payload.get("ranked_references") or [])[:max_api_refs]
+            )
         if state.swarm_evidence:
             result_payload["swarm_evidence"] = state.swarm_evidence
         if swarm_session is not None and state.swarm_evidence:
             swarm_session.attach_to_vnext_result(result_payload, state.swarm_evidence)
         if distributed_session is not None:
-            await distributed_session.on_complete(result_payload)
+            dist_timeout = float(os.getenv("ORION_DISTRIBUTED_COMPLETE_TIMEOUT_SEC", "12"))
+            try:
+                await asyncio.wait_for(
+                    distributed_session.on_complete(result_payload),
+                    timeout=dist_timeout,
+                )
+            except asyncio.TimeoutError:
+                state.research_pipeline_warnings.append(
+                    f"distributed_on_complete:timeout after {dist_timeout:.0f}s"
+                )
+        logger.info(
+            "vnext run payload ready | ranked_refs=%d | report_chars=%d",
+            len(result_payload.get("ranked_references") or []),
+            len(str(result_payload.get("final_report") or "")),
+        )
         return result_payload
 
 
@@ -2124,23 +2256,65 @@ async def run_orion_vnext(
         if distributed_session is not None:
             await distributed_session.on_error(str(exc))
         raise
-    try:
-        if not cache_off and cache_key in _SUMMARY_CACHE:
-            result["executive_summary"] = _SUMMARY_CACHE[cache_key]
-        else:
-            summary = ask_gemini(
-                prompt=_build_summary_prompt(result),
-                generation_config={"temperature": 0.1, "top_p": 0.7, "max_output_tokens": 700},
-                model_name="gemini-1.5-flash",
+    skip_summary = os.getenv("ORION_SKIP_EXECUTIVE_SUMMARY", "true").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    if skip_summary:
+        fr = str(result.get("final_report") or "").strip()
+        mission = str(result.get("mission") or "").strip()
+        result["executive_summary"] = (
+            (fr[:1400] + ("..." if len(fr) > 1400 else "")) if fr else mission[:1400]
+        ) or "Research pipeline completed. See final report and methodology tabs."
+    else:
+        try:
+            if not cache_off and cache_key in _SUMMARY_CACHE:
+                result["executive_summary"] = _SUMMARY_CACHE[cache_key]
+            else:
+                summary_timeout = float(os.getenv("ORION_EXECUTIVE_SUMMARY_TIMEOUT_SEC", "45"))
+
+                def _gen_summary():
+                    return ask_gemini(
+                        prompt=_build_summary_prompt(result),
+                        generation_config={
+                            "temperature": 0.1,
+                            "top_p": 0.7,
+                            "max_output_tokens": 700,
+                        },
+                    )
+
+                summary = await asyncio.wait_for(
+                    asyncio.to_thread(_gen_summary),
+                    timeout=summary_timeout,
+                )
+                if not cache_off:
+                    _SUMMARY_CACHE[cache_key] = summary
+                result["executive_summary"] = summary
+        except asyncio.TimeoutError:
+            result["executive_summary"] = (
+                "Executive summary skipped (timeout). See final report in Outputs."
             )
-            if not cache_off:
-                _SUMMARY_CACHE[cache_key] = summary
-            result["executive_summary"] = summary
-    except Exception as exc:
-        result["executive_summary"] = f"Summary generation fallback: {exc}"
-    synthesis = build_dynamic_vnext_report(result)
+            result.setdefault("research_pipeline_warnings", []).append(
+                "executive_summary:timeout"
+            )
+        except Exception as exc:
+            result["executive_summary"] = f"Summary generation fallback: {exc}"
+    logger.info("vnext post-processing: structured synthesis")
+    fr = str(result.get("final_report") or "").strip()
+    if fr and os.getenv("ORION_SYNTHESIS_USE_FINAL_REPORT", "true").lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }:
+        synthesis = fr
+    else:
+        synthesis = build_dynamic_vnext_report(result)
     result["structured_synthesis"] = synthesis
     result["formatted_report"] = synthesis
+    logger.info("vnext run_orion_vnext complete")
     return result
 
 

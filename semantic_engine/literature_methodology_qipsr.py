@@ -383,6 +383,39 @@ def analyze_literature_methodologies(
         cluster_blob = "\n---\n".join(member_blobs[:5])
         base_label = _discriminative_cluster_label(member_blobs, blobs, topic, int(cid), used_label_names)
         label = _refine_cluster_label_qipsr(cluster_blob, base_label, cfg)
+        try:
+            from config.orion_x_research_document_quality import (
+                research_document_quality_enabled,
+                stabilize_cluster_label,
+            )
+
+            if research_document_quality_enabled():
+                arch_hint = ""
+                arch_m = re.findall(_METHOD_ARCH_PATTERN, cluster_blob[:2000], flags=re.IGNORECASE)
+                if arch_m:
+                    arch_hint = "/".join(dict.fromkeys(a.lower() for a in arch_m))[:40]
+                label = stabilize_cluster_label(
+                    topic,
+                    label,
+                    methodology_hint=arch_hint or base_label.split("—")[0].strip(),
+                    operational_hint=" ".join(re.findall(r"[a-z]{5,}", topic.lower())[:3]).title(),
+                )
+        except ImportError:
+            pass
+        try:
+            from config.orion_x_master_orchestration import is_forbidden_cluster_label
+            from config.orion_x_research_document_quality import stabilize_cluster_label as _stab_label
+
+            if is_forbidden_cluster_label(label):
+                arch_hint = base_label.split("—")[0].strip() if "—" in base_label else base_label
+                label = _stab_label(
+                    topic,
+                    label,
+                    methodology_hint=arch_hint,
+                    operational_hint=" ".join(re.findall(r"[a-z]{5,}", (topic or "").lower())[:3]).title(),
+                )
+        except ImportError:
+            pass
         group_id = f"methodology_group_{cid}"
         cluster_labels[int(cid)] = label
         cluster_group_ids[int(cid)] = group_id
@@ -392,11 +425,17 @@ def analyze_literature_methodologies(
             ev = _extract_paper_evidence_values(mb)
             agg_metrics.extend(ev.get("reported_metrics") or [])
             agg_datasets.extend(ev.get("mentioned_datasets") or [])
+        rationale = (
+            f"Shared methodology family ({label}); "
+            f"{len(member_idxs)} papers aligned on operational objectives and benchmark signals "
+            f"for mission: {(topic or '')[:120]}."
+        )
         clusters_out.append(
             {
                 "cluster_id": cid,
                 "methodology_group_id": group_id,
                 "label": label,
+                "cluster_rationale": rationale,
                 "count": len(member_idxs),
                 "sample_titles": [str(refs[i].get("title", ""))[:100] for i in member_idxs[:4]],
                 "cluster_metrics": list(dict.fromkeys(agg_metrics))[:8],
@@ -416,7 +455,27 @@ def analyze_literature_methodologies(
         sim_row = np.atleast_1d(sims_all[i]).astype(np.float64)
         probs = _softmax(sim_row)
         conf = float(probs[cid]) if cid < len(probs) else float(np.max(probs))
-        group_label = cluster_labels.get(cid) or f"methodology group {cid + 1}"
+        group_label = cluster_labels.get(cid)
+        forbidden = False
+        try:
+            from config.orion_x_master_orchestration import is_forbidden_cluster_label
+
+            forbidden = bool(group_label) and is_forbidden_cluster_label(group_label)
+        except ImportError:
+            forbidden = not group_label
+        if not group_label or forbidden:
+            try:
+                from config.orion_x_validator_first import sanitize_cluster_fallback_label
+
+                group_label = sanitize_cluster_fallback_label(topic, cid, member_blobs)
+            except ImportError:
+                tokens = [t.title() for t in re.findall(r"[a-z]{5,}", (topic or "").lower())[:3]]
+                group_label = (
+                    f"{' '.join(tokens)} Signal Analysis"
+                    if tokens
+                    else f"Mission-Aligned Cluster {cid + 1}"
+                )
+            cluster_labels[int(cid)] = group_label
         group_id = cluster_group_ids.get(cid) or f"methodology_group_{cid}"
         paper_sig = _paper_methodology_signature(blobs[i], group_label, topic)
         evidence_vals = _extract_paper_evidence_values(blobs[i])

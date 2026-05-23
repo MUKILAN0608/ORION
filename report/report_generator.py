@@ -24,6 +24,43 @@ _ENABLE_SECTION_SELF_REPAIR = os.getenv("ORION_ENABLE_SECTION_SELF_REPAIR", "fal
 _ENABLE_REPORT_REFINEMENT = os.getenv("ORION_ENABLE_REPORT_REFINEMENT", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _report_fast_path_enabled() -> bool:
+	"""Deterministic ORION X report finalize: no Gemini refinement or per-section repair."""
+	val = os.getenv("ORION_REPORT_FAST_PATH", "").strip().lower()
+	if val in {"0", "false", "no", "off"}:
+		return False
+	if val in {"1", "true", "yes", "on"}:
+		return True
+	try:
+		from config.orion_x_orchestration import orion_x_report_format_enabled
+
+		return orion_x_report_format_enabled()
+	except ImportError:
+		return False
+
+
+def _governor_max_passes() -> int:
+	default = "1" if _report_fast_path_enabled() else "3"
+	return max(1, int(os.getenv("ORION_GOVERNOR_MAX_CONSISTENCY_PASSES", default)))
+
+
+def _section_self_repair_enabled() -> bool:
+	return _ENABLE_SECTION_SELF_REPAIR and not _report_fast_path_enabled()
+
+
+def _governor_runs_in_generate_report() -> bool:
+	"""When false, generate_report skips governor; pipeline runs it once in vnext."""
+	val = os.getenv("ORION_REPORT_GOVERNOR_IN_GENERATE", "false").strip().lower()
+	return val in {"1", "true", "yes", "on"}
+
+
+def _trim(text: str, max_chars: int) -> str:
+	value = (text or "").strip()
+	if len(value) <= max_chars:
+		return value
+	return value[: max_chars - 3].rstrip() + "..."
+
+
 def _lock_template_schema(template_schema: str) -> str:
 	resolved = (template_schema or "").strip().lower()
 	if resolved in _ALLOWED_TEMPLATE_SCHEMAS:
@@ -358,7 +395,7 @@ def _final_math_sanity_patch(text: str, topic: str = "") -> str:
 
 def _run_auto_consistency_cycle(report_text: str, topic: str) -> str:
 	current = report_text or ""
-	max_passes = max(1, int(os.getenv("ORION_GOVERNOR_MAX_CONSISTENCY_PASSES", "3")))
+	max_passes = _governor_max_passes()
 	for _ in range(max_passes):
 		patched = current
 		patched = _patch_dataset_consistency(patched)
@@ -524,9 +561,9 @@ def _validate_release_gate(report_text: str, topic: str) -> dict:
 
 def _enforce_release_gate(report_text: str, topic: str) -> str:
 	current = report_text or ""
-	max_passes = max(1, int(os.getenv("ORION_GOVERNOR_MAX_CONSISTENCY_PASSES", "3")))
+	max_passes = _governor_max_passes()
 	for _ in range(max_passes):
-		if _ENABLE_SECTION_SELF_REPAIR:
+		if _section_self_repair_enabled():
 			current = _run_governance_self_repair(current, topic)
 		current = _run_auto_consistency_cycle(current, topic)
 		status = _validate_release_gate(current, topic)
@@ -1213,6 +1250,20 @@ def _ensure_linear_domain_proposal_structure(text: str, topic: str) -> str:
 
 def _final_compiler_and_sanitization_engine(report_text: str, topic: str) -> str:
 	cleaned = report_text or ""
+	try:
+		from config.orion_x_orchestration import orion_x_report_format_enabled
+
+		if orion_x_report_format_enabled():
+			cleaned = _strip_latex_completely(cleaned)
+			cleaned = _remove_template_artifact_blocks(cleaned)
+			cleaned = _strip_template_artifacts(cleaned)
+			cleaned = _remove_cross_domain_contamination(cleaned, topic)
+			cleaned = _remove_duplicate_sections(cleaned)
+			cleaned = _deduplicate_lines(cleaned)
+			cleaned = _enforce_conservative_tone(cleaned)
+			return re.sub(r"\n{3,}", "\n\n", cleaned).strip()
+	except ImportError:
+		pass
 	cleaned = _strip_latex_completely(cleaned)
 	cleaned = _remove_template_artifact_blocks(cleaned)
 	cleaned = _strip_template_artifacts(cleaned)
@@ -1345,7 +1396,7 @@ def run_final_research_governor(
 	symbol_registry = create_symbol_registry_for_topic(topic, current)
 	current = _apply_global_content_audit(current, evaluation, topic)
 	current = _run_auto_consistency_cycle(current, topic)
-	max_passes = max(1, int(os.getenv("ORION_GOVERNOR_MAX_CONSISTENCY_PASSES", "3")))
+	max_passes = _governor_max_passes()
 	for _ in range(max_passes):
 		status = _validate_release_gate(current, topic)
 		if status.get("all_passed", False):
@@ -1830,6 +1881,61 @@ def _build_raw_report(goal, gap, plan, evaluation, reflection, topic: str = ""):
 """.strip()
 
 
+def _finalize_structured_report(
+	raw_report: str,
+	evaluation,
+	topic: str,
+	plan: str,
+	template_schema: str,
+	strict_domain_lock: bool,
+	rl_gate: Optional[dict] = None,
+	control_gate: Optional[dict] = None,
+) -> str:
+	"""Deterministic finalize: audit patches + optional single governor (no Gemini)."""
+	final_report = raw_report
+	final_report = _apply_global_content_audit(final_report, evaluation, topic)
+	final_report = _enforce_release_gate(final_report, topic)
+
+	domain_controller = build_immutable_domain_controller(topic)
+	symbol_registry = create_symbol_registry_for_topic(topic, final_report)
+	canonical_config = extract_canonical_experiment_config(final_report, topic)
+
+	final_report = enforce_canonical_registry_and_config(
+		final_report,
+		domain_controller,
+		canonical_config,
+		symbol_registry,
+	)
+
+	audit = run_final_consistency_audit(
+		final_report,
+		domain_controller,
+		canonical_config,
+		symbol_registry,
+	)
+	if not audit.get("all_passed", False):
+		final_report = apply_final_consistency_repairs(
+			final_report,
+			domain_controller,
+			canonical_config,
+			symbol_registry,
+		)
+
+	final_report = _force_nine_section_structure(final_report, raw_report)
+	if _governor_runs_in_generate_report():
+		final_report = run_final_research_governor(
+			final_report,
+			topic,
+			plan,
+			evaluation,
+			template_schema,
+			strict_domain_lock,
+			rl_gate,
+			control_gate,
+		)
+	return final_report
+
+
 def generate_report(
 	goal,
 	gap,
@@ -1839,6 +1945,8 @@ def generate_report(
 	topic: str = "",
 	strict_domain_lock: bool = True,
 	template_schema: str = "orion-journal-v1",
+	rl_gate: Optional[dict] = None,
+	control_gate: Optional[dict] = None,
 ):
 	"""
 	Generate a top-tier, publication-ready research report from pipeline outputs.
@@ -1857,6 +1965,18 @@ def generate_report(
 	"""
 	raw_report = _build_raw_report(goal, gap, plan, evaluation, reflection, topic)
 	template_schema = _lock_template_schema(template_schema)
+
+	if _report_fast_path_enabled() and not _ENABLE_REPORT_REFINEMENT:
+		return _finalize_structured_report(
+			raw_report,
+			evaluation,
+			topic,
+			plan,
+			template_schema,
+			strict_domain_lock,
+			rl_gate,
+			control_gate,
+		)
 
 	if not strict_domain_lock:
 		domain_controller = build_immutable_domain_controller(topic)
@@ -1908,53 +2028,16 @@ def generate_report(
 
 	try:
 		if not _ENABLE_REPORT_REFINEMENT:
-			final_report = raw_report
-			final_report = _apply_global_content_audit(final_report, evaluation, topic)
-			final_report = _enforce_release_gate(final_report, topic)
-
-			domain_controller = build_immutable_domain_controller(topic)
-			symbol_registry = create_symbol_registry_for_topic(topic, final_report)
-			canonical_config = extract_canonical_experiment_config(final_report, topic)
-
-			final_report = enforce_canonical_registry_and_config(
-				final_report,
-				domain_controller,
-				canonical_config,
-				symbol_registry,
-			)
-
-			audit = run_final_consistency_audit(
-				final_report,
-				domain_controller,
-				canonical_config,
-				symbol_registry,
-			)
-			if not audit.get("all_passed", False):
-				final_report = apply_final_consistency_repairs(
-					final_report,
-					domain_controller,
-					canonical_config,
-					symbol_registry,
-				)
-
-			final_report = _force_nine_section_structure(final_report, raw_report)
-			canonical_config = extract_canonical_experiment_config(final_report, topic)
-			final_report = enforce_canonical_registry_and_config(
-				final_report,
-				domain_controller,
-				canonical_config,
-				symbol_registry,
-			)
-
-			final_report = run_final_research_governor(
-				final_report,
+			return _finalize_structured_report(
+				raw_report,
+				evaluation,
 				topic,
 				plan,
-				evaluation,
 				template_schema,
 				strict_domain_lock,
+				rl_gate,
+				control_gate,
 			)
-			return final_report
 
 		prompt = f"""
 {strict_mode_block(topic)}

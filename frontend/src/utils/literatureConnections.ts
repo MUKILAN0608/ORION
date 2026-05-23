@@ -77,7 +77,9 @@ export function buildClusterSummaries(
       id: `cluster-${i}`,
       name,
       count: papers.length,
-      description: `${papers.length} papers share methods and themes in this strand. They connect to your mission as a group, then cite or extend one another within the strand.`,
+      description:
+        labelMap?.get(`rationale::${name}`) ||
+        `${papers.length} papers share methodology, operational objectives, and benchmark lineage in this strand — ontology-aligned to your mission, not semantic-neighbor expansion.`,
     }));
 }
 

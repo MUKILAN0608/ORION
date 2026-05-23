@@ -148,12 +148,29 @@ def memory_sandbox_prefix(topic: str) -> str:
     """Strict memory sandbox header (section 12)."""
     if os.getenv("ORION_AGENT_MEMORY_SANDBOX", "true").strip().lower() in {"0", "false", "no", "off"}:
         return ""
+    routing_note = ""
+    try:
+        from config.orion_universal_failure_correction import (
+            UNIVERSAL_ROUTING_PRIORITY,
+            universal_failure_correction_enabled,
+        )
+
+        if universal_failure_correction_enabled():
+            routing_note = (
+                f"- Routing priority (binding): {' > '.join(UNIVERSAL_ROUTING_PRIORITY)}.\n"
+                "- Embedding similarity is LAST; mission ontology overrides semantic neighbors.\n"
+            )
+    except ImportError:
+        pass
     return (
         "ORION_MEMORY_SANDBOX (vULTIMATE)\n"
         f"- Mission ontology (immutable): {(topic or '').strip()[:900]}\n"
+        "- Ontology lock BEFORE retrieval, synthesis, benchmarks, evaluation, novelty.\n"
+        f"{routing_note}"
         "- Clear incompatible semantic traces before reasoning.\n"
         "- Reload benchmark compatibility from the mission topic only.\n"
-        "- Forbidden: stale mission reuse, cross-domain planner inheritance, benchmark carryover.\n"
+        "- Forbidden: stale mission reuse, cross-domain planner inheritance, benchmark carryover, "
+        "superclass collapse (generalized AI, smart systems, monitoring ecosystems).\n"
         "- Agents may use ONLY: current mission, validated literature, approved benchmarks, ontology-compatible methods.\n\n"
     )
 
@@ -286,6 +303,9 @@ def evaluate_ultimate_governance(
     ontology_blob: str = "",
     gap_text: str = "",
     literature_intelligence: Optional[Dict[str, Any]] = None,
+    ontology_lock: Optional[Dict[str, Any]] = None,
+    cluster_labels: Optional[List[str]] = None,
+    report_text: str = "",
 ) -> Dict[str, Any]:
     """
     Final execution governor (section 16) — deterministic checklist.
@@ -349,6 +369,50 @@ def evaluate_ultimate_governance(
         plan_s, rl_required=rl_ok, control_required=control_ok
     )
     validator_enforced = not val_mismatch.get("mismatch", False)
+
+    universal_audit: Dict[str, Any] = {}
+    document_quality_audit: Dict[str, Any] = {}
+    master_audit: Dict[str, Any] = {}
+    try:
+        from config.orion_x_master_orchestration import (
+            orion_x_deployable_master_enabled,
+            run_orion_x_master_audit,
+        )
+
+        if orion_x_deployable_master_enabled():
+            master_audit = run_orion_x_master_audit(
+                topic=topic_s,
+                plan=plan_s,
+                gap_text=gap_text,
+                report_text=report_text or "",
+                ontology_lock=ontology_lock,
+                cluster_labels=cluster_labels,
+            )
+            universal_audit = master_audit
+            document_quality_audit = master_audit
+        else:
+            raise ImportError("master disabled")
+    except ImportError:
+        try:
+            from config.orion_universal_failure_correction import run_universal_failure_correction_audit
+
+            universal_audit = run_universal_failure_correction_audit(
+                topic=topic_s,
+                plan=plan_s,
+                gap_text=gap_text,
+            )
+        except ImportError:
+            universal_audit = {"passed": True, "violations": []}
+        try:
+            from config.orion_x_research_document_quality import run_research_document_quality_audit
+
+            document_quality_audit = run_research_document_quality_audit(
+                topic=topic_s,
+                plan=plan_s,
+                report_text="",
+            )
+        except ImportError:
+            document_quality_audit = {"passed": True, "violations": []}
     methodology_ok = True
     if literature_intelligence:
         methodology_ok = bool(literature_intelligence.get("methodology_distribution")) or (
@@ -415,6 +479,37 @@ def evaluate_ultimate_governance(
         "no_atmospheric_corpus_leak": geo_air
         or not all(k in pl for k in _ATMOSPHERIC_CORPUS_LEAK),
         "no_econometric_template_leak": econ_mission or not any(k in pl for k in _ECON_LEAK),
+        "universal_failure_correction_passed": universal_audit.get("passed", True),
+        "no_ontology_superclass_collapse": not any(
+            v.startswith("ontology_superclass") or v.startswith("semantic_superclass")
+            for v in (universal_audit.get("violations") or [])
+        ),
+        "no_benchmark_template_contamination": not any(
+            v.startswith("benchmark_contamination") or v.startswith("forecast_leakage")
+            for v in (universal_audit.get("violations") or [])
+        ),
+        "no_shallow_gap_language": not any(
+            v.startswith("shallow_gap") or v.startswith("undergraduate_gap")
+            for v in (universal_audit.get("violations") or [])
+        ),
+        "no_marketing_language": not any(
+            v.startswith("marketing_hype") for v in (universal_audit.get("violations") or [])
+        ),
+        "validator_first_contamination_halt": universal_audit.get("passed", True),
+        "human_readable_clusters_validated": not any(
+            str(v).startswith("invalid_cluster_name") for v in (master_audit.get("violations") or [])
+        )
+        if master_audit
+        else True,
+        "ontology_lineage_locked": bool(
+            ontology_lock and (ontology_lock.get("registry_key") or ontology_lock.get("benchmark_card"))
+        )
+        if ontology_lock is not None
+        else "FLAG:" not in (ontology_blob or ""),
+        "research_document_quality_passed": document_quality_audit.get("passed", True),
+        "no_methodology_boilerplate": not any(
+            v.startswith("methodology_boilerplate") for v in (document_quality_audit.get("violations") or [])
+        ),
     }
 
     failures: List[str] = []
@@ -459,6 +554,19 @@ def evaluate_ultimate_governance(
         failures.append("econometric_template_without_economics_mission")
     if not checks["reproducibility_validation_passed"]:
         failures.append("reproducibility_signals_missing")
+    if not checks.get("universal_failure_correction_passed", True):
+        for v in (universal_audit.get("critical_violations") or universal_audit.get("violations") or [])[:8]:
+            failures.append(f"universal_failure_correction:{v}")
+    if not checks.get("no_shallow_gap_language", True) and gap_text:
+        failures.append("shallow_gap_language_detected")
+    if not checks.get("no_marketing_language", True):
+        failures.append("marketing_language_detected")
+    if not checks.get("no_methodology_boilerplate", True):
+        failures.append("methodology_boilerplate_detected")
+    if not checks.get("human_readable_clusters_validated", True):
+        failures.append("forbidden_or_embedding_cluster_labels")
+    if not checks.get("ontology_lineage_locked", True):
+        failures.append("ontology_lineage_not_locked")
 
     checks["all_passed"] = all(checks.values())
     return {
@@ -474,6 +582,9 @@ def evaluate_ultimate_governance(
         "literature_summary": lit_summary,
         "novelty_estimate": novelty_est,
         "literature_issues": lit_issues,
+        "universal_failure_correction": universal_audit,
+        "research_document_quality": document_quality_audit,
+        "orion_x_master_orchestration": master_audit,
     }
 
 

@@ -730,6 +730,17 @@ def stabilize_literature_corpus(
     """
     dedupe = _dedupe_with_overmerge_guard(refs)
     unique = dedupe["unique_refs"]
+    contamination_dropped: List[str] = []
+    try:
+        from config.orion_x_research_document_quality import (
+            filter_literature_contamination,
+            research_document_quality_enabled,
+        )
+
+        if research_document_quality_enabled():
+            unique, contamination_dropped = filter_literature_contamination(unique, topic)
+    except ImportError:
+        pass
     topic_tokens = _tokens(topic)
 
     scored: List[Dict[str, Any]] = []
@@ -754,6 +765,13 @@ def stabilize_literature_corpus(
         "yes",
         "on",
     }
+    if not drop_leak:
+        try:
+            from config.orion_x_validator_first import literature_drop_benchmark_leaks_enabled
+
+            drop_leak = literature_drop_benchmark_leaks_enabled()
+        except ImportError:
+            pass
     filtered: List[Dict[str, Any]] = []
     for r in scored:
         if float(r.get("composite_rank_score", 0)) < min_score * 0.85:
@@ -824,6 +842,7 @@ def stabilize_literature_corpus(
     return {
         "ranked_refs": filtered,
         "duplicate_resolution": dedupe,
+        "contamination_dropped": contamination_dropped,
         "methodology_families": family_meta,
         "cross_paper_consistency": consistency,
         "high_tier_evidence": tier_meta,

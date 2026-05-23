@@ -147,7 +147,14 @@ export default function OrionXApp() {
             <img src="/orion_logo.png" alt="" className="ox-loading-logo" width={72} height={72} />
             <span className="ox-loading-title">ORION</span>
             <span className="ox-spinner ox-spinner-lg" aria-hidden />
-            <span className="ox-loading-caption">Running discovery…</span>
+            <span className="ox-loading-caption">
+              Running discovery… {pipeline.loadingElapsedSec > 0 ? `(${pipeline.loadingElapsedSec}s)` : ""}
+            </span>
+            {pipeline.loadingElapsedSec >= 240 && (
+              <span className="ox-loading-caption ox-loading-caption-sub">
+                Finalizing report and packaging results — please wait.
+              </span>
+            )}
           </div>
         )}
       </div>

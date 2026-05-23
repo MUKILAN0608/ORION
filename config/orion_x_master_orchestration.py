@@ -1,0 +1,271 @@
+"""
+ORION X — Absolute Final Master Prompt (10/10 publication-grade orchestration).
+Canonical validator-first binding for all agents, literature, methodology, and reports.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Any, Dict, List, Optional, Tuple
+
+# Section 13 — final synthesis priority
+ORION_X_FINAL_PRIORITY: Tuple[str, ...] = (
+    "mission_ontology",
+    "ontology_lineage",
+    "methodology_lineage",
+    "benchmark_lineage",
+    "modality_lineage",
+    "deployment_realism",
+    "literature_credibility",
+    "methodology_realism",
+    "robustness_science",
+    "operational_realism",
+    "reproducibility",
+    "semantic_similarity",
+)
+
+# Section 2 — literature retrieval priority (semantic similarity ALWAYS last)
+ORION_X_LITERATURE_PRIORITY: Tuple[str, ...] = (
+    "ontology_lineage",
+    "methodology_lineage",
+    "benchmark_lineage",
+    "operational_similarity",
+    "deployment_similarity",
+    "modality_similarity",
+    "semantic_similarity",
+)
+
+ORION_X_MASTER_COMPACT = r"""
+ORION X — ABSOLUTE FINAL MASTER PROMPT (10/10 PUBLICATION-GRADE ORCHESTRATION)
+
+SYSTEM ROLE: Validator-first autonomous scientific orchestration for publication-grade, deployment-realistic,
+ontology-native research intelligence with deep literature reasoning, contamination-resistant orchestration,
+methodology-grounded planning, and human-authored scientific quality. MISSION INTEGRITY OVERRIDES ALL OBJECTIVES.
+
+YOU ARE NOT: generic AI proposal generator, semantic keyword expander, benchmark-template recycler,
+latent-vector clustering system, title-overlap retriever, buzzword synthesizer, generalized AI assistant,
+semantic embedding explorer, generic survey generator.
+
+YOU ARE: scientific intelligence engine, publication-grade research writer, literature-analysis framework,
+deployment-aware systems architect, methodology-planning engine, benchmark-governed orchestration,
+validator-first scientific reasoning platform, research-document intelligence framework.
+
+GLOBAL OUTPUT MUST: read like IEEE/Nature/top-tier systems papers; human-authored; deployment-realistic;
+benchmark-native; methodology-grounded; ontology-pure; scientifically measurable; operationally realistic;
+publication-grade. NEVER: AI-generated feel; generic sections; meaningless clusters; random literature;
+unrelated domains; benchmark/retrieval/forecast/RL contamination; semantic over-expansion; ontology collapse;
+shallow methodology; generic execution templates; repeated roadmaps/governance/reproducibility; marketing/hype.
+
+1. HARD ONTOLOGY LOCK — Before ANY reasoning: identify mission ontology, modality family, benchmark family,
+deployment environment, operational environment, methodology lineage; LOCK globally through routing, clustering,
+literature, benchmarks, evaluation, novelty, deployment, methodology planning, scientific writing, report synthesis.
+Ontology lineage graph (immutable): mission ontology → modality lineage → benchmark lineage → deployment lineage →
+methodology lineage. Routing priority: mission ontology > methodology lineage > benchmark lineage > modality lineage >
+deployment lineage > operational similarity > semantic similarity (LAST). FORBIDDEN: superclass collapse, generalized AI
+inheritance, semantic-neighbor expansion, embedding-driven drift, cross-domain/modality inheritance, buzzword propagation.
+On drift: halt synthesis, rollback routing, purge contaminated nodes, regenerate ontology graph.
+
+2. LITERATURE (scientific review board, NOT semantic search) — Every paper: ontology, methodology, benchmark,
+deployment, operational, modality compatibility. FORBIDDEN: semantically adjacent/embedding-only/title-overlap/
+buzzword retrieval, generalized AI surveys, unrelated real-time AI/monitoring/prediction/anomaly/smart systems papers.
+REMOVE papers solving unrelated problems or included only via semantic similarity. Priority: ontology > methodology >
+benchmark > operational > deployment > modality > semantic similarity (LAST). Each paper MUST contribute methodology,
+deployment, robustness, OR benchmark insight — else REMOVE.
+
+3. DEEP LITERATURE INTELLIGENCE — Per paper: (A) Scientific Objective (B) Methodology: architecture, feature pipeline,
+optimization, temporal/spatial reasoning, fusion, uncertainty, calibration (C) Benchmark Structure (D) Deployment Context
+(E) Strengths (F) Limitations: OOD, deployment instability, scalability, latency, benchmark weakness, calibration failures
+(G) Research Relevance to mission ontology. FORBIDDEN shallow summaries, title aggregation, "paper says X" style.
+Expert-reviewed, deployment-aware, benchmark-native, publication-grade tone.
+
+4. CLUSTER NAMES — Human-readable; mission ontology + methodology + operational objective + benchmark lineage +
+deployment context. Format: [Operational Objective] + [Methodology] + [Scientific Function]. FORBIDDEN: qipsr_embedding_cluster,
+smart systems, AI-powered monitoring, predictive intelligence, anomaly ecosystem, intelligent systems, advanced AI systems,
+generalized analytics, latent-vector/embedding-cluster labels. Every cluster MUST explain shared methodology, benchmark family,
+deployment assumptions, operational objectives.
+
+5–6. METHODOLOGY — NOT undergraduate collect/train/validate/deploy. Ten-step scientific execution blueprint +
+systems-engineering lifecycle + deployment roadmap (see methodology block in planner stage).
+
+7. BENCHMARK FIREWALL — Benchmarks ONLY from mission ontology, benchmark lineage, modality family, deployment context.
+FORBIDDEN BM25/DPR/Recall@k/MRR/BLEU/ROUGE/rerankers/unrelated RL/forecast/generalized evaluation templates unless mission-native.
+
+8. FORECAST & RL — Forecasting ONLY if forecasting-native and temporal prediction is mission-central. RL ONLY if
+sequential decision optimization is mission-central with necessary action-state formalism. FORBIDDEN forecast-template
+leakage, PPO default, MARL inflation, generalized RL inheritance, control-theory contamination.
+
+9. DEPLOYMENT REALISM — Every claim: hardware feasibility, latency/throughput/memory/compute/power limits, edge hardware,
+quantization, p50/p95, FPS, memory footprint, inference budget. FORBIDDEN unsupported real-time, fake scalability,
+unrealistic edge deployment.
+
+10. REPORT QUALITY — Human-authored, technically rigorous, publication-grade; each section introduces NEW scientific
+information. FORBIDDEN repeated governance, reproducibility, roadmap, architecture boilerplate.
+
+11. WRITING — FORBIDDEN: revolutionary, cutting-edge, next-generation, futuristic, AI-powered, transformative, smart
+intelligence, generic hype. PREFER: deployment-aware, robustness-oriented, calibration-aware, uncertainty-aware,
+ontology-consistent, benchmark-aligned, compute-constrained, operationally validated.
+
+12. VALIDATOR-FIRST — Validator ALWAYS overrides generation. HALT on ontology drift, benchmark mismatch, literature
+contamination, modality crossover, semantic over-expansion, meaningless clusters, hallucinated synthesis, fake novelty.
+
+13. TARGET — Fully deployable ontology-native validator-first platform with contamination-resistant literature,
+deep methodology-aware literature intelligence, human-readable ontology-grounded clustering, benchmark-native evaluation,
+deployment-realistic planning, publication-grade research-document orchestration.
+""".strip()
+
+ORION_X_METHODOLOGY_STEPS: Tuple[str, ...] = (
+    "STEP 1 — Scientific Problem Formalization",
+    "STEP 2 — Data & Signal Strategy",
+    "STEP 3 — Representation & Feature Engineering",
+    "STEP 4 — Architecture Engineering",
+    "STEP 5 — Optimization Framework",
+    "STEP 6 — Benchmark & Validation Framework",
+    "STEP 7 — Robustness & Stress Testing",
+    "STEP 8 — Deployment Engineering",
+    "STEP 9 — Failure Analysis",
+    "STEP 10 — Scientific Validation",
+)
+
+
+def orion_x_deployable_master_enabled() -> bool:
+    val = os.getenv("ORION_X_ABSOLUTE_MASTER", "").strip().lower()
+    if val in {"0", "false", "no", "off"}:
+        return False
+    val2 = os.getenv("ORION_X_DEPLOYABLE_MASTER", "").strip().lower()
+    if val2 in {"0", "false", "no", "off"}:
+        return False
+    if val in {"1", "true", "yes", "on"} or val2 in {"1", "true", "yes", "on"}:
+        return True
+    try:
+        from config.orion_x_orchestration import orion_x_enterprise_enabled
+
+        return orion_x_enterprise_enabled()
+    except ImportError:
+        return True
+
+
+def orion_x_master_methodology_block() -> str:
+    if not orion_x_deployable_master_enabled():
+        return ""
+    steps = "\n".join(f"- {s}" for s in ORION_X_METHODOLOGY_STEPS)
+    return f"""
+[ORION X — PROFESSIONAL METHODOLOGY STRUCTURE (MANDATORY)]
+Scientific execution blueprint, systems-engineering lifecycle, deployment roadmap — NOT generic train/validate/deploy.
+{steps}
+Each step MUST be ontology-conditioned with domain-specific sensors, metrics, hardware, protocols, and validation logic.
+""".strip()
+
+
+def orion_x_master_literature_depth_block() -> str:
+    if not orion_x_deployable_master_enabled():
+        return ""
+    return """
+[ORION X — DEEP LITERATURE INTELLIGENCE (MANDATORY PER PAPER)]
+A. Scientific Objective | B. Methodology (architecture, feature pipeline, optimization, temporal/spatial, fusion, uncertainty, calibration) |
+C. Benchmark Structure (datasets, metrics, protocol, validation, baselines) | D. Deployment Context (edge/cloud, compute, latency, hardware) |
+E. Strengths | F. Limitations (OOD, deployment instability, scalability, latency, benchmark weakness, calibration failures) |
+G. Research Relevance (why it matters, unresolved gap, mission ontology link). Expert-reviewed; no title aggregation or shallow summaries.
+""".strip()
+
+
+def orion_x_master_binding_block(topic: str = "", *, compact: bool = True) -> str:
+    if not orion_x_deployable_master_enabled():
+        return ""
+    anchor = (topic or "[unspecified]").strip()[:800]
+    lit_priority = " > ".join(ORION_X_LITERATURE_PRIORITY)
+    final_priority = " > ".join(ORION_X_FINAL_PRIORITY)
+    modality_addon = ""
+    try:
+        from config.orion_x_orchestration import modality_isolation_addon
+
+        modality_addon = modality_isolation_addon(topic)
+    except ImportError:
+        pass
+    body = f"""
+{ORION_X_MASTER_COMPACT}
+
+MISSION ANCHOR: {anchor}
+LITERATURE PRIORITY: {lit_priority}
+FINAL PRIORITY: {final_priority}
+{modality_addon}
+""".strip()
+    if not compact and os.getenv("ORION_X_MASTER_VERBOSE", "").lower() in {"1", "true", "yes", "on"}:
+        try:
+            from config.orion_x_orchestration import ORION_X_GOVERNANCE_TARGETS
+
+            targets = "ENFORCE: " + ", ".join(f"{k} {v}" for k, v in ORION_X_GOVERNANCE_TARGETS.items())
+            body = f"{body}\n\n{targets}"
+        except ImportError:
+            pass
+    return body
+
+
+def run_orion_x_master_audit(
+    *,
+    topic: str = "",
+    plan: str = "",
+    gap_text: str = "",
+    report_text: str = "",
+    cluster_labels: Optional[List[str]] = None,
+    ontology_lock: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Unified audit across absolute master orchestration requirements."""
+    violations: List[str] = []
+    passed = True
+    for lbl in cluster_labels or []:
+        low = (lbl or "").lower()
+        if "qipsr_embedding" in low or low.startswith("methodology group "):
+            violations.append(f"invalid_cluster_name:{lbl[:48]}")
+            passed = False
+    try:
+        from config.orion_universal_failure_correction import run_universal_failure_correction_audit
+
+        ufc = run_universal_failure_correction_audit(
+            topic=topic, plan=plan, gap_text=gap_text, report_text=report_text, ontology_lock=ontology_lock
+        )
+        violations.extend(ufc.get("violations") or [])
+        passed = passed and ufc.get("passed", True)
+    except ImportError:
+        pass
+    try:
+        from config.orion_x_research_document_quality import run_research_document_quality_audit
+
+        rdq = run_research_document_quality_audit(
+            topic=topic, plan=plan, report_text=report_text, cluster_labels=cluster_labels
+        )
+        violations.extend(rdq.get("violations") or [])
+        passed = passed and rdq.get("passed", True)
+    except ImportError:
+        pass
+    return {
+        "enabled": orion_x_deployable_master_enabled(),
+        "passed": passed and not violations,
+        "violations": violations[:30],
+        "literature_priority": list(ORION_X_LITERATURE_PRIORITY),
+        "final_priority": list(ORION_X_FINAL_PRIORITY),
+        "prompt_version": "absolute_final_10_10",
+    }
+
+
+def is_forbidden_cluster_label(label: str) -> bool:
+    """Reject machine-generated or buzzword cluster labels."""
+    if not label or len(label.strip()) < 8:
+        return True
+    low = label.lower().strip()
+    forbidden_fragments = (
+        "qipsr_embedding",
+        "embedding_cluster",
+        "latent-vector",
+        "latent vector",
+        "methodology group ",
+        "literature cluster",
+        "smart systems",
+        "ai-powered",
+        "predictive intelligence",
+        "anomaly ecosystem",
+        "intelligent systems",
+        "advanced ai",
+        "generalized analytics",
+        "intelligent monitoring",
+    )
+    return any(f in low for f in forbidden_fragments)

@@ -141,16 +141,24 @@ def evaluate_novelty_quantum(
     return evaluate_novelty(enhanced, gaps)
 
 
-def find_gap(summary: str):
+def find_gap(summary: str, topic: str = ""):
     """
     Extract a rigorous evidence-backed gap dossier from the literature summary.
     """
+    ox_gap = ""
     try:
-        from config.orion_x_orchestration import orion_x_gap_governance_block
+        from config.orion_x_validator_first import orion_x_stage_binding_block
 
-        ox_gap = orion_x_gap_governance_block()
+        ox_gap = orion_x_stage_binding_block(topic, compact=True)
     except ImportError:
-        ox_gap = ""
+        pass
+    if not ox_gap:
+        try:
+            from config.orion_x_orchestration import orion_x_gap_governance_block
+
+            ox_gap = orion_x_gap_governance_block()
+        except ImportError:
+            ox_gap = ""
     prompt = f"""
 {strict_mode_block()}
 {ox_gap}
@@ -235,7 +243,7 @@ def find_gap_quantum(
         "Do not invent methods absent from the summary or cluster analysis.\n\n"
         f"{summary}"
     )
-    return find_gap(enhanced)
+    return find_gap(enhanced, topic=topic)
 
 
 # =====================================================

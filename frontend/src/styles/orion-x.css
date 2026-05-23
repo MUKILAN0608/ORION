@@ -4021,6 +4021,14 @@ body {
   color: var(--ox-text-secondary);
 }
 
+.ox-loading-caption-sub {
+  font-size: 12px;
+  opacity: 0.85;
+  max-width: 22rem;
+  text-align: center;
+  line-height: 1.45;
+}
+
 /* Sidebar polish */
 .ox-sidebar-logo {
   border-radius: 12px;

@@ -183,11 +183,23 @@ def orion_x_report_generation_block(topic: str = "") -> str:
         return ""
     anchor = (topic or "").strip()[:500]
     sections = "; ".join(f"{n}. {t}" for n, t in ORION_X_REPORT_SECTIONS)
+    report_quality = ""
+    try:
+        from config.orion_x_research_document_quality import research_document_quality_enabled
+
+        if research_document_quality_enabled():
+            report_quality = (
+                "Write like IEEE survey / Nature-style proposal — no repeated governance blocks, "
+                "no duplicated reproducibility or roadmap sections; each section adds NEW scientific information. "
+            )
+    except ImportError:
+        pass
     return f"""
 [ORION X — 10/10 REPORT GENERATION]
 MISSION: {anchor or "[unspecified]"}
 Produce a top-tier research strategy report using EXACTLY these 11 sections: {sections}.
 Each section must be ontology-consistent, benchmark-aligned, deployment-realistic, and evidence-grounded.
+{report_quality}
 Scientific Verdict MUST include: novelty realism, saturation assessment, deployment feasibility, publication readiness, operational viability.
 """.strip()
 
@@ -196,6 +208,16 @@ def orion_x_binding_block(topic: str = "", *, compact: bool = True) -> str:
     """Master binding block for all ORION X agents and synthesis."""
     if not orion_x_enterprise_enabled():
         return ""
+    try:
+        from config.orion_x_master_orchestration import (
+            orion_x_deployable_master_enabled,
+            orion_x_master_binding_block,
+        )
+
+        if orion_x_deployable_master_enabled():
+            return orion_x_master_binding_block(topic, compact=compact)
+    except ImportError:
+        pass
     anchor = (topic or "[unspecified]").strip()[:700]
     modality_addon = modality_isolation_addon(topic)
     body = f"""
@@ -247,6 +269,30 @@ robustness science > literature credibility > semantic continuity > reproducibil
 
 {_targets_line()}
 """.strip()
+    try:
+        from config.orion_universal_failure_correction import (
+            universal_failure_correction_binding_block,
+            universal_failure_correction_enabled,
+        )
+
+        if universal_failure_correction_enabled():
+            ufc = universal_failure_correction_binding_block(topic, compact=compact)
+            if ufc:
+                body = f"{body}\n\n---\n{ufc}"
+    except ImportError:
+        pass
+    try:
+        from config.orion_x_research_document_quality import (
+            research_document_quality_binding_block,
+            research_document_quality_enabled,
+        )
+
+        if research_document_quality_enabled():
+            rdq = research_document_quality_binding_block(topic, compact=compact)
+            if rdq:
+                body = f"{body}\n\n---\n{rdq}"
+    except ImportError:
+        pass
     if (not compact or orion_x_strict_mode()) and orion_x_enterprise_enabled():
         return f"{body}\n\n---\n{ORION_X_ORCHESTRATION_FULL}"
     return body

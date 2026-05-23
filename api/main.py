@@ -47,6 +47,28 @@ def _json_safe(obj: Any) -> Any:
     return json.loads(json.dumps(obj, default=str, ensure_ascii=True))
 
 
+def _trim_api_payload(result: Dict[str, Any]) -> Dict[str, Any]:
+    """Keep HTTP responses bounded so the UI receives a response after long runs."""
+    if not result or os.getenv("ORION_API_TRIM_RESPONSE", "true").lower() not in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }:
+        return result
+    out = dict(result)
+    max_refs = int(os.getenv("ORION_API_MAX_RANKED_REFS", "60"))
+    refs = list(out.get("ranked_references") or out.get("literature_references") or [])
+    if max_refs > 0 and len(refs) > max_refs:
+        out["ranked_references"] = refs[:max_refs]
+        out["literature_references"] = refs[:max_refs]
+    max_chars = int(os.getenv("ORION_API_MAX_FIELD_CHARS", "80000"))
+    for key, val in list(out.items()):
+        if isinstance(val, str) and len(val) > max_chars:
+            out[key] = val[: max_chars - 40] + "\n\n...(truncated for API response)..."
+    return out
+
+
 app = FastAPI(
     title="ORION vNext API",
     version="1.0.0",
@@ -174,21 +196,41 @@ async def run_vnext(body: VNextRunRequest) -> VNextRunResponse:
         raise HTTPException(status_code=400, detail="topic is required")
 
     started = time.perf_counter()
+    run_timeout = float(os.getenv("ORION_VNEXT_RUN_TIMEOUT_SEC", "3600"))
+    import logging
+
+    log = logging.getLogger("orion.api")
+    log.info("vnext run request topic=%s", topic[:120])
     try:
-        result = await run_orion_vnext(
-            topic=topic,
-            user_id=(body.user_id or "").strip(),
-            strict_domain_lock=body.strict_domain_lock,
-            agent_mode=body.agent_mode,
-            selected_domains=body.selected_domains or [],
-            constraints=(body.constraints or "").strip(),
-            goals=(body.goals or "").strip(),
+        result = await asyncio.wait_for(
+            run_orion_vnext(
+                topic=topic,
+                user_id=(body.user_id or "").strip(),
+                strict_domain_lock=body.strict_domain_lock,
+                agent_mode=body.agent_mode,
+                selected_domains=body.selected_domains or [],
+                constraints=(body.constraints or "").strip(),
+                goals=(body.goals or "").strip(),
+            ),
+            timeout=run_timeout,
         )
         elapsed = round(time.perf_counter() - started, 3)
+        safe = _json_safe(_trim_api_payload(result))
+        log.info("vnext run response ready elapsed=%.1fs refs=%d", elapsed, len(safe.get("ranked_references") or []))
         return VNextRunResponse(
             status="ok",
-            result=_json_safe(result),
+            result=safe,
             elapsed_seconds=elapsed,
+        )
+    except asyncio.TimeoutError:
+        elapsed = round(time.perf_counter() - started, 3)
+        raise HTTPException(
+            status_code=504,
+            detail={
+                "status": "error",
+                "error": f"Pipeline exceeded {run_timeout:.0f}s server timeout. Start a new run or increase ORION_VNEXT_RUN_TIMEOUT_SEC.",
+                "elapsed_seconds": elapsed,
+            },
         )
     except Exception as exc:
         elapsed = round(time.perf_counter() - started, 3)
