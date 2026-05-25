@@ -524,6 +524,19 @@ def score_paper_multidimensional(
 
     cred = stabilize_credibility_score(ref, topic)
     bench_val = benchmark_lineage_validator(ref, topic, ontology_lock)
+    try:
+        from config.orion_x_benchmark_firewall import audit_benchmark_firewall
+
+        firewall = audit_benchmark_firewall(blob, topic, ontology_lock)
+        if firewall.get("violations"):
+            bench_val["cross_domain_benchmark_leak"] = True
+            bench_val["firewall_violations"] = list(firewall.get("violations") or [])[:8]
+            bench_val["benchmark_relevance_score"] = round(
+                float(bench_val.get("benchmark_relevance_score", 0) or 0) * 0.4,
+                4,
+            )
+    except Exception:
+        pass
 
     mission = (ontology_lock or {}).get("mission_ontology") or {}
     reg_key = str((ontology_lock or {}).get("registry_key", ""))
@@ -759,12 +772,14 @@ def stabilize_literature_corpus(
     )
     min_cred = float(os.getenv("ORION_LIT_MIN_CREDIBILITY", "0.32"))
 
-    drop_leak = os.getenv("ORION_LIT_DROP_BENCHMARK_LEAK", "false").strip().lower() in {
+    drop_leak = bool(ontology_lock)
+    env_drop_leak = os.getenv("ORION_LIT_DROP_BENCHMARK_LEAK", "false").strip().lower() in {
         "1",
         "true",
         "yes",
         "on",
     }
+    drop_leak = drop_leak or env_drop_leak
     if not drop_leak:
         try:
             from config.orion_x_validator_first import literature_drop_benchmark_leaks_enabled
@@ -789,6 +804,33 @@ def stabilize_literature_corpus(
             )
         r["relevance_score"] = r.get("composite_rank_score")
         filtered.append(r)
+
+    try:
+        from integrations.literature.deep_literature_intelligence import (
+            filter_shallow_and_noncontributing,
+        )
+
+        filtered, depth_dropped = filter_shallow_and_noncontributing(
+            filtered, topic
+        )
+        if depth_dropped:
+            family_meta = {
+                **(family_meta or {}),
+                "depth_filtered_count": len(depth_dropped),
+            }
+    except ImportError:
+        pass
+    try:
+        from config.orion_x_zero_contamination import filter_low_credibility_refs
+
+        filtered, cred_dropped = filter_low_credibility_refs(filtered, topic)
+        if cred_dropped:
+            family_meta = {
+                **(family_meta or {}),
+                "low_credibility_dropped": len(cred_dropped),
+            }
+    except ImportError:
+        pass
 
     filtered.sort(
         key=lambda x: (

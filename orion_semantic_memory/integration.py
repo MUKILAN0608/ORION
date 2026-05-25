@@ -85,6 +85,7 @@ async def record_vnext_episode(
     ontology_registry_key: str,
     qipsr_analysis: Dict[str, Any],
     profiling_stages: Optional[Dict[str, Any]] = None,
+    problem_native_locks: Optional[Dict[str, Any]] = None,
 ) -> None:
     eng = get_semantic_memory_engine()
     if eng is None or not workflow_id:
@@ -99,7 +100,10 @@ async def record_vnext_episode(
             plan_excerpt=plan_excerpt,
             ontology_registry_key=ontology_registry_key,
             qipsr_analysis=qipsr_analysis,
-            extra_payload={"profiling": profiling_stages or {}},
+            extra_payload={
+                "profiling": profiling_stages or {},
+                "problem_native_locks": problem_native_locks or {},
+            },
         )
         u_trace = []
         if isinstance(qipsr_analysis, dict):

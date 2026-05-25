@@ -60,6 +60,22 @@ def orion_x_stage_binding_block(topic: str = "", *, compact: bool = True) -> str
     if not validator_first_enabled():
         return ""
     try:
+        from config.orion_x_zero_contamination import zero_contamination_binding_block
+
+        zc = zero_contamination_binding_block(topic)
+        if zc:
+            return zc
+    except ImportError:
+        pass
+    try:
+        from config.orion_x_enterprise_core import enterprise_binding_block
+
+        ent = enterprise_binding_block(topic)
+        if ent:
+            return ent
+    except ImportError:
+        pass
+    try:
         from config.orion_x_master_orchestration import orion_x_master_binding_block
 
         block = orion_x_master_binding_block(topic, compact=compact)
@@ -92,6 +108,20 @@ def run_methodology_cluster_governance(
         ontology_lock=ontology_lock,
         cluster_labels=labels,
     )
+    try:
+        from config.orion_x_production_stabilization import run_production_stabilization_audit
+
+        prod = run_production_stabilization_audit(
+            topic=topic,
+            plan=plan,
+            gap_text=gap_text,
+            ontology_lock=ontology_lock,
+            cluster_labels=labels,
+        )
+        audit["violations"] = list(audit.get("violations") or []) + list(prod.get("violations") or [])
+        audit["passed"] = audit.get("passed", True) and prod.get("passed", True)
+    except ImportError:
+        pass
     violations = list(audit.get("violations") or [])
     for lbl in labels:
         if is_forbidden_cluster_label(lbl):

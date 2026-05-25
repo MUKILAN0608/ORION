@@ -22,9 +22,21 @@ class GlobalSemanticScholarGate:
         with self._lock:
             now = time.monotonic()
             gap = now - self._last
-            need = self._min_interval - gap
+            interval = self._min_interval
+            try:
+                from config.pipeline_performance import pipeline_power_execution
+
+                if pipeline_power_execution():
+                    raw = os.getenv("ORION_POWER_S2_MIN_INTERVAL", "").strip()
+                    if raw:
+                        interval = max(0.5, float(raw))
+                    elif not os.getenv("SEMANTIC_SCHOLAR_API_KEY", "").strip():
+                        interval = max(0.5, float(os.getenv("ORION_POWER_S2_MIN_INTERVAL_NO_KEY", "1.2")))
+            except ImportError:
+                pass
+            need = interval - gap
             if need > 0:
-                jitter_cap = min(1.25, max(0.15, self._min_interval * 0.2))
+                jitter_cap = min(1.25, max(0.15, interval * 0.2))
                 need += random.uniform(0.0, jitter_cap)
                 time.sleep(need)
             self._last = time.monotonic()

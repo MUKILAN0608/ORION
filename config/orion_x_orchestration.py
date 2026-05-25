@@ -215,6 +215,14 @@ def orion_x_binding_block(topic: str = "", *, compact: bool = True) -> str:
         )
 
         if orion_x_deployable_master_enabled():
+            try:
+                from config.orion_x_enterprise_core import enterprise_binding_block
+
+                ent = enterprise_binding_block(topic)
+                if ent:
+                    return ent
+            except ImportError:
+                pass
             return orion_x_master_binding_block(topic, compact=compact)
     except ImportError:
         pass

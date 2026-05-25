@@ -190,6 +190,24 @@ _SESSION: Dict[str, Any] = {"key": "", "analysis": {}}
 def prime_session_analysis(topic: str, context: str) -> Dict[str, Any]:
     ctx = trim_context_for_quantum(context)
     key = f"{topic}|{ctx}"
+    try:
+        from config.pipeline_performance import pipeline_power_execution, pipeline_skip_qipsr_prime
+
+        if pipeline_skip_qipsr_prime() and not pipeline_power_execution():
+            from agents.quantum_nlp_impl import _fallback_quantum_score
+
+            score = _fallback_quantum_score(topic, ctx)
+            analysis = {
+                "semantic_alignment": round(score, 4),
+                "coherence": round(score, 4),
+                "uncertainty": round(1.0 - score, 4),
+                "backend": "qipsr_prime_skipped_stub",
+            }
+            _SESSION["key"] = key
+            _SESSION["analysis"] = analysis
+            return analysis
+    except ImportError:
+        pass
     analysis = get_quantum_analysis(topic, ctx)
     _SESSION["key"] = key
     _SESSION["analysis"] = analysis
@@ -208,8 +226,9 @@ def enrich_literature_methodologies(
     topic: str,
     refs: List[Dict[str, Any]],
     session_analysis: Optional[Dict[str, Any]] = None,
+    ontology_lock: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Batch QIPSR methodology labeling + grouping for ranked literature."""
+    """Batch methodology labeling + ontology-native grouping for ranked literature."""
     from semantic_engine.literature_methodology_qipsr import analyze_literature_methodologies
 
     analysis = session_analysis
@@ -218,4 +237,6 @@ def enrich_literature_methodologies(
             analysis = get_session_analysis(topic, "")
         except Exception:
             analysis = None
-    return analyze_literature_methodologies(topic, refs, session_analysis=analysis)
+    return analyze_literature_methodologies(
+        topic, refs, session_analysis=analysis, ontology_lock=ontology_lock
+    )

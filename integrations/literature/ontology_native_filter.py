@@ -1,0 +1,168 @@
+"""
+Ontology-native literature filter — applied AFTER provider fetch, BEFORE ranking.
+Semantic similarity is down-weighted; cross-domain operational mismatch is removed.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from typing import Any, Dict, List, Optional, Tuple
+
+# Operational ecosystems that must not leak without mission markers
+_CROSS_DOMAIN_BLOCKERS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
+    ("era5", ("forecast", "climate", "atmospheric", "weather", "hydrology", "streamflow")),
+    ("reanalysis", ("forecast", "climate", "atmospheric", "weather")),
+    ("bm25", ("retrieval", "information retrieval", "rerank", "search engine")),
+    ("bleu", ("translation", "summarization", "nlp generation", "caption")),
+    ("autonomous driving", ("driving", "adas", "lane", "lidar automotive")),
+    ("fraud detection", ("finance", "banking", "transaction fraud")),
+    ("blockchain", ("ledger", "cryptocurrency", "smart contract")),
+    ("healthcare monitoring", ("medical", "clinical", "hospital", "diagnosis")),
+    ("smart city iot", ("urban traffic", "city sensing", "municipal")),
+    ("virtual try-on", ("fashion", "garment", "try-on", "clothing")),
+    ("thz imaging", ("terahertz", "spectroscopy", "materials")),
+    ("histopathology", ("pathology", "histology", "medical imaging", "wsi")),
+    ("federated learning", ("federated", "privacy-preserving", "financial fraud", "banking")),
+    ("dense passage", ("retrieval", "information retrieval", "question answering")),
+    ("rolling-origin", ("forecast", "time series", "temporal prediction")),
+)
+
+_BUZZWORD_ONLY = re.compile(
+    r"\b(smart\s+systems?|intelligent\s+monitoring|ai[- ]?powered|real[- ]?time\s+ai|"
+    r"anomaly\s+detection\s+systems?|predictive\s+analytics|edge\s+intelligence)\b",
+    re.I,
+)
+
+
+def ontology_native_literature_enabled() -> bool:
+    try:
+        from config.orion_x_production_stabilization import production_stabilization_enabled
+
+        return production_stabilization_enabled()
+    except ImportError:
+        pass
+    try:
+        from config.orion_x_master_orchestration import orion_x_deployable_master_enabled
+
+        return orion_x_deployable_master_enabled()
+    except ImportError:
+        return False
+
+
+def _mission_tokens(topic: str, ontology_lock: Optional[Dict[str, Any]]) -> set[str]:
+    tokens = set(re.findall(r"[a-z]{4,}", (topic or "").lower()))
+    if ontology_lock:
+        reg = str(ontology_lock.get("registry_key") or "").lower()
+        tokens.update(re.findall(r"[a-z]{4,}", reg))
+        mission = ontology_lock.get("mission_ontology") or {}
+        if isinstance(mission, dict):
+            for k, v in mission.items():
+                if v and isinstance(k, str):
+                    tokens.add(k.replace("_", " "))
+        graph = ontology_lock.get("immutable_ontology_graph") or {}
+        for key in (
+            "problem_statement_lock",
+            "scientific_gap_lock",
+            "benchmark_family_lock",
+            "deployment_family_lock",
+            "operational_environment_lock",
+        ):
+            block = graph.get(key) or ontology_lock.get(key) or {}
+            if isinstance(block, dict):
+                for field in ("statement", "summary", "family", "environment"):
+                    val = block.get(field)
+                    if isinstance(val, str) and val.strip():
+                        tokens.update(re.findall(r"[a-z]{4,}", val.lower()))
+                for field in ("problem_tokens", "gap_tokens"):
+                    for tok in block.get(field) or []:
+                        if isinstance(tok, str) and tok.strip():
+                            tokens.add(tok.lower())
+    return {t for t in tokens if t not in {"with", "using", "based", "study", "research", "model", "system"}}
+
+
+def score_ontology_native_entry(
+    entry: Dict[str, Any],
+    topic: str,
+    ontology_lock: Optional[Dict[str, Any]] = None,
+) -> float:
+    """Higher = more ontology-aligned. Semantic overlap alone cannot dominate."""
+    title = str(entry.get("title") or "")
+    summary = str(entry.get("summary") or entry.get("abstract") or "")
+    text = f"{title} {summary}".lower()
+    tl = (topic or "").lower()
+    mission_toks = _mission_tokens(topic, ontology_lock)
+    if not mission_toks:
+        return 0.45
+    overlap = len(mission_toks.intersection(set(re.findall(r"[a-z]{4,}", text)))) / max(len(mission_toks), 1)
+    penalty = 0.0
+    for marker, required_any in _CROSS_DOMAIN_BLOCKERS:
+        if marker in text and not any(r in tl for r in required_any):
+            if not any(r in text for r in required_any):
+                penalty += 0.55
+    if _BUZZWORD_ONLY.search(text) and overlap < 0.25:
+        penalty += 0.35
+    if ontology_lock:
+        mission = ontology_lock.get("mission_ontology") or {}
+        graph = ontology_lock.get("immutable_ontology_graph") or {}
+        failure_lock = graph.get("failure_memory_lock") or ontology_lock.get("failure_memory_lock") or {}
+        blocked_terms = list(failure_lock.get("blocked_terms") or [])[:12]
+        for term in blocked_terms:
+            if term and str(term).lower() in text:
+                penalty += 0.65
+        if mission.get("forecasting") and not any(
+            k in text for k in ("forecast", "time series", "temporal", "horizon", "streamflow")
+        ):
+            if any(k in text for k in ("segmentation", "classification", "detection")):
+                penalty += 0.4
+        if not mission.get("retrieval_mission") and re.search(
+            r"\b(bm25|dpr|mrr|ndcg|recall@k|dense passage)\b", text
+        ):
+            penalty += 0.5
+        try:
+            from config.orion_x_benchmark_firewall import audit_benchmark_firewall
+
+            bf = audit_benchmark_firewall(text, topic, ontology_lock)
+            if bf.get("violations"):
+                penalty += 0.55
+        except Exception:
+            pass
+    cred = 0.12 if str(entry.get("source") or "").lower() != "unknown" else 0.0
+    return round(max(0.0, min(1.0, 0.55 * overlap + cred - penalty)), 4)
+
+
+def filter_entries_ontology_native(
+    entries: List[Dict[str, Any]],
+    topic: str,
+    ontology_lock: Optional[Dict[str, Any]] = None,
+    *,
+    min_score: Optional[float] = None,
+) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """Remove papers that fail ontology-native compatibility (not embedding-neighbor only)."""
+    if not entries:
+        return [], []
+    if not ontology_native_literature_enabled() and not ontology_lock:
+        return list(entries), []
+    threshold = min_score
+    if threshold is None:
+        threshold = float(os.getenv("ORION_LIT_ONTOLOGY_NATIVE_MIN_SCORE", "0.18"))
+    kept: List[Dict[str, Any]] = []
+    dropped: List[str] = []
+    for entry in entries:
+        score = score_ontology_native_entry(entry, topic, ontology_lock)
+        row = dict(entry)
+        row["ontology_native_score"] = score
+        if score < threshold:
+            dropped.append(str(row.get("title", "untitled"))[:72])
+            continue
+        kept.append(row)
+    return kept, dropped
+
+
+def filter_refs_ontology_native(
+    refs: List[Dict[str, Any]],
+    topic: str,
+    ontology_lock: Optional[Dict[str, Any]] = None,
+) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """Alias for ranked reference dicts (same schema as literature entries)."""
+    return filter_entries_ontology_native(refs, topic, ontology_lock)

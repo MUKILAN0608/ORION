@@ -8,7 +8,7 @@ import random
 import re
 import secrets
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from integrations.literature.metrics import LiteratureMetrics, set_last_literature_metrics
 from integrations.literature.paper_store import load_recent_for_topic, upsert_papers
@@ -53,12 +53,17 @@ def _venue_tier_score(source: str, venue: str) -> float:
     return 0.05
 
 
-def _composite_evidence_score(topic: str, entry: dict) -> float:
+def _composite_evidence_score(
+    topic: str,
+    entry: dict,
+    ontology_lock: Optional[Dict[str, Any]] = None,
+) -> float:
     tks = _topic_tokens(topic)
     title = str(entry.get("title") or "")
     summary = str(entry.get("summary") or "")
     text = f"{title} {summary}".lower()
     overlap = len(tks.intersection(set(re.findall(r"[a-zA-Z]{3,}", text))))
+    semantic = min(1.0, overlap / 6.0)
     try:
         cites = float(str(entry.get("citations") or "0"))
     except Exception:
@@ -73,16 +78,46 @@ def _composite_evidence_score(topic: str, entry: dict) -> float:
         recency = max(0.0, min(1.0, (y - (min_publication_year() - 1)) / float(span)))
     venue = str(entry.get("venue") or entry.get("journal") or "")
     src = str(entry.get("source") or "")
+    venue_score = _venue_tier_score(src, venue)
+
+    ont_score = 0.0
+    ontology_first = False
+    try:
+        from config.orion_x_ontology_first_execution import ontology_first_execution_enabled
+        from integrations.literature.ontology_native_filter import score_ontology_native_entry
+
+        ontology_first = ontology_first_execution_enabled()
+        if ontology_first or ontology_lock:
+            ont_score = score_ontology_native_entry(entry, topic, ontology_lock)
+    except ImportError:
+        pass
+
+    if ontology_first:
+        # Semantic similarity explicitly last — ontology + venue dominate.
+        if literature_use_citation_rules():
+            return (
+                0.38 * ont_score
+                + 0.22 * venue_score
+                + 0.18 * recency
+                + 0.12 * cite_score
+                + 0.10 * semantic
+            )
+        return 0.42 * ont_score + 0.24 * venue_score + 0.20 * recency + 0.14 * semantic
+
     if literature_use_citation_rules():
-        return 0.45 * min(1.0, overlap / 6.0) + 0.28 * cite_score + 0.15 * recency + _venue_tier_score(src, venue)
-    return 0.55 * min(1.0, overlap / 6.0) + 0.30 * recency + _venue_tier_score(src, venue)
+        return 0.45 * semantic + 0.28 * cite_score + 0.15 * recency + venue_score
+    return 0.55 * semantic + 0.30 * recency + venue_score
 
 
-def _rank_and_jitter(topic: str, entries: List[dict]) -> List[dict]:
+def _rank_and_jitter(
+    topic: str,
+    entries: List[dict],
+    ontology_lock: Optional[Dict[str, Any]] = None,
+) -> List[dict]:
     scored: List[Tuple[float, float, dict]] = []
     stochastic = os.getenv("ORION_STOCHASTIC_RETRIEVAL", "false").strip().lower() in {"1", "true", "yes", "on"}
     for e in entries:
-        base = _composite_evidence_score(topic, e)
+        base = _composite_evidence_score(topic, e, ontology_lock)
         jitter = (secrets.randbelow(1000) / 1_000_000.0) if stochastic else 0.0
         noise = random.uniform(0.0, 0.0008) if stochastic else 0.0
         scored.append((base + jitter + noise, secrets.randbelow(1 << 20) / 1_000_000.0, e))
@@ -105,7 +140,12 @@ def _merge_dedupe(lists: List[List[dict]]) -> List[dict]:
     return merged
 
 
-def retrieve_evidence_bundle(topic: str, max_results: int = 8) -> Tuple[List[dict], Dict[str, Any]]:
+def retrieve_evidence_bundle(
+    topic: str,
+    max_results: int = 8,
+    *,
+    ontology_lock: Optional[Dict[str, Any]] = None,
+) -> Tuple[List[dict], Dict[str, Any]]:
     """
     Tiered retrieval: local SQLite cache + OpenAlex + arXiv + Semantic Scholar + CORE + Springer + SerpAPI
     (parallel where configured) + optional tier3,
@@ -138,6 +178,15 @@ def retrieve_evidence_bundle(topic: str, max_results: int = 8) -> Tuple[List[dic
     want_oa = max(12, min(max_results + 20, 50))
     ax_n = max(6, min(max_results + 8, 25))
     ss_n = max(8, min(max_results + 10, 25))
+    try:
+        from config.pipeline_performance import literature_orchestrator_caps
+
+        caps = literature_orchestrator_caps(max_results)
+        want_oa = caps["openalex"]
+        ax_n = caps["arxiv"]
+        ss_n = caps["semantic_scholar"]
+    except ImportError:
+        pass
 
     oa: List[dict] = []
     ss: List[dict] = []
@@ -221,6 +270,20 @@ def retrieve_evidence_bundle(topic: str, max_results: int = 8) -> Tuple[List[dic
         ("springer", _job_springer),
         ("serp", _job_serp),
     ]
+    try:
+        from config.pipeline_performance import (
+            pipeline_literature_balanced_providers,
+            pipeline_literature_minimal_providers,
+        )
+
+        if pipeline_literature_minimal_providers():
+            jobs = [("ss", _job_ss), ("ax", _job_ax)]
+            metrics.notes.append("literature_minimal_providers=ss,arxiv")
+        elif pipeline_literature_balanced_providers():
+            jobs = [("ss", _job_ss), ("ax", _job_ax), ("oa", _job_oa)]
+            metrics.notes.append("literature_balanced_providers=ss,arxiv,openalex")
+    except ImportError:
+        pass
     max_workers = int(os.getenv("ORION_LITERATURE_MAX_PARALLEL", "6"))
     max_workers = max(1, min(max_workers, len(jobs)))
     futures = {}
@@ -232,17 +295,25 @@ def retrieve_evidence_bundle(topic: str, max_results: int = 8) -> Tuple[List[dic
                 fut.result()
             except Exception as exc:
                 logger.warning("literature parallel join: %s", exc)
-        oa = futures["oa"].result()
-        ss = futures["ss"].result()
-        ax = futures["ax"].result()
-        core = futures["core"].result()
-        springer = futures["springer"].result()
-        serp = futures["serp"].result()
+        oa = futures["oa"].result() if "oa" in futures else []
+        ss = futures["ss"].result() if "ss" in futures else []
+        ax = futures["ax"].result() if "ax" in futures else []
+        core = futures["core"].result() if "core" in futures else []
+        springer = futures["springer"].result() if "springer" in futures else []
+        serp = futures["serp"].result() if "serp" in futures else []
 
     merged = _merge_dedupe([tier1, oa, ax, ss, core, springer, serp])
 
     min_fill = max(8, min(20, max_results + 6))
-    if len(merged) < min_fill and os.getenv("ORION_LITERATURE_TIER3", "true").strip().lower() in {"1", "true", "yes", "on"}:
+    tier3_on = os.getenv("ORION_LITERATURE_TIER3", "true").strip().lower() in {"1", "true", "yes", "on"}
+    try:
+        from config.pipeline_performance import pipeline_literature_minimal_providers
+
+        if pipeline_literature_minimal_providers():
+            tier3_on = False
+    except ImportError:
+        pass
+    if len(merged) < min_fill and tier3_on:
         t3 = fetch_tier3_all(topic, limit_each=10, metrics=metrics)
         if t3:
             metrics.tier3_used = True
@@ -273,7 +344,22 @@ def retrieve_evidence_bundle(topic: str, max_results: int = 8) -> Tuple[List[dic
             f"strict_recency_window={literature_year_window()}y min_year={min_publication_year()}"
         )
 
-    merged = _rank_and_jitter(topic, merged)
+    try:
+        from integrations.literature.ontology_native_filter import (
+            filter_entries_ontology_native,
+            ontology_native_literature_enabled,
+        )
+
+        if ontology_native_literature_enabled() or ontology_lock:
+            merged, ont_dropped = filter_entries_ontology_native(
+                merged, topic, ontology_lock
+            )
+            if ont_dropped:
+                metrics.notes.append(f"ontology_native_dropped={len(ont_dropped)}")
+    except ImportError:
+        pass
+
+    merged = _rank_and_jitter(topic, merged, ontology_lock)
 
     upsert_papers(th, merged)
     metrics.papers_returned = len(merged)

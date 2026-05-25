@@ -130,9 +130,11 @@ def ensure_all_references_have_methodology(
     topic: str = "",
     session_analysis: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
-    rows = [r for r in (refs or []) if isinstance(r, dict)]
+    rows = [dict(r) for r in (refs or []) if isinstance(r, dict)]
     if not rows:
         return []
+    if all(str(r.get("methodology_family") or r.get("methodology") or "").strip() for r in rows):
+        return rows
     try:
         from semantic_engine.literature_methodology_qipsr import (
             analyze_literature_methodologies,
@@ -140,10 +142,21 @@ def ensure_all_references_have_methodology(
         )
 
         if methodology_qipsr_enabled():
-            bundle = analyze_literature_methodologies(topic, rows, session_analysis=session_analysis)
-            enriched = bundle.get("enriched_refs") or []
-            if enriched:
-                return enriched
+            missing = [r for r in rows if not str(r.get("methodology_family") or r.get("methodology") or "").strip()]
+            if len(missing) >= 2:
+                bundle = analyze_literature_methodologies(topic, missing, session_analysis=session_analysis)
+                enriched = bundle.get("enriched_refs") or []
+                if enriched:
+                    enriched_by_title = {
+                        str(r.get("title", "")).strip().lower(): dict(r)
+                        for r in enriched
+                        if str(r.get("title", "")).strip()
+                    }
+                    merged = []
+                    for row in rows:
+                        key = str(row.get("title", "")).strip().lower()
+                        merged.append({**row, **enriched_by_title.get(key, {})})
+                    return merged
     except Exception:
         pass
     return [ensure_methodology_on_reference(r, topic) for r in rows]

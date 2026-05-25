@@ -101,8 +101,20 @@ def infer_methodology_family(text: str, topic: str = "") -> Dict[str, Any]:
         elif "optim" in tl or "schedul" in tl:
             best_family = "optimization-based decision system"
         else:
-            best_family = "empirical ML system (family inferred from mission context — refine with benchmark card)"
-        best_score = 0.35
+            try:
+                from config.orion_x_scientific_execution_core import resolve_domain_execution_profile
+
+                profile = resolve_domain_execution_profile(topic or text[:240], None)
+                if profile.get("resolved"):
+                    best_family = (
+                        f"{profile.get('methodology_family')} aligned to "
+                        f"{profile.get('operational_environment')}"
+                    )
+                else:
+                    best_family = "mission-native empirical methodology"
+            except Exception:
+                best_family = "mission-native empirical methodology"
+        best_score = 0.52
     return {
         "methodology_family": best_family,
         "methodology_confidence": round(min(1.0, best_score), 4),
@@ -177,28 +189,18 @@ def infer_metric_compatibility(methodology: str, benchmark_family: str, topic: s
 def attach_methodology_fields(ref: Dict[str, Any], topic: str = "") -> Dict[str, Any]:
     """Ensure every reference has methodology + methodology_family labels."""
     out = dict(ref)
-    if str(out.get("methodology_source", "")).startswith("qipsr"):
-        family = str(out.get("methodology_family") or out.get("methodology") or "").strip()
-        if family:
-            return out
-    try:
-        from semantic_engine.literature_methodology_qipsr import (
-            analyze_literature_methodologies,
-            methodology_qipsr_enabled,
-        )
-
-        if methodology_qipsr_enabled():
-            bundle = analyze_literature_methodologies(topic, [out])
-            enriched = bundle.get("enriched_refs") or []
-            if enriched:
-                return dict(enriched[0])
-    except Exception:
-        pass
+    family = str(out.get("methodology_family") or out.get("methodology") or "").strip()
+    if family:
+        if not out.get("methodology"):
+            out["methodology"] = family
+        if not out.get("methodology_family"):
+            out["methodology_family"] = family
+        return out
     blob = _blob(out)
     meth = infer_methodology_family(blob, topic)
     family = str(meth.get("methodology_family") or "").strip()
     if not family:
-        family = "empirical ML system (topic-context inference)"
+        family = "mission-native empirical methodology"
     out["methodology_family"] = family
     out["methodology"] = str(out.get("methodology") or family)
     out["methodology_confidence"] = meth.get("methodology_confidence", 0.35)
@@ -211,37 +213,17 @@ def enrich_reference_evidence(ref: Dict[str, Any], topic: str = "") -> Dict[str,
     from literature_governance import score_paper_credibility
 
     out_pre = dict(ref)
-    if str(out_pre.get("methodology_source", "")).startswith("qipsr"):
+    family = str(out_pre.get("methodology_family") or out_pre.get("methodology") or "").strip()
+    if family:
         meth = {
-            "methodology_family": out_pre.get("methodology_family"),
+            "methodology_family": out_pre.get("methodology_family") or family,
             "methodology_confidence": out_pre.get("methodology_confidence", 0.5),
             "methodology_signals": out_pre.get("methodology_signals", []),
         }
         blob = _blob(out_pre)
     else:
         blob = _blob(ref)
-        try:
-            from semantic_engine.literature_methodology_qipsr import (
-                analyze_literature_methodologies,
-                methodology_qipsr_enabled,
-            )
-
-            if methodology_qipsr_enabled():
-                enriched = (analyze_literature_methodologies(topic, [dict(ref)]).get("enriched_refs") or [])
-                if enriched:
-                    out_pre = enriched[0]
-                    meth = {
-                        "methodology_family": out_pre.get("methodology_family"),
-                        "methodology_confidence": out_pre.get("methodology_confidence", 0.5),
-                        "methodology_signals": out_pre.get("methodology_signals", []),
-                    }
-                    blob = _blob(out_pre)
-                else:
-                    meth = infer_methodology_family(blob, topic)
-            else:
-                meth = infer_methodology_family(blob, topic)
-        except Exception:
-            meth = infer_methodology_family(blob, topic)
+        meth = infer_methodology_family(blob, topic)
     bench = infer_benchmark_lineage(blob, topic)
     deploy = infer_deployment_signals(blob)
     cred = score_paper_credibility(ref)
@@ -256,7 +238,7 @@ def enrich_reference_evidence(ref: Dict[str, Any], topic: str = "") -> Dict[str,
         out.update(meth)
     out.update(bench)
     out.update(deploy)
-    family = str(meth.get("methodology_family") or "empirical ML system").strip()
+    family = str(meth.get("methodology_family") or "mission-native empirical methodology").strip()
     out["methodology"] = str(out.get("methodology") or family)
     out["methodology_family"] = family
     out["compatible_metrics"] = metrics
@@ -277,6 +259,8 @@ def enrich_references_batch(
     rows = [dict(r) for r in (refs or [])]
     if not rows:
         return []
+    if all(str(r.get("methodology_family") or r.get("methodology") or "").strip() for r in rows):
+        return [enrich_reference_evidence(r, topic) for r in rows]
     try:
         from semantic_engine.literature_methodology_qipsr import (
             analyze_literature_methodologies,

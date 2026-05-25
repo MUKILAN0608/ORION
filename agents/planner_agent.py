@@ -33,6 +33,37 @@ def _enforce_plan_quality(plan_text: str, topic_or_gap: str = "") -> str:
     if not plan_text:
         return plan_text
 
+    try:
+        from config.orion_x_scientific_execution_core import (
+            detect_generic_methodology_violations,
+            execution_phase_contract_block,
+            mission_native_methodology_binding_block,
+            scientific_execution_core_enabled,
+        )
+
+        if scientific_execution_core_enabled():
+            violations = detect_generic_methodology_violations(plan_text)
+            if violations:
+                return (
+                    plan_text.strip()
+                    + "\n\n[ORION X METHODOLOGY VALIDATOR]\n"
+                    + "Generic ML lifecycle scaffold detected — replace with mission-native operational phases.\n"
+                    + mission_native_methodology_binding_block(topic_or_gap, None)
+                    + "\n\n"
+                    + execution_phase_contract_block(topic_or_gap, None)
+                )
+            if "PHASE 0 — PREVIOUS-FAILURE MEMORY VALIDATION" not in plan_text.upper():
+                return (
+                    plan_text.strip()
+                    + "\n\n"
+                    + mission_native_methodology_binding_block(topic_or_gap, None)
+                    + "\n\n"
+                    + execution_phase_contract_block(topic_or_gap, None)
+                )
+            return plan_text.strip()
+    except ImportError:
+        pass
+
     text = plan_text.strip()
     signal_blob = f"{topic_or_gap}\n{text}"
     lowered = text.lower()
@@ -49,7 +80,7 @@ def _enforce_plan_quality(plan_text: str, topic_or_gap: str = "") -> str:
         "6) method design",
         "7) evaluation protocol",
         "8) stress testing",
-        "9) execution roadmap",
+        "9) ontology-native execution phases",
         "10) risk control",
         "11) reproducibility & packaging",
         "12) expected research contribution",
@@ -69,14 +100,26 @@ def _enforce_plan_quality(plan_text: str, topic_or_gap: str = "") -> str:
                 "- Ablation plan: remove one feature family at a time (meteorology, emissions proxies, lag blocks)\n"
                 "- Sensitivity analysis: horizon-wise and season-wise sensitivity checks\n"
                 "- Failure-mode analysis: high-volatility episodes, sensor gaps, and distribution shift windows\n\n"
-                "9) Execution Roadmap (exactly 7 steps)\n"
-                "- Step 1: finalize dataset and protocol\n"
-                "- Step 2: implement baselines\n"
-                "- Step 3: run core model training\n"
-                "- Step 4: run validation and statistical tests\n"
-                "- Step 5: run ablation and sensitivity analysis\n"
-                "- Step 6: consolidate error analysis and risk mitigation\n"
-                "- Step 7: package artifacts and prepare publication-grade report\n\n"
+                "9) Ontology-Native Execution Phases\n"
+                "- Phase 0: previous-failure memory validation\n"
+                "- Phase 1: mission ontology lock\n"
+                "- Phase 2: scientific domain lock\n"
+                "- Phase 3: problem statement extraction\n"
+                "- Phase 4: scientific gap extraction\n"
+                "- Phase 5: methodology family lock\n"
+                "- Phase 6: benchmark family lock\n"
+                "- Phase 7: deployment family lock\n"
+                "- Phase 8: operational environment lock\n"
+                "- Phase 9: universal template purge\n"
+                "- Phase 10: forbidden contamination elimination\n"
+                "- Phase 11: ontology-compatible retrieval whitelist\n"
+                "- Phase 12: literature retrieval\n"
+                "- Phase 13: literature intelligence extraction\n"
+                "- Phase 14: problem-native methodology generation\n"
+                "- Phase 15: benchmark generation\n"
+                "- Phase 16: scientific writing\n"
+                "- Phase 17: ontology-native cluster generation\n"
+                "- Phase 18: validator audit\n\n"
                 "10) Risk Control\n"
                 "- Technical risk + mitigation: compute bottlenecks mitigated via staged experiments and mixed precision\n"
                 "- Data risk + mitigation: missing values mitigated with documented imputation policy\n"
@@ -101,14 +144,26 @@ def _enforce_plan_quality(plan_text: str, topic_or_gap: str = "") -> str:
                 "- Ablation plan: remove one evidence channel at a time (retrieval, encoder depth, supervision signal).\n"
                 "- Sensitivity analysis: subgroup, domain-shift, and perturbation slices relevant to the ontology.\n"
                 "- Failure-mode analysis: edge cases named in the gap dossier plus benchmark stress splits.\n\n"
-                "9) Execution Roadmap (exactly 7 steps)\n"
-                "- Step 1: finalize dataset/corpus and evaluation protocol\n"
-                "- Step 2: implement baselines aligned to benchmark standards\n"
-                "- Step 3: run core training / fine-tuning\n"
-                "- Step 4: run validation and statistical checks\n"
-                "- Step 5: run ablations and robustness probes\n"
-                "- Step 6: consolidate error analysis and risk mitigation\n"
-                "- Step 7: package artifacts and prepare publication-grade report\n\n"
+                "9) Ontology-Native Execution Phases\n"
+                "- Phase 0: previous-failure memory validation\n"
+                "- Phase 1: mission ontology lock\n"
+                "- Phase 2: scientific domain lock\n"
+                "- Phase 3: problem statement extraction\n"
+                "- Phase 4: scientific gap extraction\n"
+                "- Phase 5: methodology family lock\n"
+                "- Phase 6: benchmark family lock\n"
+                "- Phase 7: deployment family lock\n"
+                "- Phase 8: operational environment lock\n"
+                "- Phase 9: universal template purge\n"
+                "- Phase 10: forbidden contamination elimination\n"
+                "- Phase 11: ontology-compatible retrieval whitelist\n"
+                "- Phase 12: literature retrieval\n"
+                "- Phase 13: literature intelligence extraction\n"
+                "- Phase 14: problem-native methodology generation\n"
+                "- Phase 15: benchmark generation\n"
+                "- Phase 16: scientific writing\n"
+                "- Phase 17: ontology-native cluster generation\n"
+                "- Phase 18: validator audit\n\n"
                 "10) Risk Control\n"
                 "- Technical risk + mitigation: compute and stability controls\n"
                 "- Data risk + mitigation: versioning, contamination, and annotation noise\n"
@@ -125,7 +180,7 @@ def _enforce_plan_quality(plan_text: str, topic_or_gap: str = "") -> str:
         "statistical test",
         "ablation",
         "sensitivity analysis",
-        "execution roadmap",
+        "ontology-native execution phases",
         "risk mitigation",
         "environment setup",
         "seed control",
@@ -144,7 +199,7 @@ def _enforce_plan_quality(plan_text: str, topic_or_gap: str = "") -> str:
             "- Statistical test: paired or bootstrap testing matched to primary metrics (not generic forecast tests unless applicable).\n"
             "- Ablation: controlled component-removal study.\n"
             f"- Sensitivity analysis: {sens}\n"
-            "- Execution roadmap: seven-step delivery plan with milestone gates.\n"
+            "- Ontology-native execution phases: preserve the immutable phase order from ontology lock through validator audit.\n"
             "- Risk mitigation: technical, data, and validity risk controls explicitly documented.\n"
             "- Reproducibility package: environment setup, seed control, versioning protocol, artifact release checklist.\n"
         )
@@ -286,6 +341,7 @@ def create_plan(gap: str, topic: str = ""):
         dataset_repro = "- Three publicly documented datasets or corpora with institutions/sources, or \"Not confirmed publicly available\".\n"
 
     meth_structure = ""
+    execution_contract = ""
     ox_binding = ""
     try:
         from config.orion_x_validator_first import orion_x_stage_binding_block
@@ -294,15 +350,27 @@ def create_plan(gap: str, topic: str = ""):
     except ImportError:
         pass
     try:
-        from config.orion_x_research_document_quality import orion_x_methodology_structure_block
+        from config.orion_x_scientific_execution_core import mission_native_methodology_binding_block
+        from config.orion_x_scientific_execution_core import execution_phase_contract_block
 
-        meth_structure = orion_x_methodology_structure_block()
+        native_meth = mission_native_methodology_binding_block(topic)
+        if native_meth:
+            meth_structure = native_meth
+        execution_contract = execution_phase_contract_block(topic)
     except ImportError:
         pass
+    if not meth_structure:
+        try:
+            from config.orion_x_research_document_quality import orion_x_methodology_structure_block
+
+            meth_structure = orion_x_methodology_structure_block()
+        except ImportError:
+            pass
     prompt = f"""
 {strict_mode_block(mission_blob)}
 {ox_binding}
 {meth_structure}
+{execution_contract}
 
 ROLE:
 You are a principal investigator designing a publication-grade, unique, and testable research plan.
@@ -385,14 +453,26 @@ OUTPUT FORMAT (EXACT):
 - Sensitivity analysis:
 - Failure-mode analysis:
 
-9) Execution Roadmap (exactly 7 steps)
-- Step 1:
-- Step 2:
-- Step 3:
-- Step 4:
-- Step 5:
-- Step 6:
-- Step 7:
+9) Ontology-Native Execution Phases
+- Phase 0 — Previous-Failure Memory Validation:
+- Phase 1 — Mission Ontology Lock:
+- Phase 2 — Scientific Domain Lock:
+- Phase 3 — Problem Statement Extraction:
+- Phase 4 — Scientific Gap Extraction:
+- Phase 5 — Methodology Family Lock:
+- Phase 6 — Benchmark Family Lock:
+- Phase 7 — Deployment Family Lock:
+- Phase 8 — Operational Environment Lock:
+- Phase 9 — Universal Template Purge:
+- Phase 10 — Forbidden Contamination Elimination:
+- Phase 11 — Ontology-Compatible Retrieval Whitelist:
+- Phase 12 — Literature Retrieval:
+- Phase 13 — Literature Intelligence Extraction:
+- Phase 14 — Problem-Native Methodology Generation:
+- Phase 15 — Benchmark Generation:
+- Phase 16 — Scientific Writing:
+- Phase 17 — Ontology-Native Cluster Generation:
+- Phase 18 — Validator Audit:
 
 10) Risk Control
 - Technical risk + mitigation:

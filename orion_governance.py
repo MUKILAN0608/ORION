@@ -306,6 +306,7 @@ def evaluate_ultimate_governance(
     ontology_lock: Optional[Dict[str, Any]] = None,
     cluster_labels: Optional[List[str]] = None,
     report_text: str = "",
+    phase_ledger: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """
     Final execution governor (section 16) — deterministic checklist.
@@ -388,6 +389,48 @@ def evaluate_ultimate_governance(
                 ontology_lock=ontology_lock,
                 cluster_labels=cluster_labels,
             )
+            try:
+                from config.orion_x_enterprise_core import run_enterprise_orchestration_audit
+
+                ent_audit = run_enterprise_orchestration_audit(
+                    topic=topic_s,
+                    plan=plan_s,
+                    gap_text=gap_text,
+                    report_text=report_text or "",
+                    ontology_lock=ontology_lock,
+                    cluster_labels=cluster_labels,
+                    ranked_refs=ranked_refs,
+                )
+                master_audit["violations"] = list(master_audit.get("violations") or []) + list(
+                    ent_audit.get("violations") or []
+                )
+                master_audit["passed"] = master_audit.get("passed", True) and ent_audit.get(
+                    "passed", True
+                )
+                master_audit["enterprise_core"] = ent_audit
+            except ImportError:
+                pass
+            try:
+                from config.orion_x_production_stabilization import run_production_stabilization_audit
+
+                prod_audit = run_production_stabilization_audit(
+                    topic=topic_s,
+                    plan=plan_s,
+                    gap_text=gap_text,
+                    report_text=report_text or "",
+                    ontology_lock=ontology_lock,
+                    cluster_labels=cluster_labels,
+                    ranked_refs=ranked_refs,
+                )
+                master_audit = {
+                    **master_audit,
+                    "passed": master_audit.get("passed", True) and prod_audit.get("passed", True),
+                    "violations": list(master_audit.get("violations") or [])
+                    + list(prod_audit.get("violations") or []),
+                    "production_stabilization": prod_audit,
+                }
+            except ImportError:
+                pass
             universal_audit = master_audit
             document_quality_audit = master_audit
         else:
@@ -423,6 +466,14 @@ def evaluate_ultimate_governance(
         benchmark_lineage_ok = bool(literature_intelligence.get("benchmark_families_detected")) or (
             relax_low_refs and n_refs < min_refs
         )
+    phase_ledger_audit: Dict[str, Any] = {"passed": True, "missing": [], "skipped": []}
+    if phase_ledger is not None:
+        try:
+            from config.orion_x_scientific_execution_core import audit_phase_ledger
+
+            phase_ledger_audit = audit_phase_ledger(phase_ledger)
+        except ImportError:
+            pass
 
     repro = any(
         k in pl
@@ -507,9 +558,25 @@ def evaluate_ultimate_governance(
         if ontology_lock is not None
         else "FLAG:" not in (ontology_blob or ""),
         "research_document_quality_passed": document_quality_audit.get("passed", True),
+        "production_stabilization_passed": (
+            (document_quality_audit.get("production_stabilization") or {}).get("passed", True)
+            if isinstance(document_quality_audit.get("production_stabilization"), dict)
+            else document_quality_audit.get("passed", True)
+        ),
+        "enterprise_core_passed": (
+            (master_audit.get("enterprise_core") or {}).get("passed", True)
+            if master_audit
+            else True
+        ),
+        "report_references_present": not any(
+            str(v).startswith("report_missing_references") for v in (master_audit.get("violations") or [])
+        )
+        if master_audit
+        else True,
         "no_methodology_boilerplate": not any(
             v.startswith("methodology_boilerplate") for v in (document_quality_audit.get("violations") or [])
         ),
+        "phase_ledger_complete": phase_ledger_audit.get("passed", True),
     }
 
     failures: List[str] = []
@@ -567,6 +634,19 @@ def evaluate_ultimate_governance(
         failures.append("forbidden_or_embedding_cluster_labels")
     if not checks.get("ontology_lineage_locked", True):
         failures.append("ontology_lineage_not_locked")
+    if not checks.get("production_stabilization_passed", True):
+        failures.append("production_stabilization_failed")
+    if not checks.get("enterprise_core_passed", True):
+        failures.append("enterprise_orchestration_governance_failed")
+    if not checks.get("report_references_present", True):
+        failures.append("report_missing_ieee_references_section")
+    if not checks.get("phase_ledger_complete", True):
+        failures.extend(
+            [f"phase_ledger_missing:{phase}" for phase in (phase_ledger_audit.get("missing") or [])[:8]]
+        )
+        failures.extend(
+            [f"phase_ledger_skipped:{phase}" for phase in (phase_ledger_audit.get("skipped") or [])[:4]]
+        )
 
     checks["all_passed"] = all(checks.values())
     return {
@@ -580,6 +660,7 @@ def evaluate_ultimate_governance(
         "deployment_issues": dep_issues,
         "novelty_issues": nov_issues,
         "literature_summary": lit_summary,
+        "phase_ledger_audit": phase_ledger_audit,
         "novelty_estimate": novelty_est,
         "literature_issues": lit_issues,
         "universal_failure_correction": universal_audit,

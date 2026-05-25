@@ -75,12 +75,5 @@ export function clusterDisplayName(ref: LiteratureRef, labelMap?: Map<string, st
     const c = cleanLabel(short);
     if (c) return c;
   }
-
-  const title = (ref.title || "").trim();
-  if (title) {
-    const words = title.split(/\s+/).slice(0, 4).join(" ");
-    if (words.length > 8) return `${words}…`;
-  }
-
-  return "Thematic strand";
+  return gid || "Validated cluster";
 }

@@ -67,7 +67,7 @@ class LiteratureMethodologyQipsrTests(unittest.TestCase):
         enriched = bundle.get("enriched_refs") or []
         self.assertEqual(len(enriched), 3)
         for r in enriched:
-            self.assertEqual(r.get("methodology_source"), "qipsr_embedding_cluster")
+            self.assertEqual(r.get("methodology_source"), "ontology_native_cluster")
             self.assertTrue(str(r.get("methodology", "")).strip())
             self.assertTrue(str(r.get("methodology_family", "")).strip())
             self.assertTrue(str(r.get("methodology_group_id", "")).startswith("methodology_group_"))

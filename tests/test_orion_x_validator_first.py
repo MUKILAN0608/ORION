@@ -42,8 +42,13 @@ def test_cluster_governance_flags_forbidden_label():
 def test_trust_gate_passes_cluster_labels(monkeypatch):
     from types import SimpleNamespace
 
+    from config.orion_x_scientific_execution_core import EXECUTION_PHASES, initialize_phase_ledger
     from trust_execution_gate import evaluate_trust_execution_gate
 
+    ledger = initialize_phase_ledger()
+    for phase in EXECUTION_PHASES:
+        ledger[phase]["completed"] = True
+        ledger[phase]["status"] = "completed"
     state = SimpleNamespace(
         plan="deployment-aware calibration study with latency targets",
         ranked_references=[{"title": "t1"}] * 12,
@@ -57,9 +62,11 @@ def test_trust_gate_passes_cluster_labels(monkeypatch):
         },
         ontology_lock={"registry_key": "env_monitoring", "benchmark_card": {}},
         final_report="",
+        phase_ledger=ledger,
     )
     monkeypatch.setenv("ORION_GATE_MIN_REFS", "8")
     gate = evaluate_trust_execution_gate(state, "urban air pollution edge monitoring")
     ultimate = gate.get("ultimate_governance") or {}
     master = ultimate.get("orion_x_master_orchestration") or {}
     assert "human_readable_clusters_validated" in (ultimate.get("checks") or {})
+    assert (ultimate.get("checks") or {}).get("phase_ledger_complete") is True

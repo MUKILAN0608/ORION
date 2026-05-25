@@ -192,6 +192,7 @@ class OrionProfessionalMemory:
         ontology_registry_key: str = "",
         qipsr_analysis: Optional[Dict[str, Any]] = None,
         profiling_stages: Optional[Dict[str, Any]] = None,
+        problem_native_locks: Optional[Dict[str, Any]] = None,
     ) -> MemoryStoreResult:
         """
         Persist validated research output.
@@ -235,6 +236,7 @@ class OrionProfessionalMemory:
                     ontology_registry_key=ontology_registry_key,
                     qipsr_analysis=qipsr_analysis or {},
                     profiling_stages=profiling_stages,
+                    problem_native_locks=problem_native_locks,
                 )
                 result.episode_recorded = True
                 result.tiers_written.append(MemoryTier.L1_EPISODIC_DISTRIBUTED.value)

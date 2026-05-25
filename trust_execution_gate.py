@@ -54,6 +54,7 @@ def evaluate_trust_execution_gate(state: Any, topic: str) -> Dict[str, Any]:
         ontology_lock=getattr(state, "ontology_lock", None),
         cluster_labels=cluster_labels,
         report_text=str(getattr(state, "final_report", "") or ""),
+        phase_ledger=getattr(state, "phase_ledger", None),
     )
 
     checks = dict(ultimate.get("checks") or {})

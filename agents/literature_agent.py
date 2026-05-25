@@ -253,13 +253,21 @@ OUTPUT FORMAT (EXACT):
 1) Paper-wise Evidence Table
 For each paper (cite as Paper 1, Paper 2, ... matching LITERATURE DATA):
 - Paper ID:
-- Core Scientific Objective (operational problem; trace to abstract or "Not inferable"):
-- Methodology (architecture, pipeline, learning/fusion; trace to abstract or "Not inferable"):
-- Benchmark & Evaluation (datasets, metrics, protocol; trace to abstract or "Not inferable"):
-- Deployment Context (edge/cloud, compute, latency; trace to abstract or "Not inferable"):
-- Strengths (robustness, deployment, methodological; trace to abstract or "Not inferable"):
-- Limitations (OOD, scalability, benchmark weaknesses; trace to abstract or "Not inferable"):
-- Research Relevance (gap left unresolved; mission link; trace to abstract or "Not inferable"):
+- Scientific Objective (operational problem; trace to abstract or "Not inferable"):
+- Architecture Design Logic (pipeline, modules, fusion; trace to abstract or "Not inferable"):
+- Representation Learning Strategy (trace to abstract or "Not inferable"):
+- Optimization Strategy (trace to abstract or "Not inferable"):
+- Benchmark Protocol (datasets, metrics, baselines; trace to abstract or "Not inferable"):
+- Evaluation Methodology (splits, statistical testing; trace to abstract or "Not inferable"):
+- Deployment Assumptions (edge/cloud, ops context; trace to abstract or "Not inferable"):
+- Hardware Constraints (trace to abstract or "Not inferable"):
+- Computational Tradeoffs (trace to abstract or "Not inferable"):
+- Robustness Characteristics (trace to abstract or "Not inferable"):
+- Calibration Characteristics (trace to abstract or "Not inferable"):
+- Failure Modes (trace to abstract or "Not inferable"):
+- Scalability Constraints (trace to abstract or "Not inferable"):
+- Operational Survivability (stress, latency, sensor degradation; trace to abstract or "Not inferable"):
+- Remaining Scientific Gap (trace to abstract or "Not inferable"):
 
 2) Cross-Paper Convergence (max 3 bullets)
 - ...

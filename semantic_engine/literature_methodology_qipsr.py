@@ -91,6 +91,20 @@ def methodology_qipsr_enabled() -> bool:
     return os.getenv("ORION_QIPSR_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
 
 
+def ontology_native_clustering_enabled() -> bool:
+    try:
+        from config.orion_x_scientific_execution_core import ontology_native_clustering_enabled as _onc
+
+        return _onc()
+    except ImportError:
+        return os.getenv("ORION_X_ONTOLOGY_NATIVE_CLUSTERING", "true").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
+
+
 def _paper_blob(ref: Dict[str, Any], max_chars: int = 900) -> str:
     title = str(ref.get("title", "") or "").strip()
     abstract = extract_abstract(ref)
@@ -310,21 +324,178 @@ def _softmax(x: np.ndarray, temperature: float = 8.0) -> np.ndarray:
     return e / (e.sum() + 1e-12)
 
 
+def _build_ontology_native_cluster_label(
+    topic: str,
+    group_key: str,
+    member_blobs: List[str],
+    ontology_lock: Optional[Dict[str, Any]] = None,
+) -> str:
+    """Human-readable: [Operational Objective] + [Methodology] + [Scientific Function]."""
+    graph = (ontology_lock or {}).get("immutable_ontology_graph") or {}
+    ops = str(graph.get("operational_environment") or "mission").replace("_", " ").title()
+    problem_tokens = list(((graph.get("problem_statement_lock") or {}).get("problem_tokens")) or [])
+    gap_tokens = list(((graph.get("scientific_gap_lock") or {}).get("gap_tokens")) or [])
+    objective = " ".join(t.title() for t in problem_tokens[:3]) if problem_tokens else ops
+    arch_hits: List[str] = []
+    for b in member_blobs:
+        arch_hits.extend(re.findall(_METHOD_ARCH_PATTERN, _abstract_text(b) or b, flags=re.IGNORECASE))
+    arch = "/".join(dict.fromkeys(a.lower() for a in arch_hits))[:36]
+    meth = group_key.replace("_", " ").title()[:42]
+    scientific_function = " ".join(t.title() for t in gap_tokens[:3]) if gap_tokens else (arch.title() if arch else "Scientific Function")
+    label = f"{objective} + {meth} + {scientific_function}"
+    try:
+        from config.orion_x_research_document_quality import (
+            research_document_quality_enabled,
+            stabilize_cluster_label,
+        )
+
+        if research_document_quality_enabled():
+            label = stabilize_cluster_label(
+                topic,
+                label,
+                methodology_hint=meth,
+                operational_hint=ops,
+            )
+    except ImportError:
+        pass
+    try:
+        from config.orion_x_master_orchestration import is_forbidden_cluster_label
+
+        if is_forbidden_cluster_label(label):
+            tokens = [t.title() for t in re.findall(r"[a-z]{5,}", (topic or "").lower())[:3]]
+            label = f"{' '.join(tokens)} — {meth}" if tokens else f"Mission-Aligned — {meth}"
+    except ImportError:
+        pass
+    return label[:110].strip()
+
+
+def analyze_literature_methodologies_ontology_native(
+    topic: str,
+    refs: List[Dict[str, Any]],
+    *,
+    session_analysis: Optional[Dict[str, Any]] = None,
+    ontology_lock: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Ontology-governed clustering — NO latent-vector k-means."""
+    from evidence_intelligence import enrich_references_batch, infer_methodology_family
+
+    topic = (topic or "").strip()
+    refs = [dict(r) for r in (refs or []) if isinstance(r, dict) and str(r.get("title", "")).strip()]
+    if not refs:
+        return {
+            "enriched_refs": [],
+            "clusters": [],
+            "methodology_distribution": {},
+            "gap_novelty_brief": "",
+            "backend": "ontology_native_clustering_empty",
+        }
+
+    enriched_base = enrich_references_batch(refs, topic)
+    groups: Dict[str, List[int]] = {}
+    blobs = [_paper_blob(r) for r in enriched_base]
+    graph = (ontology_lock or {}).get("immutable_ontology_graph") or {}
+    locked_methodology = str(graph.get("methodology_family_lock") or "").strip()
+    for i, ref in enumerate(enriched_base):
+        fam = str(ref.get("methodology_family") or "").strip()
+        fam_lower = fam.lower()
+        if (
+            not fam
+            or fam_lower in {"unknown", "empirical ml system", "mission-native empirical methodology"}
+            or "empirical ml system" in fam_lower
+        ):
+            meta = infer_methodology_family(blobs[i], topic)
+            fam = str(meta.get("methodology_family") or locked_methodology or "mission_methodology")
+        if "empirical ml system" in fam.lower() or fam.lower() == "mission-native empirical methodology":
+            fam = locked_methodology or fam
+        groups.setdefault(fam, []).append(i)
+
+    clusters_out: List[Dict[str, Any]] = []
+    cluster_labels: Dict[str, str] = {}
+    enriched: List[Dict[str, Any]] = []
+    dist_by_group: Dict[str, int] = {}
+
+    for gid, (group_key, member_idxs) in enumerate(sorted(groups.items(), key=lambda x: -len(x[1]))):
+        member_blobs = [blobs[i] for i in member_idxs]
+        label = _build_ontology_native_cluster_label(topic, group_key, member_blobs, ontology_lock)
+        cluster_labels[group_key] = label
+        group_id = f"ontology_cluster_{gid}"
+        clusters_out.append(
+            {
+                "cluster_id": gid,
+                "methodology_group_id": group_id,
+                "label": label,
+                "cluster_rationale": (
+                    f"Ontology-native grouping by methodology lineage ({group_key}); "
+                    f"{len(member_idxs)} papers; mission: {topic[:100]}."
+                ),
+                "count": len(member_idxs),
+                "sample_titles": [str(enriched_base[i].get("title", ""))[:100] for i in member_idxs[:4]],
+            }
+        )
+        dist_by_group[group_id] = len(member_idxs)
+        for i in member_idxs:
+            row = dict(enriched_base[i])
+            paper_sig = _paper_methodology_signature(blobs[i], label, topic)
+            evidence_vals = _extract_paper_evidence_values(blobs[i])
+            row["methodology"] = paper_sig
+            row["methodology_family"] = label
+            row["methodology_group_id"] = group_id
+            row["methodology_cluster_id"] = gid
+            row["methodology_confidence"] = 0.85
+            row["methodology_source"] = "ontology_native_cluster"
+            row["method_architectures"] = evidence_vals.get("method_architectures") or []
+            row["reported_metrics"] = evidence_vals.get("reported_metrics") or []
+            row["mentioned_datasets"] = evidence_vals.get("mentioned_datasets") or []
+            enriched.append(row)
+
+    clusters_out.sort(key=lambda c: -c["count"])
+    saturated = [c["label"] for c in clusters_out if c["count"] / max(len(refs), 1) >= 0.28]
+    underrep = [c["label"] for c in clusters_out if c["count"] / max(len(refs), 1) < 0.12]
+    brief_lines = [
+        "Literature methodology analysis:",
+        f"- papers_analyzed: {len(refs)}",
+        f"- methodology_groups: {len(clusters_out)}",
+    ]
+    for c in clusters_out[:6]:
+        brief_lines.append(f"  • [{c['count']}] {c['label']}")
+    if saturated:
+        brief_lines.append(f"- saturated_methodologies: {', '.join(saturated[:4])}")
+    if underrep:
+        brief_lines.append(f"- underrepresented_methodologies: {', '.join(underrep[:4])}")
+
+    return {
+        "enriched_refs": enriched,
+        "clusters": clusters_out,
+        "methodology_distribution": dist_by_group,
+        "gap_novelty_brief": "\n".join(brief_lines),
+        "gap_signals": {"recommended_gap_focus": underrep[:3]},
+        "saturated_methodologies": saturated,
+        "underrepresented_methodologies": underrep,
+        "backend": "ontology_native_clustering",
+    }
+
+
 def analyze_literature_methodologies(
     topic: str,
     refs: List[Dict[str, Any]],
     *,
     session_analysis: Optional[Dict[str, Any]] = None,
     cfg: Optional[QIPSRConfig] = None,
+    ontology_lock: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
-    Cluster and label methodologies with QIPSR embeddings (not regex rules).
+    Cluster and label methodologies — ontology-native by default when scientific execution core is on.
 
     Returns enriched_refs, clusters, distribution, and gap/novelty brief.
     """
     cfg = cfg or get_config()
     topic = (topic or "").strip()
     refs = [dict(r) for r in (refs or []) if isinstance(r, dict) and str(r.get("title", "")).strip()]
+
+    if ontology_native_clustering_enabled():
+        return analyze_literature_methodologies_ontology_native(
+            topic, refs, session_analysis=session_analysis, ontology_lock=ontology_lock
+        )
 
     if not refs:
         return {
@@ -485,7 +656,7 @@ def analyze_literature_methodologies(
         row["methodology_group_id"] = group_id
         row["methodology_cluster_id"] = cid
         row["methodology_confidence"] = round(conf, 4)
-        row["methodology_source"] = "qipsr_embedding_cluster"
+        row["methodology_source"] = "ontology_native_cluster"
         row["method_architectures"] = evidence_vals.get("method_architectures") or []
         row["reported_metrics"] = evidence_vals.get("reported_metrics") or []
         row["mentioned_datasets"] = evidence_vals.get("mentioned_datasets") or []
@@ -505,12 +676,12 @@ def analyze_literature_methodologies(
     underrep = [c["label"] for c in clusters_out if c["count"] / max(n, 1) < 0.12]
 
     brief_lines = [
-        "Quantum NLP literature methodology analysis (QIPSR — abstract-based clusters, unique group labels):",
+        "Literature methodology analysis:",
         f"- papers_analyzed: {n}",
         f"- methodology_groups: {len(clusters_out)}",
     ]
     for c in clusters_out[:6]:
-        brief_lines.append(f"  • [{c['count']}] {c['label']} (id={c.get('methodology_group_id')})")
+        brief_lines.append(f"  • [{c['count']}] {c['label']}")
         if c.get("cluster_metrics"):
             brief_lines.append(f"    metrics: {', '.join(c['cluster_metrics'][:5])}")
         if c.get("cluster_datasets"):
@@ -543,7 +714,7 @@ def analyze_literature_methodologies(
         "gap_signals": gap_signals,
         "saturated_methodologies": saturated,
         "underrepresented_methodologies": underrep,
-        "backend": "qipsr_embedding_cluster",
+        "backend": "ontology_native_methodology_engine",
     }
 
 

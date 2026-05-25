@@ -113,18 +113,32 @@ deep methodology-aware literature intelligence, human-readable ontology-grounded
 deployment-realistic planning, publication-grade research-document orchestration.
 """.strip()
 
-ORION_X_METHODOLOGY_STEPS: Tuple[str, ...] = (
-    "STEP 1 — Scientific Problem Formalization",
-    "STEP 2 — Data & Signal Strategy",
-    "STEP 3 — Representation & Feature Engineering",
-    "STEP 4 — Architecture Engineering",
-    "STEP 5 — Optimization Framework",
-    "STEP 6 — Benchmark & Validation Framework",
-    "STEP 7 — Robustness & Stress Testing",
-    "STEP 8 — Deployment Engineering",
-    "STEP 9 — Failure Analysis",
-    "STEP 10 — Scientific Validation",
-)
+def _methodology_steps() -> Tuple[str, ...]:
+    try:
+        from config.orion_x_production_stabilization import (
+            ORION_X_METHODOLOGY_STEPS_PRODUCTION,
+            production_stabilization_enabled,
+        )
+
+        if production_stabilization_enabled():
+            return ORION_X_METHODOLOGY_STEPS_PRODUCTION
+    except ImportError:
+        pass
+    return (
+        "STEP 1 — Scientific Problem Formalization",
+        "STEP 2 — Data & Signal Strategy",
+        "STEP 3 — Representation & Feature Engineering",
+        "STEP 4 — Architecture Engineering",
+        "STEP 5 — Optimization Framework",
+        "STEP 6 — Benchmark & Validation Framework",
+        "STEP 7 — Robustness & Stress Testing",
+        "STEP 8 — Deployment Engineering",
+        "STEP 9 — Failure Analysis",
+        "STEP 10 — Scientific Validation",
+    )
+
+
+ORION_X_METHODOLOGY_STEPS: Tuple[str, ...] = _methodology_steps()
 
 
 def orion_x_deployable_master_enabled() -> bool:
@@ -147,7 +161,15 @@ def orion_x_deployable_master_enabled() -> bool:
 def orion_x_master_methodology_block() -> str:
     if not orion_x_deployable_master_enabled():
         return ""
-    steps = "\n".join(f"- {s}" for s in ORION_X_METHODOLOGY_STEPS)
+    try:
+        from config.orion_x_production_stabilization import production_methodology_block
+
+        prod = production_methodology_block()
+        if prod:
+            return prod
+    except ImportError:
+        pass
+    steps = "\n".join(f"- {s}" for s in _methodology_steps())
     return f"""
 [ORION X — PROFESSIONAL METHODOLOGY STRUCTURE (MANDATORY)]
 Scientific execution blueprint, systems-engineering lifecycle, deployment roadmap — NOT generic train/validate/deploy.
@@ -160,11 +182,10 @@ def orion_x_master_literature_depth_block() -> str:
     if not orion_x_deployable_master_enabled():
         return ""
     return """
-[ORION X — DEEP LITERATURE INTELLIGENCE (MANDATORY PER PAPER)]
-A. Scientific Objective | B. Methodology (architecture, feature pipeline, optimization, temporal/spatial, fusion, uncertainty, calibration) |
-C. Benchmark Structure (datasets, metrics, protocol, validation, baselines) | D. Deployment Context (edge/cloud, compute, latency, hardware) |
-E. Strengths | F. Limitations (OOD, deployment instability, scalability, latency, benchmark weakness, calibration failures) |
-G. Research Relevance (why it matters, unresolved gap, mission ontology link). Expert-reviewed; no title aggregation or shallow summaries.
+[ORION X — DEEP LITERATURE INTELLIGENCE (MANDATORY PER PAPER — 15 FIELDS)]
+Scientific Objective; Architecture Reasoning; Representation Learning; Optimization Strategy; Benchmark Protocol;
+Deployment Context; Computational Tradeoffs; Robustness; Failure Modes; Strengths; Limitations; Scientific Relevance;
+Remaining Research Gap; Operational Survivability; Scalability. Expert-reviewed; no title aggregation or shallow summaries.
 """.strip()
 
 

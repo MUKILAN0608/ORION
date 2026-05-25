@@ -56,6 +56,7 @@ async def professional_store_cycle(
     ontology_registry_key: str = "",
     qipsr_analysis: Optional[Dict[str, Any]] = None,
     profiling_stages: Optional[Dict[str, Any]] = None,
+    problem_native_locks: Optional[Dict[str, Any]] = None,
 ) -> MemoryStoreResult:
     return await get_professional_memory().store_validated_cycle(
         topic=topic,
@@ -69,6 +70,7 @@ async def professional_store_cycle(
         ontology_registry_key=ontology_registry_key,
         qipsr_analysis=qipsr_analysis,
         profiling_stages=profiling_stages,
+        problem_native_locks=problem_native_locks,
     )
 
 

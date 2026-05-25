@@ -230,12 +230,23 @@ class DistributedSemanticMemoryEngine:
         async with self._trace("record_episode", workflow_id):
             try:
                 u = qipsr_uncertainty(qipsr_analysis or {})
+                payload = dict(extra_payload or {})
+                locks = dict(payload.get("problem_native_locks") or {})
+                failure_lock = dict(locks.get("failure_memory_lock") or {})
                 layers = build_hierarchical_layers(
                     topic=topic,
                     literature_summary=literature_summary,
                     gap_dossier=gap_dossier,
                     plan_excerpt=plan_excerpt,
                     ontology_registry_key=ontology_registry_key,
+                    problem_statement=str((locks.get("problem_statement_lock") or {}).get("statement") or ""),
+                    failure_memory_summary="; ".join(
+                        list(failure_lock.get("matched_signatures") or [])[:6]
+                        + list(failure_lock.get("blocked_terms") or [])[:6]
+                    )[:1000],
+                    methodology_signature=str((locks.get("methodology_signature_lock") or {}).get("methodology_signature") or ""),
+                    deployment_family=str((locks.get("deployment_family_lock") or {}).get("family") or ""),
+                    benchmark_family=str((locks.get("benchmark_family_lock") or {}).get("family") or ""),
                     uncertainty=u,
                     token_budget=self.cfg.token_budget_default,
                 )
@@ -250,7 +261,7 @@ class DistributedSemanticMemoryEngine:
                     qipsr_uncertainty=u,
                     ontology_registry_key=ontology_registry_key,
                     created_ts=now,
-                    payload_refs={"keys": list((extra_payload or {}).keys())[:40]},
+                    payload_refs={"keys": list(payload.keys())[:40]},
                 )
                 self._last_episode_id = eid
 

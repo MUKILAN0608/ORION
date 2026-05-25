@@ -39,6 +39,9 @@ _DEFAULT_USER_ID = os.getenv("ORION_USER_ID", os.getenv("USERNAME", "local-user"
 _MEMORY_MIN_SIMILARITY = float(os.getenv("ORION_MEMORY_MIN_SIMILARITY", "0.80"))
 _ENABLE_SEMANTIC_EMBEDDING = os.getenv("ORION_ENABLE_SEMANTIC_EMBEDDING", "false").strip().lower() in {"1", "true", "yes", "on"}
 _STRICT_TOPIC_SCOPE_FILTER = os.getenv("ORION_STRICT_TOPIC_SCOPE_FILTER", "true").strip().lower() in {"1", "true", "yes", "on"}
+_FAILURE_MEMORY_NAMESPACE = os.getenv("ORION_FAILURE_MEMORY_NAMESPACE", "global-contamination-registry").strip()
+_FAILURE_MEMORY_KIND = "orion_global_failure_signature"
+_METHODOLOGY_SIGNATURE_KIND = "orion_methodology_signature"
 
 _client = None
 _index = None
@@ -108,6 +111,11 @@ def _resolve_topic_scope(topic: str) -> str:
 		return "topic-scope::unknown"
 	digest = hashlib.sha1(anchor.encode("utf-8")).hexdigest()[:16]
 	return f"topic-scope::{digest}"
+
+
+def _failure_vector_id(prefix: str, topic: str, signature_code: str) -> str:
+	digest = hashlib.sha1(f"{prefix}|{topic}|{signature_code}|{time.time_ns()}".encode("utf-8")).hexdigest()[:24]
+	return f"{prefix}-{digest}"
 
 
 def _load_semantic_embedding_model():
@@ -366,6 +374,135 @@ def retrieve_context(topic: str, top_k: int = 3, user_id: Optional[str] = None, 
 	except Exception as exc:
 		logger.warning("Memory retrieval failed: %s", exc)
 		return ""
+
+
+def store_global_failure_memory(
+	topic: str,
+	entries: List[Dict[str, Any]],
+	registry_key: str = "",
+) -> bool:
+	"""
+	Store global contamination/failure signatures in a shared namespace.
+	These entries are intentionally cross-run and cross-topic so future runs can
+	block previously observed contamination modes.
+	"""
+	index = _get_index()
+	if index is None or not entries:
+		return False
+	vectors = []
+	try:
+		for entry in entries:
+			signature_code = str(entry.get("signature_code") or "").strip()
+			signature_text = str(entry.get("signature_text") or "").strip()
+			if not signature_code or not signature_text:
+				continue
+			reg_key = str(entry.get("registry_key") or registry_key or "").strip()
+			kind = str(entry.get("memory_kind") or _FAILURE_MEMORY_KIND).strip() or _FAILURE_MEMORY_KIND
+			blocked_terms = entry.get("blocked_terms") or []
+			if isinstance(blocked_terms, str):
+				blocked_terms = [t.strip() for t in blocked_terms.split("|") if t.strip()]
+			metadata: Dict[str, Any] = {
+				"memory_kind": kind,
+				"topic": _compact_text(topic, 900),
+				"registry_key": reg_key[:200],
+				"signature_code": signature_code[:240],
+				"signature_text": _compact_text(signature_text, 1800),
+				"blocked_terms": [str(t)[:120] for t in list(blocked_terms)[:12]],
+				"failure_stage": str(entry.get("failure_stage") or "")[:120],
+				"stored_at": int(time.time()),
+			}
+			if entry.get("methodology_signature"):
+				metadata["methodology_signature"] = str(entry.get("methodology_signature"))[:120]
+			if entry.get("scientific_domain"):
+				metadata["scientific_domain"] = str(entry.get("scientific_domain"))[:200]
+			vector_id = _failure_vector_id("fail", topic, signature_code)
+			vectors.append(
+				{
+					"id": vector_id,
+					"values": _embed_text(f"{topic}\n{reg_key}\n{signature_code}\n{signature_text}"),
+					"metadata": metadata,
+				}
+			)
+		if not vectors:
+			return False
+		index.upsert(vectors=vectors, namespace=_FAILURE_MEMORY_NAMESPACE)
+		return True
+	except Exception as exc:
+		logger.warning("Failure memory store failed: %s", exc)
+		return False
+
+
+def retrieve_global_failure_memory(
+	topic: str,
+	top_k: int = 6,
+	registry_key: str = "",
+) -> Dict[str, Any]:
+	"""
+	Retrieve cross-run contamination signatures from the shared global registry.
+	This path is intentionally not scoped to a user or exact topic hash.
+	"""
+	index = _get_index()
+	if index is None:
+		return {
+			"namespace": _FAILURE_MEMORY_NAMESPACE,
+			"match_count": 0,
+			"matches": [],
+			"signature_codes": [],
+			"blocked_terms": [],
+		}
+	try:
+		query_text = f"{topic}\nregistry_key:{registry_key}".strip()
+		result = index.query(
+			vector=_embed_text(query_text),
+			top_k=max(1, top_k),
+			include_metadata=True,
+			namespace=_FAILURE_MEMORY_NAMESPACE,
+		)
+		matches = getattr(result, "matches", None) or []
+		out_matches: List[Dict[str, Any]] = []
+		signatures: List[str] = []
+		blocked_terms: List[str] = []
+		for match in matches:
+			score = float(getattr(match, "score", 0.0) or 0.0)
+			if score < 0.58:
+				continue
+			meta = getattr(match, "metadata", {}) or {}
+			kind = str(meta.get("memory_kind") or "")
+			if kind not in {_FAILURE_MEMORY_KIND, _METHODOLOGY_SIGNATURE_KIND}:
+				continue
+			signature_code = str(meta.get("signature_code") or "").strip()
+			if signature_code and signature_code not in signatures:
+				signatures.append(signature_code)
+			raw_terms = meta.get("blocked_terms") or []
+			if isinstance(raw_terms, str):
+				raw_terms = [t.strip() for t in raw_terms.split("|") if t.strip()]
+			for term in raw_terms:
+				s = str(term or "").strip()
+				if s and s not in blocked_terms:
+					blocked_terms.append(s)
+			out_matches.append(
+				{
+					"score": round(score, 4),
+					"metadata": dict(meta),
+				}
+			)
+		return {
+			"namespace": _FAILURE_MEMORY_NAMESPACE,
+			"match_count": len(out_matches),
+			"matches": out_matches,
+			"signature_codes": signatures[:20],
+			"blocked_terms": blocked_terms[:24],
+		}
+	except Exception as exc:
+		logger.warning("Failure memory retrieval failed: %s", exc)
+		return {
+			"namespace": _FAILURE_MEMORY_NAMESPACE,
+			"match_count": 0,
+			"matches": [],
+			"signature_codes": [],
+			"blocked_terms": [],
+			"error": str(exc)[:240],
+		}
 
 
 def embed_memory_text(text: str) -> List[float]:

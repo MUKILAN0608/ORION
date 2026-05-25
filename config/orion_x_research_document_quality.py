@@ -278,7 +278,13 @@ def filter_literature_contamination(
         return list(refs or []), []
     threshold = min_alignment
     if threshold is None:
-        threshold = float(os.getenv("ORION_LIT_MIN_MISSION_ALIGNMENT", "0.22"))
+        try:
+            from config.orion_x_production_stabilization import production_stabilization_enabled
+
+            default = "0.28" if production_stabilization_enabled() else "0.22"
+        except ImportError:
+            default = "0.22"
+        threshold = float(os.getenv("ORION_LIT_MIN_MISSION_ALIGNMENT", default))
     kept: List[Dict[str, Any]] = []
     dropped: List[str] = []
     for ref in refs:

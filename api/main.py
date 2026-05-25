@@ -200,7 +200,26 @@ async def run_vnext(body: VNextRunRequest) -> VNextRunResponse:
     import logging
 
     log = logging.getLogger("orion.api")
-    log.info("vnext run request topic=%s", topic[:120])
+    try:
+        from config.pipeline_performance import pipeline_fast_mode, pipeline_power_execution
+        from orion_stage_logging import detailed_stage_logs_enabled
+
+        profile = (
+            "power"
+            if pipeline_power_execution()
+            else ("fast" if pipeline_fast_mode() else "standard")
+        )
+    except ImportError:
+        profile = "standard"
+        detailed_stage_logs_enabled = lambda: True  # type: ignore
+
+    log.info(
+        "vnext run START topic=%s profile=%s detailed_stage_logs=%s timeout=%.0fs",
+        topic[:120],
+        profile,
+        detailed_stage_logs_enabled(),
+        run_timeout,
+    )
     try:
         result = await asyncio.wait_for(
             run_orion_vnext(
@@ -216,7 +235,23 @@ async def run_vnext(body: VNextRunRequest) -> VNextRunResponse:
         )
         elapsed = round(time.perf_counter() - started, 3)
         safe = _json_safe(_trim_api_payload(result))
-        log.info("vnext run response ready elapsed=%.1fs refs=%d", elapsed, len(safe.get("ranked_references") or []))
+        prof = safe.get("profiling") or {}
+        stage_sec = prof.get("stage_seconds") or {}
+        pipeline_total = float(stage_sec.get("total") or 0)
+        log.info(
+            "vnext run DONE api_elapsed=%.1fs pipeline_total=%.2fs refs=%d warnings=%d",
+            elapsed,
+            pipeline_total,
+            len(safe.get("ranked_references") or []),
+            len(safe.get("research_pipeline_warnings") or []),
+        )
+        if stage_sec:
+            top = sorted(
+                ((k, float(v or 0)) for k, v in stage_sec.items() if k != "total"),
+                key=lambda kv: -kv[1],
+            )[:6]
+            for name, sec in top:
+                log.info("vnext run STAGE %-28s %.2fs", name, sec)
         return VNextRunResponse(
             status="ok",
             result=safe,
@@ -234,6 +269,15 @@ async def run_vnext(body: VNextRunRequest) -> VNextRunResponse:
         )
     except Exception as exc:
         elapsed = round(time.perf_counter() - started, 3)
+        if str(exc).startswith("ORION_HARD_FAIL:"):
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "status": "hard_fail",
+                    "error": str(exc),
+                    "elapsed_seconds": elapsed,
+                },
+            ) from exc
         detail = str(exc)
         if os.getenv("ORION_API_DEBUG", "false").lower() in {"1", "true", "yes"}:
             detail = f"{exc}\n{traceback.format_exc()}"

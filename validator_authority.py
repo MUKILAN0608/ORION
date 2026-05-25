@@ -141,12 +141,6 @@ def enforce_cross_domain_suppression(
     if not ontology.get("forbid_retrieval_baselines"):
         return text or "", {"enforced": False, "lines_removed": 0}
     cleaned, removed = _strip_lines_matching(text or "", _RETRIEVAL_LEAK_PATTERNS)
-    if removed:
-        cleaned += (
-            "\n\n[VALIDATOR AUTHORITY — cross-domain suppression]\n"
-            f"- Removed retrieval/NLP-ranking baselines incompatible with mission: {(topic or '')[:160]}\n"
-            "- Use vision-native benchmarks (e.g., detection/classification metrics, calibration, latency/FPS).\n"
-        )
     return cleaned, {"enforced": removed > 0, "lines_removed": removed}
 
 
@@ -196,13 +190,6 @@ def enforce_validator_over_generator(
         lines_out.append(line)
 
     corrected = "\n".join(lines_out).strip()
-    if report["mismatch"]:
-        corrected += (
-            "\n\n[VALIDATOR AUTHORITY — generator override]\n"
-            "Disallowed RL/control formalism was removed because rl_gate/control_gate did not approve it.\n"
-            "- Use supervised, retrieval, heuristic optimization, or benchmark-native methods instead.\n"
-            f"- Mission anchor: {(topic or '')[:200]}\n"
-        )
     return corrected, {**report, "enforced": True, "lines_removed": removed}
 
 

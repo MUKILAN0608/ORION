@@ -110,7 +110,7 @@ def get_recent_semantic_scholar_evidence(
     *,
     start_offset: int = 0,
 ) -> Dict[str, List[Dict[str, str]]]:
-    target = max(40, min(target_count, 70))
+    target = max(5, min(int(target_count), 70))
     current_year = datetime.utcnow().year
     window = max(1, int(os.getenv("ORION_LITERATURE_YEAR_WINDOW", str(year_window))))
     min_year = current_year - window
@@ -118,8 +118,17 @@ def get_recent_semantic_scholar_evidence(
     seen_titles = set()
     offset = max(0, int(start_offset))
     page_size = 20
-    max_pages = max(1, min(int(os.getenv("ORION_S2_MAX_PAGES", "4")), 12))
-    page_gap = float(os.getenv("ORION_S2_PAGE_GAP_SECONDS", "0.6"))
+    try:
+        from config.pipeline_performance import (
+            semantic_scholar_max_pages,
+            semantic_scholar_page_gap_seconds,
+        )
+
+        max_pages = semantic_scholar_max_pages()
+        page_gap = semantic_scholar_page_gap_seconds()
+    except ImportError:
+        max_pages = max(1, min(int(os.getenv("ORION_S2_MAX_PAGES", "4")), 12))
+        page_gap = float(os.getenv("ORION_S2_PAGE_GAP_SECONDS", "0.6"))
 
     for _ in range(max_pages):
         try:
@@ -159,7 +168,8 @@ def get_recent_semantic_scholar_evidence(
         if len(collected) >= target:
             break
         offset += page_size
-        time.sleep(max(0.15, page_gap))
+        if page_gap > 0:
+            time.sleep(max(0.05, page_gap))
 
     if len(collected) < 5 and not semantic_scholar_circuit_is_open():
         relaxed = get_semantic_scholar_evidence(topic=topic, limit=min(25, target))
