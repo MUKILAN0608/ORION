@@ -40,6 +40,9 @@ def _conn() -> sqlite3.Connection:
                     source TEXT,
                     authors_json TEXT,
                     citation_count TEXT,
+                    venue TEXT,
+                    publication_type TEXT,
+                    external_ids_json TEXT,
                     url TEXT,
                     retrieved REAL
                 )
@@ -56,6 +59,12 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     cols = {row[1] for row in cur.fetchall()}
     if "publication_year" not in cols:
         conn.execute("ALTER TABLE papers ADD COLUMN publication_year TEXT")
+    if "venue" not in cols:
+        conn.execute("ALTER TABLE papers ADD COLUMN venue TEXT")
+    if "publication_type" not in cols:
+        conn.execute("ALTER TABLE papers ADD COLUMN publication_type TEXT")
+    if "external_ids_json" not in cols:
+        conn.execute("ALTER TABLE papers ADD COLUMN external_ids_json TEXT")
 
 
 def upsert_papers(topic_hash: str, papers: List[Dict[str, Any]]) -> None:
@@ -74,8 +83,8 @@ def upsert_papers(topic_hash: str, papers: List[Dict[str, Any]]) -> None:
             c.execute(
                 """
                 INSERT OR REPLACE INTO papers
-                (dedupe_key, topic_hash, title, abstract, doi, source, authors_json, citation_count, url, retrieved, publication_year)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (dedupe_key, topic_hash, title, abstract, doi, source, authors_json, citation_count, venue, publication_type, external_ids_json, url, retrieved, publication_year)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     dk,
@@ -86,6 +95,9 @@ def upsert_papers(topic_hash: str, papers: List[Dict[str, Any]]) -> None:
                     (p.get("source") or "")[:64],
                     json.dumps(p.get("authors") or []),
                     str(p.get("citations") or ""),
+                    (p.get("venue") or p.get("journal") or "")[:400],
+                    (p.get("publication_type") or "")[:120],
+                    json.dumps(p.get("external_ids") or {}),
                     (p.get("url") or "")[:1024],
                     now,
                     pub_year_s,
@@ -108,16 +120,20 @@ def load_recent_for_topic(topic_hash: str, limit: int = 30) -> List[Dict[str, An
     try:
         c = _conn()
         cur = c.execute(
-            "SELECT title, abstract, doi, source, authors_json, citation_count, url, publication_year FROM papers WHERE topic_hash = ? ORDER BY retrieved DESC LIMIT ?",
+            "SELECT title, abstract, doi, source, authors_json, citation_count, venue, publication_type, external_ids_json, url, publication_year FROM papers WHERE topic_hash = ? ORDER BY retrieved DESC LIMIT ?",
             (topic_hash, limit),
         )
         rows = cur.fetchall()
         out: List[Dict[str, Any]] = []
-        for title, abstract, doi, source, authors_json, cites, url, publication_year in rows:
+        for title, abstract, doi, source, authors_json, cites, venue, publication_type, external_ids_json, url, publication_year in rows:
             try:
                 authors = json.loads(authors_json or "[]")
             except Exception:
                 authors = []
+            try:
+                external_ids = json.loads(external_ids_json or "{}")
+            except Exception:
+                external_ids = {}
             pub = str(publication_year or "").strip() or "Not specified"
             row = {
                 "title": title or "Not specified",
@@ -125,6 +141,10 @@ def load_recent_for_topic(topic_hash: str, limit: int = 30) -> List[Dict[str, An
                 "published": pub,
                 "authors": authors if isinstance(authors, list) else [],
                 "source": source or "local_store",
+                "venue": venue or "",
+                "journal": venue or "",
+                "publication_type": publication_type or "",
+                "external_ids": external_ids if isinstance(external_ids, dict) else {},
                 "url": url or "",
                 "citations": cites or "0",
                 "doi": doi or "",

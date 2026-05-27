@@ -15,6 +15,7 @@ from integrations.literature.paper_store import load_recent_for_topic, upsert_pa
 from integrations.literature.providers_arxiv import fetch_arxiv_entries
 from integrations.literature.providers_core import fetch_core_entries
 from integrations.literature.providers_openalex import fetch_openalex_entries
+from integrations.literature.query_util import build_authority_aware_queries
 from integrations.literature.providers_semantic_scholar import fetch_semantic_scholar_entries
 from integrations.literature.providers_serp import fetch_serp_scholar_entries
 from integrations.literature.providers_springer import fetch_springer_entries
@@ -68,7 +69,7 @@ def _composite_evidence_score(
         cites = float(str(entry.get("citations") or "0"))
     except Exception:
         cites = 0.0
-    from literature_governance import literature_use_citation_rules
+    from literature_governance import literature_use_citation_rules, score_paper_credibility
 
     cite_score = min(1.0, math.log10(max(1.0, cites + 1.0)) / 3.0) if literature_use_citation_rules() else 0.0
     y = entry_publication_year(entry) or 0
@@ -91,22 +92,24 @@ def _composite_evidence_score(
             ont_score = score_ontology_native_entry(entry, topic, ontology_lock)
     except ImportError:
         pass
+    authority_score = float((score_paper_credibility(entry) or {}).get("credibility_score", 0) or 0)
 
     if ontology_first:
         # Semantic similarity explicitly last — ontology + venue dominate.
         if literature_use_citation_rules():
             return (
-                0.38 * ont_score
-                + 0.22 * venue_score
+                0.34 * ont_score
+                + 0.22 * authority_score
                 + 0.18 * recency
                 + 0.12 * cite_score
-                + 0.10 * semantic
+                + 0.08 * venue_score
+                + 0.06 * semantic
             )
-        return 0.42 * ont_score + 0.24 * venue_score + 0.20 * recency + 0.14 * semantic
+        return 0.40 * ont_score + 0.26 * authority_score + 0.18 * recency + 0.08 * venue_score + 0.08 * semantic
 
     if literature_use_citation_rules():
-        return 0.45 * semantic + 0.28 * cite_score + 0.15 * recency + venue_score
-    return 0.55 * semantic + 0.30 * recency + venue_score
+        return 0.30 * semantic + 0.22 * cite_score + 0.18 * recency + 0.20 * authority_score + 0.10 * venue_score
+    return 0.34 * semantic + 0.24 * recency + 0.28 * authority_score + 0.14 * venue_score
 
 
 def _rank_and_jitter(
@@ -170,6 +173,13 @@ def retrieve_evidence_bundle(
             )
     topic = (topic or "").strip()
     th = hashlib.sha256(topic.encode("utf-8", errors="replace")).hexdigest()[:24]
+    query_variants = build_authority_aware_queries(
+        topic,
+        ontology_lock=ontology_lock,
+        benchmark_card=(ontology_lock or {}).get("benchmark_card") if ontology_lock else None,
+    )
+    primary_query = query_variants[0] if query_variants else topic
+    secondary_query = query_variants[1] if len(query_variants) > 1 else None
 
     tier1: List[dict] = []
     if os.getenv("ORION_LITERATURE_TIER1", "true").strip().lower() in {"1", "true", "yes", "on"}:
@@ -197,7 +207,13 @@ def retrieve_evidence_bundle(
 
     def _job_oa() -> List[dict]:
         try:
-            primary = fetch_openalex_entries(topic, want_oa, metrics, apply_year_filter=True)
+            primary = fetch_openalex_entries(
+                topic,
+                want_oa,
+                metrics,
+                query_override=primary_query,
+                apply_year_filter=True,
+            )
             if (
                 len(primary) < max(4, want_oa // 3)
                 and not strict_literature_recency()
@@ -205,7 +221,13 @@ def retrieve_evidence_bundle(
                 in {"1", "true", "yes", "on"}
             ):
                 metrics.notes.append("openalex_client_year_refetch")
-                secondary = fetch_openalex_entries(topic, want_oa, metrics, apply_year_filter=False)
+                secondary = fetch_openalex_entries(
+                    topic,
+                    want_oa,
+                    metrics,
+                    query_override=secondary_query or primary_query,
+                    apply_year_filter=False,
+                )
                 merged_oa: List[dict] = []
                 seen_k: set[str] = set()
                 for row in list(primary) + list(secondary):
@@ -224,7 +246,7 @@ def retrieve_evidence_bundle(
 
     def _job_ss() -> List[dict]:
         try:
-            return fetch_semantic_scholar_entries(topic, ss_n, metrics)
+            return fetch_semantic_scholar_entries(topic, ss_n, metrics, query_override=primary_query)
         except Exception as exc:
             logger.warning("semantic_scholar worker: %s", exc)
             metrics.provider_failures["semantic_scholar"] = metrics.provider_failures.get("semantic_scholar", 0) + 1

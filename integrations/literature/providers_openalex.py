@@ -18,6 +18,11 @@ logger = logging.getLogger("orion.literature.openalex")
 _OPENALEX_URL = "https://api.openalex.org/works"
 _OA_GATE_LOCK = threading.Lock()
 _OA_LAST = 0.0
+_OPENALEX_SELECT_FIELDS = (
+    "id,display_name,publication_year,cited_by_count,doi,abstract_inverted_index,"
+    "type,ids,primary_location,authorships"
+)
+_OPENALEX_SELECT_FIELDS_FALLBACK = "id,display_name,publication_year,cited_by_count,doi,type,ids,primary_location"
 
 
 def _openalex_min_interval() -> float:
@@ -74,6 +79,14 @@ def _mailto() -> str:
     )
 
 
+def _valid_contact_email(value: str) -> bool:
+    contact = (value or "").strip()
+    if "@" not in contact:
+        return False
+    domain = contact.rsplit("@", 1)[-1]
+    return "." in domain and not domain.startswith(".") and not domain.endswith(".")
+
+
 def openalex_search_queries(topic: str) -> List[str]:
     """Alternate queries to improve recall when the compressed query under-fetches."""
     raw = (topic or "").strip()
@@ -128,15 +141,36 @@ def _normalize_work(w: dict) -> Optional[dict]:
     summary = abstract.strip() if abstract else "OpenAlex returned no abstract for this record."
     wid = str(w.get("id") or "").strip()
     url = wid if wid.startswith("http") else (f"https://openalex.org/{wid.split('/')[-1]}" if wid else "")
+    venue = ""
+    primary = w.get("primary_location") or {}
+    if isinstance(primary, dict):
+        source = primary.get("source") or {}
+        if isinstance(source, dict):
+            venue = str(source.get("display_name") or source.get("host_organization_name") or "").strip()
+    if not venue:
+        host = w.get("host_venue") or {}
+        if isinstance(host, dict):
+            venue = str(host.get("display_name") or "").strip()
+    authors = []
+    for author_row in list(w.get("authorships") or [])[:12]:
+        author = (author_row or {}).get("author") or {}
+        name = str(author.get("display_name") or "").strip()
+        if name:
+            authors.append({"name": name})
+    external_ids = dict(w.get("ids") or {}) if isinstance(w.get("ids"), dict) else {}
     return {
         "title": title,
         "summary": summary[:8000],
         "published": published,
-        "authors": [],
+        "authors": authors,
         "source": "openalex",
         "url": url,
         "citations": cites_s,
         "doi": doi,
+        "venue": venue,
+        "journal": venue,
+        "publication_type": str(w.get("type") or ""),
+        "external_ids": external_ids,
     }
 
 
@@ -153,9 +187,10 @@ def _openalex_single_search(
     params: Dict[str, str] = {
         "search": q,
         "per_page": str(per),
-        "mailto": safe_header(mailto, max_len=200),
-        "select": "id,display_name,publication_year,cited_by_count,doi,abstract_inverted_index",
+        "select": _OPENALEX_SELECT_FIELDS,
     }
+    if _valid_contact_email(mailto):
+        params["mailto"] = safe_header(mailto, max_len=200)
     if apply_year_filter:
         params["filter"] = f"publication_year:{lo}-{hi}"
     api_key = os.getenv("OPENALEX_API_KEY", "").strip() or os.getenv("ORION_OPENALEX_API_KEY", "").strip()
@@ -179,12 +214,24 @@ def _openalex_single_search(
     t0 = time.perf_counter()
     max_attempts = max(1, min(int(os.getenv("ORION_OPENALEX_MAX_RETRIES", "3")), 6))
     last_code = 0
+    compat_select_fallback_used = False
     for attempt in range(1, max_attempts + 1):
         try:
             _openalex_acquire()
             with _httpx_client() as client:
                 r = client.get(_OPENALEX_URL, params=params, headers=headers)
             last_code = r.status_code
+            if last_code == 400 and not compat_select_fallback_used:
+                body = (r.text or "").lower()
+                if "not a valid select field" in body or "invalid query parameters" in body:
+                    compat_select_fallback_used = True
+                    params["select"] = _OPENALEX_SELECT_FIELDS_FALLBACK
+                    params.pop("mailto", None)
+                    if metrics:
+                        metrics.retries["openalex"] = metrics.retries.get("openalex", 0) + 1
+                        metrics.notes.append("openalex_select_compat_fallback")
+                    logger.warning("OpenAlex 400 compatibility fallback triggered for query=%r", q[:120])
+                    continue
             if last_code == 429:
                 if metrics:
                     metrics.retries["openalex"] = metrics.retries.get("openalex", 0) + 1
@@ -252,8 +299,8 @@ def fetch_openalex_entries(
         return []
     api_key = os.getenv("OPENALEX_API_KEY", "").strip() or os.getenv("ORION_OPENALEX_API_KEY", "").strip()
     mailto = _mailto()
-    if (not mailto or "@" not in mailto) and api_key:
-        mailto = os.getenv("ORION_OPENALEX_MAILTO", "orion-openalex@local").replace("mailto:", "").strip()
+    if not _valid_contact_email(mailto):
+        mailto = ""
     if (not mailto or "@" not in mailto) and os.getenv(
         "ORION_OPENALEX_ALLOW_NO_MAILTO", "false"
     ).strip().lower() in {"1", "true", "yes", "on"}:
@@ -272,9 +319,10 @@ def fetch_openalex_entries(
     per = min(25, max(8, want))
     queries: List[str] = []
     if query_override and str(query_override).strip():
-        queries = [str(query_override).strip()]
-    else:
-        queries = openalex_search_queries(topic)
+        queries.append(str(query_override).strip())
+    for candidate in openalex_search_queries(topic):
+        if candidate and candidate not in queries:
+            queries.append(candidate)
     if not queries:
         return []
 

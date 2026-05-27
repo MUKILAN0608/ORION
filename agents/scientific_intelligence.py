@@ -568,20 +568,13 @@ def ensure_minimum_ranked_refs(
     return merged
 
 
-def rank_literature_relevance(
+def _rank_literature_relevance_base(
     topic: str,
     refs: List[Dict[str, str]],
     *,
     strict: bool = True,
     ontology_lock: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, object]]:
-    if os.getenv("ORION_LIT_STABILIZATION", "true").strip().lower() in {"1", "true", "yes", "on"}:
-        from literature_intelligence_engine import rank_literature_stabilized
-
-        return rank_literature_stabilized(
-            topic, list(refs or []), strict=strict, ontology_lock=ontology_lock
-        )
-
     from literature_governance import score_paper_credibility
 
     tks = _tokens(topic)
@@ -669,6 +662,27 @@ def rank_literature_relevance(
     if ranked:
         return [item[1] for item in ranked]
     return _rank_literature_relaxed(topic, refs)
+
+
+def rank_literature_relevance(
+    topic: str,
+    refs: List[Dict[str, str]],
+    *,
+    strict: bool = True,
+    ontology_lock: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, object]]:
+    if os.getenv("ORION_LIT_STABILIZATION", "true").strip().lower() in {"1", "true", "yes", "on"}:
+        from literature_intelligence_engine import rank_literature_stabilized
+
+        return rank_literature_stabilized(
+            topic, list(refs or []), strict=strict, ontology_lock=ontology_lock
+        )
+    return _rank_literature_relevance_base(
+        topic,
+        refs,
+        strict=strict,
+        ontology_lock=ontology_lock,
+    )
 
 
 def _rank_literature_relaxed(topic: str, refs: List[Dict[str, str]], max_n: int = 40) -> List[Dict[str, object]]:
@@ -1024,6 +1038,28 @@ _SATURATED_ARCHITECTURE_COMBOS: Tuple[Tuple[str, str], ...] = (
     (r"\bgnn\b|graph neural", r"reinforcement|\bppo\b"),
 )
 
+_NOVELTY_FILLER = {
+    "with",
+    "using",
+    "based",
+    "study",
+    "research",
+    "model",
+    "system",
+    "framework",
+    "approach",
+    "method",
+    "analysis",
+}
+_DIFFERENTIATION_AXES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
+    ("benchmark delta", ("benchmark", "baseline", "metric", "ablation")),
+    ("deployment realism", ("deployment", "latency", "throughput", "workflow", "operator")),
+    ("robustness", ("robustness", "stress", "ood", "shift", "perturbation", "failure mode")),
+    ("uncertainty and calibration", ("uncertainty", "calibration", "confidence", "risk score")),
+    ("compute efficiency", ("compute", "memory", "flops", "efficiency", "edge", "quantization")),
+    ("data regime", ("few-shot", "imbalance", "rare-event", "multisite", "multimodal", "sparse")),
+)
+
 
 def detect_architecture_stacking_novelty(text: str) -> Tuple[float, List[str]]:
     """Return saturation penalty in [0,1] and human-readable flags."""
@@ -1040,6 +1076,72 @@ def detect_architecture_stacking_novelty(text: str) -> Tuple[float, List[str]]:
         flags.append("synthetic_module_branding")
     penalty = min(1.0, hits * 0.22 + (0.12 if branded >= 2 else 0.0))
     return penalty, flags
+
+
+def _focus_terms(text: str, *, limit: int = 6) -> List[str]:
+    terms: List[str] = []
+    seen = set()
+    for tok in re.findall(r"[a-z]{4,}", (text or "").lower()):
+        if tok in _NOVELTY_FILLER or tok in seen:
+            continue
+        seen.add(tok)
+        terms.append(tok)
+        if len(terms) >= limit:
+            break
+    return terms
+
+
+def _gap_coverage(gap_text: str, plan_text: str) -> Tuple[float, List[str]]:
+    gap_terms = _focus_terms(gap_text, limit=8)
+    if not gap_terms:
+        return 0.0, []
+    plan_blob = (plan_text or "").lower()
+    matched = [term for term in gap_terms if term in plan_blob]
+    return round(len(matched) / max(len(gap_terms), 1), 4), matched[:6]
+
+
+def _plan_differentiation_axes(plan_text: str, gap_text: str) -> List[str]:
+    blob = f"{gap_text}\n{plan_text}".lower()
+    axes: List[str] = []
+    for axis, markers in _DIFFERENTIATION_AXES:
+        if any(marker in blob for marker in markers):
+            axes.append(axis)
+    return axes[:6]
+
+
+def _contrastive_anchor_summaries(ranked_refs: Optional[List[Dict[str, object]]]) -> List[str]:
+    def _safe_num(value: object) -> float:
+        try:
+            return float(value or 0)
+        except Exception:
+            return 0.0
+
+    anchors = sorted(
+        list(ranked_refs or []),
+        key=lambda ref: (
+            _safe_num(ref.get("credibility_score", 0)),
+            _safe_num(ref.get("evidence_strength", 0)),
+            _safe_num(ref.get("citations", 0)),
+        ),
+        reverse=True,
+    )[:3]
+    summaries: List[str] = []
+    for ref in anchors:
+        title = str(ref.get("title") or "").strip()
+        meth = str(ref.get("methodology_family") or ref.get("methodology") or "").strip()
+        bench = str(ref.get("dominant_benchmark_family") or "").strip()
+        venue = str(ref.get("venue") or "").strip()
+        if not title:
+            continue
+        parts = [title]
+        if meth:
+            parts.append(f"method: {meth}")
+        if bench:
+            parts.append(f"benchmark: {bench}")
+        if venue:
+            parts.append(f"venue: {venue}")
+        summaries.append(" | ".join(parts)[:240])
+    return summaries
 
 
 def estimate_novelty_realism(
@@ -1076,9 +1178,14 @@ def estimate_novelty_realism(
         if k in blob.lower()
     )
     operational_bonus = min(0.25, operational_signals * 0.04)
+    gap_coverage_score, matched_gap_terms = _gap_coverage(gap_text, plan_text)
+    differentiation_axes = _plan_differentiation_axes(plan_text, gap_text)
+    differentiation_bonus = min(0.2, 0.05 * len(differentiation_axes))
+    gap_penalty = 0.18 if gap_coverage_score < 0.35 else 0.0
+    contrastive_anchors = _contrastive_anchor_summaries(ranked_refs)
 
-    base = max(0.0, 1.0 - field_saturation - stack_penalty)
-    realism = round(min(1.0, base + operational_bonus), 4)
+    base = max(0.0, 1.0 - field_saturation - stack_penalty - gap_penalty)
+    realism = round(min(1.0, base + operational_bonus + differentiation_bonus), 4)
     if not cred.get("credible_for_sota", False):
         realism = round(min(realism, 0.55), 4)
 
@@ -1098,6 +1205,10 @@ def estimate_novelty_realism(
         "literature_credibility": cred,
         "operational_signal_count": operational_signals,
         "sota_from_weak_literature_blocked": not cred.get("credible_for_sota", False),
+        "gap_coverage_score": gap_coverage_score,
+        "matched_gap_terms": matched_gap_terms,
+        "differentiation_axes": differentiation_axes,
+        "contrastive_anchors": contrastive_anchors,
     }
 
 
@@ -1121,13 +1232,20 @@ def validate_novelty_strength(
         f"- Novelty realism score: {estimate['novelty_realism_score']} ({estimate['novelty_realism_label']})",
         f"- Field saturation estimate: {estimate['field_saturation']}",
         f"- Architecture-stacking penalty: {estimate['architecture_stacking_penalty']}",
+        f"- Gap coverage score: {estimate.get('gap_coverage_score')}",
         f"- Mean literature credibility: {estimate['literature_credibility'].get('mean_credibility', 'n/a')}",
         f"- SOTA from weak literature blocked: {estimate['sota_from_weak_literature_blocked']}",
-        "- Required differentiation axes: benchmark delta, deployment constraints, robustness, compute-aware adaptation.",
+        f"- Required differentiation axes: {estimate.get('differentiation_axes') or ['benchmark delta', 'deployment realism', 'robustness']}",
         "- Forbidden: novelty from acronym changes, module stacking, or superficial MARL+CV+PPO recombination alone.",
         f"- Credible reference anchors: {top_titles}",
     ]
     if estimate.get("stacking_flags"):
         lines.append(f"- Saturation flags: {estimate['stacking_flags'][:6]}")
+    if estimate.get("matched_gap_terms"):
+        lines.append(f"- Gap terms carried into the plan: {estimate['matched_gap_terms'][:6]}")
+    if estimate.get("contrastive_anchors"):
+        lines.append("- Contrastive anchor papers:")
+        for anchor in list(estimate.get("contrastive_anchors") or [])[:3]:
+            lines.append(f"  * {anchor}")
     lines.append(f"- Gap anchor excerpt: {(gap_text or '')[:500]}")
     return "\n".join(lines)

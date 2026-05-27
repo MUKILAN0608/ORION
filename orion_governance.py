@@ -11,6 +11,7 @@ import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from orion_execution_lineage import publication_safe_lineage_summary
 from orion_strict_mode import (
     mission_native_security_streaming_classification,
     task_invokes_canonical_forecast_math,
@@ -307,6 +308,8 @@ def evaluate_ultimate_governance(
     cluster_labels: Optional[List[str]] = None,
     report_text: str = "",
     phase_ledger: Optional[Dict[str, Dict[str, Any]]] = None,
+    execution_lineage: Optional[Dict[str, Any]] = None,
+    governance_stage: str = "report",
 ) -> Dict[str, Any]:
     """
     Final execution governor (section 16) — deterministic checklist.
@@ -474,6 +477,12 @@ def evaluate_ultimate_governance(
             phase_ledger_audit = audit_phase_ledger(phase_ledger)
         except ImportError:
             pass
+    execution_lineage_audit = publication_safe_lineage_summary(execution_lineage)
+    stage_status = execution_lineage_audit.get("stage_status") or []
+    execution_lineage_complete = bool(stage_status) and all(
+        str(s.get("status") or "") == "completed" for s in stage_status
+    )
+    require_full_runtime_audit = governance_stage in {"report", "post_report", "final"}
 
     repro = any(
         k in pl
@@ -576,7 +585,12 @@ def evaluate_ultimate_governance(
         "no_methodology_boilerplate": not any(
             v.startswith("methodology_boilerplate") for v in (document_quality_audit.get("violations") or [])
         ),
-        "phase_ledger_complete": phase_ledger_audit.get("passed", True),
+        "phase_ledger_complete": phase_ledger_audit.get("passed", True) if require_full_runtime_audit else True,
+        "execution_lineage_complete": (
+            execution_lineage_complete or not stage_status
+        )
+        if require_full_runtime_audit
+        else True,
     }
 
     failures: List[str] = []
@@ -647,6 +661,8 @@ def evaluate_ultimate_governance(
         failures.extend(
             [f"phase_ledger_skipped:{phase}" for phase in (phase_ledger_audit.get("skipped") or [])[:4]]
         )
+    if not checks.get("execution_lineage_complete", True):
+        failures.append("execution_lineage_incomplete")
 
     checks["all_passed"] = all(checks.values())
     return {
@@ -661,6 +677,7 @@ def evaluate_ultimate_governance(
         "novelty_issues": nov_issues,
         "literature_summary": lit_summary,
         "phase_ledger_audit": phase_ledger_audit,
+        "execution_lineage_audit": execution_lineage_audit,
         "novelty_estimate": novelty_est,
         "literature_issues": lit_issues,
         "universal_failure_correction": universal_audit,

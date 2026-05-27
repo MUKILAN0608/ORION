@@ -10,7 +10,8 @@ Purpose:
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, Optional, Tuple
+from difflib import SequenceMatcher
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 UNRESOLVED_DOMAIN = "unresolved_domain"
 
@@ -19,7 +20,7 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", (text or "").strip().lower())
 
 
-DOMAIN_ALIAS_GROUPS: Dict[str, Tuple[str, ...]] = {
+_BASE_DOMAIN_ALIAS_GROUPS: Dict[str, Tuple[str, ...]] = {
     "medical_imaging": (
         "medical image segmentation",
         "medical detection systems",
@@ -752,6 +753,14 @@ DOMAIN_ALIAS_GROUPS: Dict[str, Tuple[str, ...]] = {
         "customer behavior intelligence",
         "smart inventory forecasting",
         "consumer analytics",
+        "supply chain disruption prediction",
+        "supply chain disruption",
+        "supply chain intelligence",
+        "supply chain optimization",
+        "logistics optimization",
+        "logistics optimization system",
+        "logistics intelligence",
+        "warehouse and logistics optimization",
         "retail supply optimization",
         "smart pricing systems",
         "demand forecasting intelligence",
@@ -986,6 +995,474 @@ DOMAIN_ALIAS_GROUPS: Dict[str, Tuple[str, ...]] = {
     ),
 }
 
+_TARGET_DOMAIN_ALIAS_COUNT = 100
+
+_DOMAIN_CONCEPT_HINTS: Dict[str, Tuple[str, ...]] = {
+    "construction_infrastructure": (
+        "tunnel stability",
+        "underground tunnel",
+        "geotechnical engineering",
+        "geomechanics",
+        "rock mechanics",
+        "tunnel boring",
+        "tunnel lining",
+        "ground settlement",
+        "subsurface deformation",
+        "rock mass stability",
+        "excavation safety",
+        "shotcrete support",
+    ),
+    "geology_mining": (
+        "underground mining",
+        "ore body modeling",
+        "stratigraphy",
+        "borehole analysis",
+        "drilling intelligence",
+        "fault zone mapping",
+        "ground control",
+        "rockfall prediction",
+        "mine ventilation",
+        "subsurface stress",
+    ),
+    "legal_governance": (
+        "judicial reasoning",
+        "precedent analysis",
+        "case law retrieval",
+        "statutory interpretation",
+        "jurisprudence",
+        "constitutional reasoning",
+        "litigation analytics",
+        "tribunal intelligence",
+        "legal citation graph",
+        "contract intelligence",
+    ),
+    "agriculture_food": (
+        "crop intelligence",
+        "soil nutrient modeling",
+        "irrigation control",
+        "pest propagation",
+        "yield estimation",
+        "farm sensor fusion",
+        "canopy monitoring",
+        "harvest planning",
+        "plant disease surveillance",
+        "field robotics",
+    ),
+    "ocean_marine": (
+        "ocean current dynamics",
+        "salinity modeling",
+        "bathymetry analytics",
+        "vessel trajectory intelligence",
+        "buoy assimilation",
+        "maritime communications",
+        "wave forecasting",
+        "underwater acoustics",
+        "port logistics",
+        "marine routing",
+    ),
+    "medical_imaging": (
+        "radiomics",
+        "clinical imaging",
+        "diagnostic triage",
+        "tumor detection",
+        "lesion analysis",
+        "pathology imaging",
+        "imaging biomarker",
+        "patient scan review",
+    ),
+    "telecom_systems": (
+        "ran optimization",
+        "core network control",
+        "network slicing",
+        "fronthaul analytics",
+        "backhaul optimization",
+        "qos assurance",
+        "qoe modeling",
+        "handover prediction",
+        "spectrum efficiency",
+        "baseband scheduling",
+    ),
+    "retail_business": (
+        "inventory intelligence",
+        "warehouse congestion",
+        "supplier dependency",
+        "procurement analytics",
+        "fulfillment planning",
+        "replenishment optimization",
+        "merchandising intelligence",
+        "last-mile logistics",
+        "demand sensing",
+        "retail operations",
+    ),
+    "cybersecurity": (
+        "attack path reasoning",
+        "threat hunting",
+        "malware intelligence",
+        "phishing detection",
+        "security operations center",
+        "zero trust",
+        "siem analytics",
+        "insider threat",
+        "exploit prediction",
+        "adversary modeling",
+    ),
+    "energy_systems": (
+        "grid dispatch",
+        "load balancing",
+        "voltage stability",
+        "frequency control",
+        "battery scheduling",
+        "microgrid optimization",
+        "renewable dispatch",
+        "distribution grid analytics",
+        "generation planning",
+        "power systems",
+    ),
+}
+
+_DOMAIN_NOISE_TOKENS = {
+    "ai",
+    "based",
+    "system",
+    "systems",
+    "intelligence",
+    "analytics",
+    "intelligent",
+    "smart",
+    "autonomous",
+    "real",
+    "time",
+    "prediction",
+    "predictive",
+    "optimization",
+    "modeling",
+    "analysis",
+    "simulation",
+    "framework",
+    "platform",
+    "monitoring",
+    "driven",
+    "advanced",
+    "adaptive",
+}
+
+_DOMAIN_SUFFIXES = (
+    "modeling",
+    "prediction",
+    "monitoring",
+    "analysis",
+    "reasoning",
+    "planning",
+    "control",
+    "optimization",
+    "assessment",
+    "simulation",
+    "management",
+)
+
+
+def _stem_domain_token(token: str) -> str:
+    tok = (token or "").lower().strip()
+    for suffix in ("ization", "ational", "ation", "ment", "ments", "ingly", "ing", "edly", "ed", "ies", "es", "s"):
+        if len(tok) > len(suffix) + 3 and tok.endswith(suffix):
+            if suffix == "ies":
+                return tok[:-3] + "y"
+            return tok[: -len(suffix)]
+    return tok
+
+
+def _keyword_tokens(text: str) -> List[str]:
+    tokens: List[str] = []
+    seen: Set[str] = set()
+    for raw in re.findall(r"[a-z0-9]+", _norm(text)):
+        token = _stem_domain_token(raw)
+        if len(token) < 3 or token in _DOMAIN_NOISE_TOKENS:
+            continue
+        if token not in seen:
+            seen.add(token)
+            tokens.append(token)
+    return tokens
+
+
+def _raw_keyword_tokens(text: str) -> List[str]:
+    tokens: List[str] = []
+    seen: Set[str] = set()
+    for raw in re.findall(r"[a-z0-9]+", _norm(text)):
+        if len(raw) < 3 or raw in _DOMAIN_NOISE_TOKENS:
+            continue
+        if raw not in seen:
+            seen.add(raw)
+            tokens.append(raw)
+    return tokens
+
+
+def _token_bigrams(tokens: List[str]) -> Set[str]:
+    return {f"{left} {right}" for left, right in zip(tokens, tokens[1:]) if left and right}
+
+
+def _expand_domain_aliases(family: str, aliases: Tuple[str, ...]) -> Tuple[str, ...]:
+    ordered: List[str] = []
+    seen: Set[str] = set()
+
+    def add(text: str) -> None:
+        normed = _norm(text)
+        if not normed or normed in seen:
+            return
+        seen.add(normed)
+        ordered.append(normed)
+
+    for alias in aliases:
+        add(alias)
+    for hint in _DOMAIN_CONCEPT_HINTS.get(family, ()):
+        add(hint)
+
+    token_pool = _keyword_tokens(" ".join(ordered))
+    family_tokens = _keyword_tokens(family.replace("_", " "))
+
+    for token in token_pool:
+        add(token)
+    for token in token_pool:
+        for suffix in _DOMAIN_SUFFIXES:
+            add(f"{token} {suffix}")
+        add(f"{token} systems")
+        add(f"{token} intelligence")
+        if len(ordered) >= _TARGET_DOMAIN_ALIAS_COUNT:
+            return tuple(ordered[:_TARGET_DOMAIN_ALIAS_COUNT])
+
+    for left_idx, left in enumerate(token_pool):
+        for right in token_pool[left_idx + 1 :]:
+            add(f"{left} {right}")
+            add(f"{left} {right} systems")
+            if len(ordered) >= _TARGET_DOMAIN_ALIAS_COUNT:
+                return tuple(ordered[:_TARGET_DOMAIN_ALIAS_COUNT])
+
+    for family_token in family_tokens:
+        for token in token_pool:
+            add(f"{family_token} {token}")
+            if len(ordered) >= _TARGET_DOMAIN_ALIAS_COUNT:
+                return tuple(ordered[:_TARGET_DOMAIN_ALIAS_COUNT])
+
+    return tuple(ordered[: max(_TARGET_DOMAIN_ALIAS_COUNT, len(ordered))])
+
+
+DOMAIN_ALIAS_GROUPS: Dict[str, Tuple[str, ...]] = {
+    family: _expand_domain_aliases(family, aliases)
+    for family, aliases in _BASE_DOMAIN_ALIAS_GROUPS.items()
+}
+
+_BASE_DOMAIN_SURFACES: Dict[str, Tuple[str, ...]] = {
+    family: tuple(
+        dict.fromkeys(
+            [
+                *list(_BASE_DOMAIN_ALIAS_GROUPS.get(family) or ()),
+                *list(_DOMAIN_CONCEPT_HINTS.get(family) or ()),
+                family.replace("_", " "),
+            ]
+        )
+    )
+    for family in DOMAIN_ALIAS_GROUPS
+}
+
+_EXACT_DOMAIN_LOOKUP: Dict[str, str] = {}
+for _family in DOMAIN_ALIAS_GROUPS:
+    for _surface in (
+        _family,
+        _family.replace("_", " "),
+        *(_BASE_DOMAIN_SURFACES.get(_family) or ()),
+    ):
+        _normed_surface = _norm(str(_surface or ""))
+        if _normed_surface and _normed_surface not in _EXACT_DOMAIN_LOOKUP:
+            _EXACT_DOMAIN_LOOKUP[_normed_surface] = _family
+
+_BASE_RAW_TOKEN_INDEX: Dict[str, Set[str]] = {
+    family: set(_raw_keyword_tokens(" ".join(_BASE_DOMAIN_SURFACES.get(family) or ())))
+    for family in DOMAIN_ALIAS_GROUPS
+}
+
+_BASE_STEM_TOKEN_INDEX: Dict[str, Set[str]] = {
+    family: set(_keyword_tokens(" ".join(_BASE_DOMAIN_SURFACES.get(family) or ())))
+    for family in DOMAIN_ALIAS_GROUPS
+}
+
+_BASE_RAW_BIGRAM_INDEX: Dict[str, Set[str]] = {
+    family: _token_bigrams(_raw_keyword_tokens(" ".join(_BASE_DOMAIN_SURFACES.get(family) or ())))
+    for family in DOMAIN_ALIAS_GROUPS
+}
+
+_FAMILY_SPECIFICITY_INDEX: Dict[str, float] = {
+    family: (
+        sum(len(_raw_keyword_tokens(surface)) for surface in list(_BASE_DOMAIN_SURFACES.get(family) or ())[:24])
+        / max(len(list(_BASE_DOMAIN_SURFACES.get(family) or ())[:24]), 1)
+    )
+    for family in DOMAIN_ALIAS_GROUPS
+}
+
+_BASE_TOKEN_FAMILY_FREQUENCY: Dict[str, int] = {}
+for _family, _tokens in _BASE_RAW_TOKEN_INDEX.items():
+    for _token in _tokens:
+        _BASE_TOKEN_FAMILY_FREQUENCY[_token] = _BASE_TOKEN_FAMILY_FREQUENCY.get(_token, 0) + 1
+
+_DOMAIN_TOKEN_INDEX: Dict[str, Set[str]] = {
+    family: set(_keyword_tokens(" ".join(aliases)))
+    for family, aliases in DOMAIN_ALIAS_GROUPS.items()
+}
+
+_DOMAIN_BIGRAM_INDEX: Dict[str, Set[str]] = {
+    family: _token_bigrams(list(_DOMAIN_TOKEN_INDEX.get(family) or []))
+    for family in DOMAIN_ALIAS_GROUPS
+}
+
+_TOKEN_FAMILY_INDEX: Dict[str, Set[str]] = {}
+for _family, _tokens in _DOMAIN_TOKEN_INDEX.items():
+    for _token in _tokens:
+        _TOKEN_FAMILY_INDEX.setdefault(_token, set()).add(_family)
+
+
+def _candidate_families(blob: str, *, limit: int = 16) -> List[str]:
+    ranked: Dict[str, float] = {}
+    for token in _keyword_tokens(blob):
+        for family in _TOKEN_FAMILY_INDEX.get(token) or ():
+            ranked[family] = ranked.get(family, 0.0) + 1.0
+    if not ranked:
+        return list(DOMAIN_ALIAS_GROUPS.keys())
+    ordered = [family for family, _ in sorted(ranked.items(), key=lambda item: (-item[1], item[0]))]
+    return ordered[:limit]
+
+
+def _alias_exact_hit(alias: str, blob: str, blob_raw_tokens: Set[str]) -> bool:
+    alias_tokens = _raw_keyword_tokens(alias)
+    if not alias_tokens:
+        return False
+    if len(alias_tokens) == 1:
+        return alias_tokens[0] in blob_raw_tokens
+    return _norm(alias) in blob
+
+
+def _alias_token_overlap(alias: str, blob_raw_tokens: Set[str]) -> int:
+    alias_tokens = set(_raw_keyword_tokens(alias))
+    if not alias_tokens:
+        return 0
+    return len(alias_tokens & blob_raw_tokens)
+
+
+def _token_specificity(token: str) -> float:
+    freq = max(1, int(_BASE_TOKEN_FAMILY_FREQUENCY.get(token) or 1))
+    return 1.0 + (1.8 / (freq ** 0.5))
+
+
+def _base_similarity_score(blob: str, family: str) -> float:
+    surfaces = list(_BASE_DOMAIN_SURFACES.get(family) or ())
+    best_surface_similarity = max((SequenceMatcher(None, blob, surface).ratio() for surface in surfaces[:40]), default=0.0)
+    family_similarity = SequenceMatcher(None, blob, family.replace("_", " ")).ratio()
+    return max(best_surface_similarity, family_similarity)
+
+
+def _domain_similarity_score(blob: str, family: str) -> float:
+    tokens = _keyword_tokens(blob)
+    if not tokens:
+        return 0.0
+    token_set = set(tokens)
+    bigrams = _token_bigrams(tokens)
+    family_tokens = _DOMAIN_TOKEN_INDEX.get(family) or set()
+    family_bigrams = _DOMAIN_BIGRAM_INDEX.get(family) or set()
+    token_overlap = len(token_set & family_tokens)
+    bigram_overlap = len(bigrams & family_bigrams)
+    best_alias_similarity = max(
+        (SequenceMatcher(None, blob, alias).ratio() for alias in list(DOMAIN_ALIAS_GROUPS.get(family) or ())[:60]),
+        default=0.0,
+    )
+    family_similarity = SequenceMatcher(None, blob, family.replace("_", " ")).ratio()
+    exact_hits = sum(1 for alias in DOMAIN_ALIAS_GROUPS.get(family) or () if alias and alias in blob)
+    if token_overlap == 0 and bigram_overlap == 0 and max(best_alias_similarity, family_similarity) < 0.46:
+        return 0.0
+    return (
+        exact_hits * 5.0
+        + token_overlap * 1.4
+        + bigram_overlap * 2.1
+        + max(best_alias_similarity, family_similarity) * 3.0
+    )
+
+
+def _family_evidence_score(blob: str, family: str) -> Dict[str, Any]:
+    raw_tokens = _raw_keyword_tokens(blob)
+    raw_token_set = set(raw_tokens)
+    stem_tokens = _keyword_tokens(blob)
+    stem_token_set = set(stem_tokens)
+    raw_bigrams = _token_bigrams(raw_tokens)
+    surfaces = list(_BASE_DOMAIN_SURFACES.get(family) or ())
+    exact_aliases = [alias for alias in surfaces if _alias_exact_hit(alias, blob, raw_token_set)]
+    partial_aliases = []
+    token_richness = 0.0
+    for alias in surfaces:
+        overlap = _alias_token_overlap(alias, raw_token_set)
+        if overlap <= 0:
+            continue
+        alias_token_count = len(_raw_keyword_tokens(alias))
+        overlap_tokens = set(_raw_keyword_tokens(alias)) & raw_token_set
+        specificity_bonus = sum(_token_specificity(token) for token in overlap_tokens)
+        token_richness += specificity_bonus * (1.2 if alias_token_count > 1 else 0.65)
+        partial_aliases.append((specificity_bonus, overlap, alias_token_count, len(_norm(alias)), alias))
+    partial_aliases.sort(key=lambda item: (-item[0], -item[1], -item[2], -item[3], item[4]))
+    matched_aliases = [alias for _, _, _, _, alias in partial_aliases[:6]]
+    if not matched_aliases:
+        matched_aliases = exact_aliases[:6]
+
+    overlap_tokens = raw_token_set & (_BASE_RAW_TOKEN_INDEX.get(family) or set())
+    raw_overlap = len(overlap_tokens)
+    weighted_raw_overlap = sum(_token_specificity(token) for token in overlap_tokens)
+    stem_overlap = len(stem_token_set & (_BASE_STEM_TOKEN_INDEX.get(family) or set()))
+    raw_bigram_overlap = len(raw_bigrams & (_BASE_RAW_BIGRAM_INDEX.get(family) or set()))
+    family_token_overlap = len(raw_token_set & set(_raw_keyword_tokens(family.replace("_", " "))))
+    multiword_exact_hits = sum(1 for alias in exact_aliases if len(_raw_keyword_tokens(alias)) > 1)
+    exact_specificity = 0.0
+    for alias in exact_aliases:
+        alias_tokens = _raw_keyword_tokens(alias)
+        if alias_tokens:
+            exact_specificity += sum(_token_specificity(token) for token in alias_tokens) / len(alias_tokens)
+    similarity = _base_similarity_score(blob, family)
+    specificity = min(2.2, (_FAMILY_SPECIFICITY_INDEX.get(family) or 1.0) / 2.2)
+
+    score = (
+        len(exact_aliases) * 5.5
+        + multiword_exact_hits * 4.0
+        + exact_specificity * 2.4
+        + weighted_raw_overlap * 2.0
+        + raw_overlap * 1.1
+        + raw_bigram_overlap * 2.2
+        + stem_overlap * 0.85
+        + token_richness * 1.0
+        + family_token_overlap * 0.9
+        + similarity * 1.1
+        + specificity
+    )
+    return {
+        "family": family,
+        "score": round(score, 3),
+        "matched_aliases": matched_aliases[:6],
+        "exact_aliases": exact_aliases[:6],
+    }
+
+
+def rank_domain_candidates(blob: str, *, limit: int = 8) -> List[Dict[str, Any]]:
+    normed_blob = _norm(blob)
+    if not normed_blob:
+        return []
+    exact_family = _EXACT_DOMAIN_LOOKUP.get(normed_blob)
+    if exact_family:
+        return [
+            {
+                "family": exact_family,
+                "score": 999.0,
+                "matched_aliases": [normed_blob],
+                "exact_aliases": [normed_blob],
+            }
+        ]
+    candidate_families = _candidate_families(normed_blob, limit=max(limit * 3, 18))
+    ranked = [_family_evidence_score(normed_blob, family) for family in candidate_families]
+    ranked = [row for row in ranked if float(row.get("score") or 0.0) > 0.0]
+    ranked.sort(key=lambda row: (-float(row.get("score") or 0.0), str(row.get("family") or "")))
+    return ranked[:limit]
+
 
 DOMAIN_LOCK_DEFAULTS: Dict[str, Dict[str, Any]] = {
     "quantum_ml": {
@@ -1197,20 +1674,20 @@ def resolve_domain_family(topic: str, ontology_lock: Optional[Dict[str, Any]] = 
     for candidate in candidates[1:]:
         if not candidate:
             continue
-        for family in DOMAIN_ALIAS_GROUPS:
-            if candidate == _norm(family):
-                return family
-        for family, aliases in DOMAIN_ALIAS_GROUPS.items():
-            if any(_norm(alias) in candidate for alias in aliases):
-                return family
+        exact = _EXACT_DOMAIN_LOOKUP.get(candidate)
+        if exact:
+            return exact
+        ranked = rank_domain_candidates(candidate, limit=1)
+        if ranked and float((ranked[0] or {}).get("score") or 0.0) >= 4.5:
+            return str(ranked[0].get("family") or UNRESOLVED_DOMAIN)
 
     blob = candidates[0]
-    ranked = []
-    for family, aliases in DOMAIN_ALIAS_GROUPS.items():
-        hits = sum(1 for alias in aliases if _norm(alias) and _norm(alias) in blob)
-        if hits:
-            ranked.append((hits, max(len(alias) for alias in aliases if _norm(alias) in blob), family))
+    exact = _EXACT_DOMAIN_LOOKUP.get(blob)
+    if exact:
+        return exact
+    ranked = rank_domain_candidates(blob, limit=3)
     if ranked:
-        ranked.sort(reverse=True)
-        return ranked[0][2]
+        best = ranked[0]
+        if float(best.get("score") or 0.0) >= 4.5:
+            return str(best.get("family") or UNRESOLVED_DOMAIN)
     return UNRESOLVED_DOMAIN

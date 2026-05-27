@@ -141,8 +141,10 @@ def pipeline_literature_minimal_providers() -> bool:
 
 
 def pipeline_literature_balanced_providers() -> bool:
-    """SS + arXiv + OpenAlex (no CORE/Springer/SerpAPI tier)."""
-    return pipeline_power_execution() and not pipeline_literature_minimal_providers()
+    """Optional provider subset mode; default power execution should still query all configured sources."""
+    if pipeline_literature_minimal_providers():
+        return False
+    return _env_bool("ORION_POWER_LITERATURE_BALANCED", "false")
 
 
 def pipeline_skip_duplicate_lit_stabilize() -> bool:

@@ -10,6 +10,32 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+_TOPIC_FILLER = {
+    "with",
+    "using",
+    "based",
+    "study",
+    "research",
+    "model",
+    "system",
+    "framework",
+    "driven",
+    "intelligent",
+    "autonomous",
+    "adaptive",
+    "novel",
+    "advanced",
+}
+_GENERATED_PLACEHOLDER_TERMS = (
+    "mission-derived benchmark family",
+    "explicit dataset required",
+    "mission-native empirical methodology",
+    "aligned to",
+    "operational environment",
+    "mission benchmark",
+    "domain-native method",
+)
+
 # (pattern, family, confidence_boost_when_in_abstract)
 _METHODOLOGY_RULES: Tuple[Tuple[str, str, float], ...] = (
     (r"retrieval[- ]augment|rag\b|dense passage", "retrieval-augmented generation", 0.15),
@@ -78,8 +104,109 @@ def _blob(ref: Dict[str, Any]) -> str:
     return f"{title}\n{abstract}\n{venue}".strip()
 
 
+def _topic_terms(topic: str, *, limit: int = 4) -> List[str]:
+    terms: List[str] = []
+    seen = set()
+    for tok in re.findall(r"[a-z]{4,}", (topic or "").lower()):
+        if tok in _TOPIC_FILLER or tok in seen:
+            continue
+        seen.add(tok)
+        terms.append(tok)
+        if len(terms) >= limit:
+            break
+    return terms
+
+
+def _human_topic_phrase(topic: str, *, limit: int = 4) -> str:
+    terms = _topic_terms(topic, limit=limit)
+    return " ".join(term.title() for term in terms)
+
+
+def _looks_generated_placeholder(label: str) -> bool:
+    low = (label or "").strip().lower()
+    return any(term in low for term in _GENERATED_PLACEHOLDER_TERMS)
+
+
+def _resolved_execution_profile(topic: str) -> Dict[str, Any]:
+    try:
+        from config.orion_x_scientific_execution_core import resolve_domain_execution_profile
+
+        return resolve_domain_execution_profile(topic, None)
+    except Exception:
+        return {}
+
+
+def _fallback_methodology_family(text: str, topic: str = "") -> str:
+    blob = f"{topic}\n{text}".lower()
+    focus = _human_topic_phrase(topic or text, limit=4) or "Mission"
+    profile = _resolved_execution_profile(topic or text[:240])
+    profile_method = str(profile.get("methodology_family") or "").replace("_", " ").strip()
+    if any(k in blob for k in ("survival", "prognosis", "c-index", "risk score")):
+        return f"{focus} prognosis model"
+    if any(k in blob for k in ("tumor", "mri", "ct scan", "radiology", "lesion", "segmentation", "clinical imaging")):
+        return f"{focus} clinical imaging model"
+    if any(k in blob for k in ("forecast", "time series", "horizon", "streamflow", "demand")):
+        return f"{focus} forecasting model"
+    if any(k in blob for k in ("retrieval", "search", "rerank", "question answering", "document")):
+        return f"{focus} retrieval model"
+    if any(k in blob for k in ("fraud", "risk", "transaction", "anomaly", "attack", "intrusion")):
+        return f"{focus} risk detection model"
+    if any(k in blob for k in ("control", "scheduling", "routing", "optimization")):
+        return f"{focus} decision optimization model"
+    if profile_method:
+        return f"{focus} {profile_method}".strip()
+    return f"{focus} domain-specific model"
+
+
+def _fallback_benchmark_family(text: str, topic: str = "") -> str:
+    blob = f"{topic}\n{text}".lower()
+    focus = _human_topic_phrase(topic or text, limit=3) or "Mission"
+    profile = _resolved_execution_profile(topic or text[:240])
+    evaluation_family = str(profile.get("evaluation_family") or "").replace("_", " ").strip()
+    if any(k in blob for k in ("segmentation", "lesion", "mask", "dice", "hausdorff")):
+        return f"{focus} segmentation benchmark"
+    if any(k in blob for k in ("detection", "triage", "classification", "auroc")):
+        return f"{focus} detection benchmark"
+    if any(k in blob for k in ("survival", "prognosis", "c-index")):
+        return f"{focus} prognosis benchmark"
+    if any(k in blob for k in ("forecast", "time series", "horizon", "mae", "rmse")):
+        return f"{focus} forecasting benchmark"
+    if any(k in blob for k in ("retrieval", "mrr", "ndcg", "recall@")):
+        return f"{focus} retrieval benchmark"
+    if evaluation_family:
+        return f"{focus} {evaluation_family}".strip()
+    return f"{focus} task-native benchmark"
+
+
+def _infer_domain_drift(text: str, topic: str = "") -> Dict[str, Any]:
+    try:
+        from config.orion_x_domain_registry import UNRESOLVED_DOMAIN, resolve_domain_family
+
+        mission_family = resolve_domain_family(topic)
+        entry_family = resolve_domain_family(text)
+        drift = (
+            mission_family
+            and entry_family
+            and mission_family != UNRESOLVED_DOMAIN
+            and entry_family != UNRESOLVED_DOMAIN
+            and mission_family != entry_family
+        )
+        return {
+            "mission_family": mission_family,
+            "entry_family": entry_family,
+            "ontology_drift_detected": bool(drift),
+        }
+    except Exception:
+        return {
+            "mission_family": "",
+            "entry_family": "",
+            "ontology_drift_detected": False,
+        }
+
+
 def infer_methodology_family(text: str, topic: str = "") -> Dict[str, Any]:
     """Infer methodology from title+abstract with confidence — never returns 'inconclusive' if signals exist."""
+    text_blob = (text or "").lower()
     blob = f"{text}\n{topic}".lower()
     has_abstract = len(text) > 200
     best_family = ""
@@ -93,27 +220,18 @@ def infer_methodology_family(text: str, topic: str = "") -> Dict[str, Any]:
                 best_score = score
                 best_family = family
     if not best_family:
-        tl = blob[:400]
-        if any(k in tl for k in ("classif", "detection", "segment")):
-            best_family = "supervised discriminative learning (classification/detection family)"
+        tl = (text_blob[:400] or blob[:400]).strip()
+        focus = _human_topic_phrase(topic or text, limit=4) or "Mission"
+        if any(k in tl for k in ("survival", "prognosis", "c-index", "risk score")):
+            best_family = f"{focus} prognosis model"
+        elif any(k in tl for k in ("classif", "detection", "segment")):
+            best_family = f"{focus} discriminative model"
         elif "forecast" in tl or "time series" in tl:
-            best_family = "temporal supervised forecasting"
+            best_family = f"{focus} forecasting model"
         elif "optim" in tl or "schedul" in tl:
-            best_family = "optimization-based decision system"
+            best_family = f"{focus} optimization model"
         else:
-            try:
-                from config.orion_x_scientific_execution_core import resolve_domain_execution_profile
-
-                profile = resolve_domain_execution_profile(topic or text[:240], None)
-                if profile.get("resolved"):
-                    best_family = (
-                        f"{profile.get('methodology_family')} aligned to "
-                        f"{profile.get('operational_environment')}"
-                    )
-                else:
-                    best_family = "mission-native empirical methodology"
-            except Exception:
-                best_family = "mission-native empirical methodology"
+            best_family = _fallback_methodology_family(text, topic)
         best_score = 0.52
     return {
         "methodology_family": best_family,
@@ -131,7 +249,7 @@ def infer_benchmark_lineage(text: str, topic: str = "") -> Dict[str, Any]:
         if re.search(pattern, blob, flags=re.IGNORECASE):
             families.append(family)
             metrics.extend(mets)
-    dominant = families[0] if families else "mission-derived benchmark family (explicit dataset required)"
+    dominant = families[0] if families else _fallback_benchmark_family(text, topic)
     return {
         "benchmark_families": families[:6],
         "dominant_benchmark_family": dominant,
@@ -190,7 +308,7 @@ def attach_methodology_fields(ref: Dict[str, Any], topic: str = "") -> Dict[str,
     """Ensure every reference has methodology + methodology_family labels."""
     out = dict(ref)
     family = str(out.get("methodology_family") or out.get("methodology") or "").strip()
-    if family:
+    if family and not _looks_generated_placeholder(family):
         if not out.get("methodology"):
             out["methodology"] = family
         if not out.get("methodology_family"):
@@ -200,7 +318,7 @@ def attach_methodology_fields(ref: Dict[str, Any], topic: str = "") -> Dict[str,
     meth = infer_methodology_family(blob, topic)
     family = str(meth.get("methodology_family") or "").strip()
     if not family:
-        family = "mission-native empirical methodology"
+        family = _fallback_methodology_family(blob, topic)
     out["methodology_family"] = family
     out["methodology"] = str(out.get("methodology") or family)
     out["methodology_confidence"] = meth.get("methodology_confidence", 0.35)
@@ -221,6 +339,8 @@ def enrich_reference_evidence(ref: Dict[str, Any], topic: str = "") -> Dict[str,
             "methodology_signals": out_pre.get("methodology_signals", []),
         }
         blob = _blob(out_pre)
+        if _looks_generated_placeholder(str(meth.get("methodology_family") or "")):
+            meth = infer_methodology_family(blob, topic)
     else:
         blob = _blob(ref)
         meth = infer_methodology_family(blob, topic)
@@ -238,9 +358,15 @@ def enrich_reference_evidence(ref: Dict[str, Any], topic: str = "") -> Dict[str,
         out.update(meth)
     out.update(bench)
     out.update(deploy)
-    family = str(meth.get("methodology_family") or "mission-native empirical methodology").strip()
+    drift = _infer_domain_drift(blob, topic)
+    out.update(drift)
+    family = str(meth.get("methodology_family") or "").strip()
+    if not family or _looks_generated_placeholder(family):
+        family = _fallback_methodology_family(blob, topic)
     out["methodology"] = str(out.get("methodology") or family)
     out["methodology_family"] = family
+    if _looks_generated_placeholder(str(out.get("dominant_benchmark_family") or "")):
+        out["dominant_benchmark_family"] = _fallback_benchmark_family(blob, topic)
     out["compatible_metrics"] = metrics
     out["evidence_strength"] = round(
         0.45 * float(cred.get("credibility_score", 0))
@@ -248,6 +374,8 @@ def enrich_reference_evidence(ref: Dict[str, Any], topic: str = "") -> Dict[str,
         + 0.2 * float(bench.get("benchmark_lineage_confidence", 0)),
         4,
     )
+    if out.get("ontology_drift_detected"):
+        out["evidence_strength"] = round(max(0.0, out["evidence_strength"] - 0.18), 4)
     return out
 
 
@@ -307,6 +435,7 @@ def build_evidence_intelligence_bundle(topic: str, ranked_refs: List[Dict[str, A
         "enriched_references": enriched,
         "methodology_distribution": meth_dist,
         "benchmark_families": sorted(bench_fams.items(), key=lambda kv: -kv[1])[:8],
+        "benchmark_families_detected": bool(bench_fams),
         "mean_evidence_strength": round(sum(ev_scores) / len(ev_scores), 4),
         "mean_credibility": round(sum(cred_scores) / len(cred_scores), 4),
         "credible_anchors": [
@@ -315,6 +444,7 @@ def build_evidence_intelligence_bundle(topic: str, ranked_refs: List[Dict[str, A
                 "methodology": r.get("methodology_family"),
                 "benchmark_family": r.get("dominant_benchmark_family"),
                 "credibility": r.get("credibility_score"),
+                "venue": r.get("venue"),
             }
             for r in credible[:8]
         ],

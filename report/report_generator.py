@@ -9,6 +9,10 @@ from orion_strict_mode import (
     strict_mode_block,
     task_invokes_canonical_forecast_math,
 )
+from report.publication_style import (
+    apply_publication_naturalization,
+    infer_publication_profile,
+)
 from research_guardrails import (
 	apply_final_consistency_repairs,
 	build_immutable_domain_controller,
@@ -1443,6 +1447,11 @@ def run_final_research_governor(
 	current = _final_compiler_and_sanitization_engine(current, topic)
 	current = _governor_purge_inherited_forecasting_templates(current, topic)
 	current = _governor_purge_rl_and_control(current, rl_gate, control_gate)
+	current = apply_publication_naturalization(
+		current,
+		topic,
+		profile=infer_publication_profile(topic),
+	)
 
 	return current
 
@@ -2037,6 +2046,10 @@ ROLE:
 You are a senior research editor and academic writing expert with expertise in AI/ML research publication.
 TASK:
 Refine and elevate the research report to top-tier publication quality while maintaining all technical depth and accuracy.
+PUBLICATION STYLE:
+- Adopt a {infer_publication_profile(topic)} profile with domain-native scientific narration.
+- Keep governance and orchestration mechanics invisible in the visible manuscript.
+-
 REQUIREMENTS FOR TOP-TIER QUALITY:
 
 1. **Structure & Organization:**
@@ -2170,6 +2183,11 @@ Provide the refined report in markdown format, maintaining the exact section str
 			template_schema,
 			strict_domain_lock,
 		)
+		final_report = apply_publication_naturalization(
+			final_report,
+			topic,
+			profile=infer_publication_profile(topic),
+		)
 		return final_report
 	except Exception:
 		fallback = _apply_global_content_audit(raw_report, evaluation, topic)
@@ -2216,5 +2234,10 @@ Provide the refined report in markdown format, maintaining the exact section str
 			evaluation,
 			template_schema,
 			strict_domain_lock,
+		)
+		fallback = apply_publication_naturalization(
+			fallback,
+			topic,
+			profile=infer_publication_profile(topic),
 		)
 		return fallback

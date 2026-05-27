@@ -19,6 +19,9 @@ export interface VNextRunResponse {
 
 export interface LiteratureRef {
   title?: string;
+  venue?: string;
+  journal?: string;
+  publisher?: string;
   year?: string | number;
   published?: string;
   citations?: string | number;
@@ -26,10 +29,16 @@ export interface LiteratureRef {
   methodology?: string;
   methodology_family?: string;
   methodology_group_id?: string;
+  dominant_benchmark_family?: string;
   reported_metrics?: string[];
   mentioned_datasets?: string[];
   benchmark_importance?: string;
   domain_alignment?: string;
+  novelty_role?: string;
+  deployment_signals?: string[];
+  credibility_score?: number;
+  reproducibility_signal?: number;
+  deployment_vague_only?: boolean;
   url?: string;
 }
 
@@ -95,17 +104,148 @@ export interface OrionResult {
   graph_intelligence?: string;
   semantic_collapse?: Record<string, unknown>;
   distributed?: { workflow_id?: string };
+  domain_intelligence?: {
+    canonical_family?: string;
+    scientific_domain?: string;
+    primary_domain?: string;
+    secondary_domain?: string;
+    subdomain?: string;
+    application_domain?: string;
+    subdomain_profile?: string;
+    modality_labels?: string[];
+    exact_keyword_hits?: string[];
+    blocked_families?: string[];
+    query_variants?: string[];
+    routing_confidence?: number;
+    routing_rationale?: string;
+    ambiguity_flag?: boolean;
+    ambiguity_reason?: string;
+    top_family_candidates?: Array<{
+      family?: string;
+      scientific_domain?: string;
+      matched_aliases?: string[];
+      score?: number;
+    }>;
+  };
+  domain_testing_contract?: {
+    input_text?: string;
+    resolved_family?: string;
+    resolved_scientific_domain?: string;
+    routing_confidence?: number;
+    routing_rationale?: string;
+    top_family_candidates?: Array<Record<string, unknown>>;
+    matched_aliases?: string[];
+    query_variants?: string[];
+    blocked_families?: string[];
+    ambiguity_flag?: boolean;
+    ambiguity_reason?: string;
+  };
+  research_gap_contract?: {
+    current_limitation?: string;
+    operational_consequence?: string;
+    scientific_weakness?: string;
+    deployment_impact?: string;
+    unresolved_challenge?: string;
+    literature_failure_evidence?: string[];
+    benchmark_limitations?: string[];
+    severity_score?: number;
+    summary?: string;
+    visual_emphasis?: string;
+  };
+  methodology_blueprint?: {
+    title?: string;
+    diagram_title?: string;
+    family?: string;
+    steps?: Array<{
+      id: string;
+      title: string;
+      subtitle?: string;
+      kind?: string;
+      order?: number;
+      inputs?: string[];
+      outputs?: string[];
+      checks?: string[];
+      rationale?: string;
+      failure_modes?: string[];
+      literature_basis?: string[];
+      validation_focus?: string[];
+    }>;
+    edges?: Array<{ source: string; target: string; label?: string }>;
+    evaluation_checks?: string[];
+    deployment_touchpoints?: string[];
+    review_nodes?: string[];
+    anchor_papers?: string[];
+    plan_context?: string;
+    design_principles?: string[];
+    methodology_narrative?: string;
+    problem_trace?: string[];
+    constraint_trace?: string[];
+    literature_alignment?: string[];
+  };
+  literature_graph?: {
+    nodes?: Array<Record<string, unknown>>;
+    edges?: Array<Record<string, unknown>>;
+    cluster_count?: number;
+    paper_count?: number;
+  };
+  literature_landscape?: {
+    scientific_trends?: string[];
+    dominant_methodologies?: string[];
+    benchmark_evolution?: string[];
+    deployment_ecosystems?: string[];
+    operational_bottlenecks?: string[];
+    literature_consensus?: string;
+    unresolved_challenges?: string[];
+    paper_analysis?: Array<Record<string, unknown>>;
+    methodology_gaps?: string[];
+    benchmark_gaps?: string[];
+    deployment_gaps?: string[];
+    coverage_summary?: string;
+  };
+  dashboard_contract?: {
+    kpis?: Array<{ id: string; label: string; value: number }>;
+    radar?: Array<{ subject: string; value: number }>;
+    benchmark_bars?: Array<{ name: string; value: number }>;
+    gap_heatmap?: Array<{ label: string; value: number }>;
+    methodology_complexity?: number;
+    benchmark_families?: string[];
+    deployment_families?: string[];
+    risk_signals?: string[];
+    readiness?: string;
+  };
+  overview_contract?: {
+    topic?: string;
+    problem_statement?: string;
+    domain_classification?: Record<string, string> | string;
+    constraints?: string[];
+    research_gap?: string;
+    objectives?: string[];
+  };
+  output_summary_contract?: {
+    conclusion_summary?: string;
+    scientific_impact?: string;
+    deployment_readiness?: number | string;
+    risk_outlook?: number | string;
+    future_scope?: string;
+    commercialization_potential?: string;
+  };
+  evidence_ledger?: Record<string, unknown>;
+  report_runtime?: {
+    report_id?: string;
+    workflow_id?: string;
+    visibility_policy?: Record<string, unknown>;
+  };
+  publication_issues?: string[];
   [key: string]: unknown;
 }
 
 export type TabId =
+  | "frontpage"
+  | "dashboard"
   | "executive"
   | "literature"
-  | "synthesis"
-  | "runtime"
-  | "benchmarks"
+  | "methodology"
+  | "summary"
+  | "export"
   | "diagnostics"
-  | "agents"
-  | "publication"
-  | "constraints"
-  | "recency";
+  | "publication";

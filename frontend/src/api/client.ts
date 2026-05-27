@@ -13,18 +13,22 @@ export async function runVNextPipeline(
     signal,
   });
   const data = (await res.json()) as VNextRunResponse & {
-    detail?: { error?: string; status?: string; elapsed_seconds?: number };
+    detail?: { error?: string; status?: string; elapsed_seconds?: number } | string;
   };
   if (!res.ok) {
+    const detail = data.detail;
     const errMsg =
       data.error ||
-      (typeof data.detail === "object" && data.detail?.error) ||
-      (typeof data.detail === "string" ? data.detail : null) ||
+      (typeof detail === "object" && detail?.error) ||
+      (typeof detail === "string" ? detail : null) ||
       `Request failed (${res.status})`;
     throw new Error(errMsg);
   }
   if (data.status === "error") {
     throw new Error(data.error || "Pipeline failed");
+  }
+  if (!data.result) {
+    throw new Error("Pipeline returned no result payload.");
   }
   return data;
 }

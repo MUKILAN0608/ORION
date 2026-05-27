@@ -1,6 +1,8 @@
 from gemini_client import ask_gemini
+from orion_evidence_ledger import build_methodology_plan_from_evidence
 from orion_strict_mode import strict_mode_block, task_invokes_canonical_forecast_math
 import os
+import re
 
 
 _ENABLE_PLAN_REFINEMENT = os.getenv("ORION_ENABLE_PLAN_REFINEMENT", "false").strip().lower() in {"1", "true", "yes", "on"}
@@ -22,6 +24,35 @@ def _task_atmospheric_air(blob: str) -> bool:
         or "aqi" in b
         or "no2" in b
         or "o3" in b
+    )
+
+
+def _topic_focus_terms(blob: str, limit: int = 4) -> list[str]:
+    terms: list[str] = []
+    seen = set()
+    for tok in re.findall(r"[a-z]{4,}", (blob or "").lower()):
+        if tok in {"with", "using", "based", "study", "research", "model", "system", "framework", "driven"}:
+            continue
+        if tok in seen:
+            continue
+        seen.add(tok)
+        terms.append(tok)
+        if len(terms) >= limit:
+            break
+    return terms
+
+
+def _method_depth_block(topic_or_gap: str) -> str:
+    focus = " ".join(t.title() for t in _topic_focus_terms(topic_or_gap, 4)) or "Mission Focus"
+    return (
+        "METHOD DEPTH REQUIREMENTS (MANDATORY):\n"
+        f"- Tie every method component back to the mission focus: {focus}.\n"
+        "- Specify the end-to-end pipeline stages, not just model names.\n"
+        "- Include data representation, modality handling, and feature/interface assumptions.\n"
+        "- Include uncertainty, calibration, or confidence handling when decisions affect deployment.\n"
+        "- Include benchmark baselines, error analysis, and failure cases linked to the gap dossier.\n"
+        "- Include deployment interface details: inference path, operator/human review loop, and compute/runtime limits.\n"
+        "- Do not stop at generic training/evaluation language; name the actual reasoning, scoring, and validation flow.\n"
     )
 
 
@@ -51,6 +82,8 @@ def _enforce_plan_quality(plan_text: str, topic_or_gap: str = "") -> str:
                     + mission_native_methodology_binding_block(topic_or_gap, None)
                     + "\n\n"
                     + execution_phase_contract_block(topic_or_gap, None)
+                    + "\n\n"
+                    + _method_depth_block(topic_or_gap)
                 )
             if "PHASE 0 — PREVIOUS-FAILURE MEMORY VALIDATION" not in plan_text.upper():
                 return (
@@ -59,6 +92,8 @@ def _enforce_plan_quality(plan_text: str, topic_or_gap: str = "") -> str:
                     + mission_native_methodology_binding_block(topic_or_gap, None)
                     + "\n\n"
                     + execution_phase_contract_block(topic_or_gap, None)
+                    + "\n\n"
+                    + _method_depth_block(topic_or_gap)
                 )
             return plan_text.strip()
     except ImportError:
@@ -186,6 +221,11 @@ def _enforce_plan_quality(plan_text: str, topic_or_gap: str = "") -> str:
         "seed control",
         "versioning protocol",
         "artifact release checklist",
+        "uncertainty",
+        "calibration",
+        "failure-mode analysis",
+        "data representation",
+        "deployment interface",
     ]
     if any(term not in lowered for term in critical_terms):
         sens = (
@@ -199,6 +239,9 @@ def _enforce_plan_quality(plan_text: str, topic_or_gap: str = "") -> str:
             "- Statistical test: paired or bootstrap testing matched to primary metrics (not generic forecast tests unless applicable).\n"
             "- Ablation: controlled component-removal study.\n"
             f"- Sensitivity analysis: {sens}\n"
+            "- Data representation: explicitly define the modality, features, or state representation consumed by the model.\n"
+            "- Deployment interface: explain how predictions are surfaced to the downstream operator, workflow, or system.\n"
+            "- Uncertainty and calibration: specify how model confidence is estimated, calibrated, or stress-tested.\n"
             "- Ontology-native execution phases: preserve the immutable phase order from ontology lock through validator audit.\n"
             "- Risk mitigation: technical, data, and validity risk controls explicitly documented.\n"
             "- Reproducibility package: environment setup, seed control, versioning protocol, artifact release checklist.\n"
@@ -263,10 +306,30 @@ def _enforce_plan_quality(plan_text: str, topic_or_gap: str = "") -> str:
 # EXPERIMENT PLANNER AGENT
 # =====================================================
 
-def create_plan(gap: str, topic: str = ""):
+def create_plan(
+    gap: str,
+    topic: str = "",
+    *,
+    evidence_ledger: dict | None = None,
+    problem_statement_lock: dict | None = None,
+    operational_environment_lock: dict | None = None,
+    infrastructure_assumptions_lock: dict | None = None,
+    benchmark_family_lock: dict | None = None,
+    deployment_family_lock: dict | None = None,
+):
     """
     Converts approved research gaps into a rigorous experimental plan.
     """
+    if evidence_ledger:
+        return build_methodology_plan_from_evidence(
+            topic or gap,
+            evidence_ledger,
+            problem_statement_lock=problem_statement_lock,
+            operational_environment_lock=operational_environment_lock,
+            infrastructure_assumptions_lock=infrastructure_assumptions_lock,
+            benchmark_family_lock=benchmark_family_lock,
+            deployment_family_lock=deployment_family_lock,
+        )
     mission_blob = (topic or "").strip() or gap
     signal_blob = f"{gap}\n{topic}"
     forecasting_task = _task_forecasting_signals(signal_blob)
@@ -371,6 +434,7 @@ def create_plan(gap: str, topic: str = ""):
 {ox_binding}
 {meth_structure}
 {execution_contract}
+{_method_depth_block(mission_blob)}
 
 ROLE:
 You are a principal investigator designing a publication-grade, unique, and testable research plan.
@@ -435,7 +499,11 @@ OUTPUT FORMAT (EXACT):
 
 6) Method Design
 - Baseline models (exactly 2):
-- Proposed method components (max 4 bullets):
+- Proposed method components (max 5 bullets):
+- Data representation / modality handling:
+- Training or inference stages (max 4 bullets):
+- Uncertainty / calibration strategy:
+- Deployment interface or decision loop:
 - Novelty-bearing component (1 sentence):
 - Framework justification (exactly 3 bullets):
     - <framework 1 + why selected based on evidence>
@@ -447,11 +515,15 @@ OUTPUT FORMAT (EXACT):
 - Secondary metrics (max 2):
 - Validation strategy:
 - Statistical test / comparison protocol:
+- Baseline comparison rationale:
+- External validity / transfer check:
 {eval_tail}
 8) Stress Testing
 - Ablation plan:
 - Sensitivity analysis:
 - Failure-mode analysis:
+- Ontology-drift check:
+- Confidence-failure handling:
 
 9) Ontology-Native Execution Phases
 - Phase 0 — Previous-Failure Memory Validation:
@@ -494,7 +566,7 @@ OUTPUT FORMAT (EXACT):
         "temperature": 0.1,
         "top_p": 0.75,
         "top_k": 40,
-        "max_output_tokens": 1500,
+        "max_output_tokens": 2400,
     }
     draft_plan = ask_gemini(prompt=prompt, generation_config=generation_config)
     if not draft_plan:
@@ -531,6 +603,8 @@ HARD REQUIREMENTS:
 - Ensure these terms appear naturally where relevant: validation strategy, statistical test,
   ablation, sensitivity analysis, execution roadmap, risk mitigation, environment setup,
   seed control, versioning protocol, artifact release checklist.
+- Deepen the method design: keep concrete pipeline stages, data representation, uncertainty handling,
+  deployment interface, and error analysis tied directly to the gap dossier.
 - Keep claims conservative and evidence-grounded.
 - Do not invent datasets or unsupported results.
 {refine_metric}
@@ -546,7 +620,7 @@ INPUT DRAFT PLAN:
         "temperature": 0.05,
         "top_p": 0.7,
         "top_k": 40,
-        "max_output_tokens": 1500,
+        "max_output_tokens": 2400,
     }
     refined_plan = ask_gemini(prompt=refine_prompt, generation_config=refine_config)
     best_plan = refined_plan if refined_plan else draft_plan

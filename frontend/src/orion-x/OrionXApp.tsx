@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { PanelLeftOpen } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ThemeProvider } from "../context/ThemeContext";
 import { useOrionPipeline } from "../hooks/useOrionPipeline";
 import { useWorkflowActivity } from "../hooks/useWorkflowActivity";
@@ -9,13 +11,18 @@ import { StatusStrip } from "./layout/StatusStrip";
 import { ResearchComposer } from "./layout/ResearchComposer";
 import { ResearchSettingsRail } from "./layout/ResearchSettingsRail";
 import { profilingStages } from "../utils/researchMetrics";
+import { sectionFromPath, sectionLabel, sectionPath } from "./navigation";
 import type { WorkspaceSection } from "./navigation";
 
 export default function OrionXApp() {
-  const [activeSection, setActiveSection] = useState<WorkspaceSection>("overview");
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
   const [activeVersionId, setActiveVersionId] = useState<string | null>(null);
   const [newVersionMode, setNewVersionMode] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const activeSection: WorkspaceSection = sectionFromPath(location.pathname);
 
   const pipeline = useOrionPipeline();
   const { listForSession, getVersion } = useResearchVersions();
@@ -25,21 +32,38 @@ export default function OrionXApp() {
 
   const hasResult = Boolean(pipeline.result);
   const showComposer =
-    activeSection === "overview" && (!hasResult || newVersionMode) && !pipeline.loading;
+    activeSection === "frontpage" && (!hasResult || newVersionMode) && !pipeline.loading;
   const showSettingsRail =
-    activeSection === "overview" && ((!hasResult && !pipeline.loading) || newVersionMode);
+    activeSection === "frontpage" && ((!hasResult && !pipeline.loading) || newVersionMode);
   const showNewVersionFab =
-    activeSection === "overview" && hasResult && !newVersionMode && !pipeline.loading;
+    activeSection === "frontpage" && hasResult && !newVersionMode && !pipeline.loading;
 
   useEffect(() => {
     if (pipeline.loading) setNewVersionMode(false);
   }, [pipeline.loading]);
 
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth <= 900);
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  useEffect(() => {
+    if (!isMobile) {
+      setMobileNavOpen(false);
+    }
+  }, [isMobile, activeSection]);
+
+  const goToSection = (section: WorkspaceSection) => {
+    navigate(sectionPath(section));
+  };
+
   const onNewResearch = () => {
     pipeline.startNewSession();
     pipeline.setConfig((c) => ({ ...c, topic: "" }));
     pipeline.setError(null);
-    setActiveSection("overview");
+    goToSection("frontpage");
     setActiveVersionId(null);
     setNewVersionMode(false);
   };
@@ -60,32 +84,53 @@ export default function OrionXApp() {
 
   const openNewVersion = () => {
     setNewVersionMode(true);
-    setActiveSection("overview");
+    goToSection("frontpage");
   };
 
   return (
     <ThemeProvider>
       <div className="ox-app">
+        {isMobile && mobileNavOpen && (
+          <button
+            type="button"
+            className="ox-mobile-sidebar-backdrop"
+            aria-label="Close navigation"
+            onClick={() => setMobileNavOpen(false)}
+          />
+        )}
         <div className="ox-main-row">
           <Sidebar
             sessions={pipeline.sessions}
             activeSessionId={pipeline.sessionId}
             onSelectSession={(id) => {
               pipeline.selectSession(id);
-              setActiveSection("overview");
+              goToSection("frontpage");
               setActiveVersionId(null);
               setNewVersionMode(false);
             }}
             onNewResearch={onNewResearch}
             activeSection={activeSection}
-            onSectionChange={setActiveSection}
+            onSectionChange={goToSection}
             pinnedIds={pinnedIds}
             onTogglePin={onTogglePin}
             apiOk={pipeline.apiOk}
             loading={pipeline.loading}
+            mobileOpen={mobileNavOpen}
+            onCloseMobile={() => setMobileNavOpen(false)}
           />
 
           <div className="ox-workspace-col">
+            {isMobile && (
+              <button
+                type="button"
+                className="ox-mobile-nav-toggle"
+                onClick={() => setMobileNavOpen(true)}
+                aria-label="Open navigation"
+              >
+                <PanelLeftOpen size={18} />
+                <span>{sectionLabel(activeSection)}</span>
+              </button>
+            )}
             <WorkspaceView
               activeSection={activeSection}
               config={pipeline.config}

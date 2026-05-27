@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import os
 import time
 import traceback
@@ -43,8 +44,15 @@ from orion_distributed_core.bootstrap import shutdown_distributed, startup_distr
 from orion_vnext_system import run_orion_vnext
 
 
+def _json_default(value: Any) -> Any:
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return 0.0
+    return str(value)
+
+
 def _json_safe(obj: Any) -> Any:
-    return json.loads(json.dumps(obj, default=str, ensure_ascii=True))
+    return json.loads(json.dumps(obj, default=_json_default, ensure_ascii=True, allow_nan=False))
 
 
 def _trim_api_payload(result: Dict[str, Any]) -> Dict[str, Any]:
@@ -234,7 +242,30 @@ async def run_vnext(body: VNextRunRequest) -> VNextRunResponse:
             timeout=run_timeout,
         )
         elapsed = round(time.perf_counter() - started, 3)
-        safe = _json_safe(_trim_api_payload(result))
+        try:
+            safe = _json_safe(_trim_api_payload(result))
+        except Exception as json_exc:
+            log.exception("vnext run JSON sanitize failed api_elapsed=%.1fs", elapsed)
+            minimal = {
+                "topic": topic,
+                "final_report": str(result.get("final_report") or result.get("research_proposal_markdown") or ""),
+                "gap_dossier": str(result.get("gap_dossier") or ""),
+                "plan": str(result.get("plan") or ""),
+                "ranked_references": list(result.get("ranked_references") or [])[:20],
+                "research_pipeline_warnings": list(result.get("research_pipeline_warnings") or [])
+                + [f"api_json_sanitize:{json_exc}"],
+                "execution_gate_halted": result.get("execution_gate_halted"),
+            }
+            safe = _json_safe(_trim_api_payload(minimal))
+        if not safe:
+            raise HTTPException(
+                status_code=500,
+                detail={
+                    "status": "error",
+                    "error": "Pipeline completed but API payload was empty.",
+                    "elapsed_seconds": elapsed,
+                },
+            )
         prof = safe.get("profiling") or {}
         stage_sec = prof.get("stage_seconds") or {}
         pipeline_total = float(stage_sec.get("total") or 0)
@@ -270,6 +301,7 @@ async def run_vnext(body: VNextRunRequest) -> VNextRunResponse:
     except Exception as exc:
         elapsed = round(time.perf_counter() - started, 3)
         if str(exc).startswith("ORION_HARD_FAIL:"):
+            log.error("vnext run HARD_FAIL api_elapsed=%.1fs error=%s", elapsed, exc)
             raise HTTPException(
                 status_code=422,
                 detail={
@@ -278,6 +310,7 @@ async def run_vnext(body: VNextRunRequest) -> VNextRunResponse:
                     "elapsed_seconds": elapsed,
                 },
             ) from exc
+        log.exception("vnext run FAILED api_elapsed=%.1fs", elapsed)
         detail = str(exc)
         if os.getenv("ORION_API_DEBUG", "false").lower() in {"1", "true", "yes"}:
             detail = f"{exc}\n{traceback.format_exc()}"

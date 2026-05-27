@@ -1,6 +1,10 @@
 from typing import Any, Dict, List, Optional
 
 from gemini_client import ask_gemini
+from orion_evidence_ledger import (
+    build_gap_dossier_from_evidence,
+    build_novelty_from_evidence,
+)
 from orion_strict_mode import strict_mode_block
 
 
@@ -133,7 +137,10 @@ def evaluate_novelty_quantum(
     session_analysis: Optional[Dict[str, Any]] = None,
     methodology_bundle: Optional[Dict[str, Any]] = None,
     literature_summary: str = "",
+    evidence_ledger: Optional[Dict[str, Any]] = None,
 ) -> str:
+    if evidence_ledger:
+        return build_novelty_from_evidence(topic or summary, evidence_ledger)
     prefix = _quantum_methodology_prefix(
         topic, ranked_refs, session_analysis, methodology_bundle, literature_summary
     )
@@ -233,7 +240,10 @@ def find_gap_quantum(
     session_analysis: Optional[Dict[str, Any]] = None,
     methodology_bundle: Optional[Dict[str, Any]] = None,
     literature_summary: str = "",
+    evidence_ledger: Optional[Dict[str, Any]] = None,
 ) -> str:
+    if evidence_ledger:
+        return build_gap_dossier_from_evidence(topic or summary, evidence_ledger)
     prefix = _quantum_methodology_prefix(
         topic, ranked_refs, session_analysis, methodology_bundle, literature_summary
     )

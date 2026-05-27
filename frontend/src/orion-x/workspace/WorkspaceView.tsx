@@ -11,6 +11,7 @@ import { LiteratureExplorer } from "./LiteratureExplorer";
 import { MethodologyModule } from "./MethodologyModule";
 import { OutputsModule } from "./OutputsModule";
 import { ActivityModule } from "./ActivityModule";
+import { ExportPublicationPage } from "./ExportPublicationPage";
 
 type Props = {
   activeSection: WorkspaceSection;
@@ -42,10 +43,10 @@ export function WorkspaceView({
   const metrics = useMemo(() => buildAnalyticsMetrics(result, refs.length), [result, refs.length]);
   const hasPastResult = Boolean(result);
   const topic = config.topic.trim() || result?.mission || "Research";
-  const hideHeader = activeSection === "overview";
+  const hideHeader = activeSection === "frontpage";
 
   return (
-    <div className={`ox-workspace-scroll ${activeSection === "overview" ? "ox-workspace-scroll-overview" : ""}`}>
+    <div className={`ox-workspace-scroll ${activeSection === "frontpage" ? "ox-workspace-scroll-overview" : ""}`}>
       {!hideHeader && (
         <header className="ox-workspace-header">
           <h1 className="ox-workspace-title">{sectionLabel(activeSection)}</h1>
@@ -53,11 +54,11 @@ export function WorkspaceView({
         </header>
       )}
 
-      {error && activeSection !== "activity" && !/quota|Storage/i.test(error) && (
+      {error && activeSection !== "diagnostics" && !/quota|Storage/i.test(error) && (
         <div className="ox-alert ox-alert-soft">Something needs attention — see Diagnostics.</div>
       )}
 
-      {activeSection === "overview" && (
+      {activeSection === "frontpage" && (
         <OverviewPanel
           result={result}
           hasPastResult={hasPastResult}
@@ -81,15 +82,19 @@ export function WorkspaceView({
 
       {activeSection === "methodology" && <MethodologyModule result={result} loading={loading} />}
 
-      {activeSection === "analytics" && (
+      {activeSection === "dashboard" && (
         <AnalyticsDashboard result={result} topic={topic} loading={loading} />
       )}
 
-      {activeSection === "outputs" && (
+      {activeSection === "summary" && (
         <OutputsModule result={result} topic={topic} refs={refs} />
       )}
 
-      {activeSection === "activity" && (
+      {activeSection === "export" && (
+        <ExportPublicationPage result={result} topic={topic} refs={refs} />
+      )}
+
+      {activeSection === "diagnostics" && (
         <ActivityModule
           events={events}
           loading={loading}

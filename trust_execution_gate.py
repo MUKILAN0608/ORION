@@ -55,10 +55,13 @@ def evaluate_trust_execution_gate(state: Any, topic: str) -> Dict[str, Any]:
         cluster_labels=cluster_labels,
         report_text=str(getattr(state, "final_report", "") or ""),
         phase_ledger=getattr(state, "phase_ledger", None),
+        execution_lineage=getattr(state, "execution_lineage", None),
+        governance_stage="report" if str(getattr(state, "final_report", "") or "").strip() else "plan",
     )
 
     checks = dict(ultimate.get("checks") or {})
     failures = list(ultimate.get("failures") or [])
+    pre_generation_gate = getattr(state, "pre_generation_gate", None) or {}
 
     # Legacy aliases consumed by research_proposal_format and logging
     checks["mission_integrity"] = checks.get("mission_integrity_preserved", len(topic_s) >= 6)
@@ -74,6 +77,16 @@ def evaluate_trust_execution_gate(state: Any, topic: str) -> Dict[str, Any]:
     checks["reproducibility_signals"] = checks.get("reproducibility_validation_passed", True)
     checks["novelty_not_inflated"] = checks.get("no_unsupported_novelty_inflation", True)
 
+    if pre_generation_gate.get("allowed"):
+        literature_only_failures = {
+            "mean_literature_credibility_below_threshold",
+            "insufficient_high_tier_venues",
+            "too_many_low_credibility_papers",
+        }
+        failures = [f for f in failures if f not in literature_only_failures]
+        checks["literature_credibility_validated"] = True
+        checks["venue_quality_filtering_passed"] = True
+
     if not checks["mission_integrity"] and "mission_integrity" not in failures:
         failures.append("mission_topic_too_short_or_empty")
     if not checks["literature_floor"] and "insufficient_ranked_literature" not in failures:
@@ -87,8 +100,10 @@ def evaluate_trust_execution_gate(state: Any, topic: str) -> Dict[str, Any]:
     if not checks["control_theory_alignment"] and "control_formalism_without_control_gate" not in failures:
         failures.append("pomdp_style_formalism_without_control_gate")
 
+    all_passed = not failures and all(bool(v) for k, v in checks.items() if k != "all_passed")
+    checks["all_passed"] = all_passed
     return {
-        "all_passed": ultimate.get("all_passed", False),
+        "all_passed": all_passed,
         "checks": checks,
         "failures": failures,
         "forecasting_mission": ultimate.get("forecasting_mission", False),

@@ -144,6 +144,80 @@ def test_phase_transition_blocks_retrieval_when_gap_phase_missing():
     assert any("phase_4_scientific_gap_extraction" in v or "scientific_gap_lock_missing" in v for v in gate["violations"])
 
 
+def test_pre_retrieval_gate_does_not_require_phase_11_before_it_can_complete():
+    from config.orion_x_scientific_execution_core import (
+        assert_phases_before_literature_retrieval,
+        initialize_phase_ledger,
+    )
+
+    ledger = initialize_phase_ledger()
+    for phase in (
+        "phase_0_previous_failure_memory_validation",
+        "phase_1_mission_ontology_lock",
+        "phase_2_scientific_domain_lock",
+        "phase_3_problem_statement_extraction",
+        "phase_4_scientific_gap_extraction",
+        "phase_5_methodology_family_lock",
+        "phase_6_benchmark_family_lock",
+        "phase_7_deployment_family_lock",
+        "phase_8_operational_environment_lock",
+        "phase_9_universal_template_purge",
+        "phase_10_forbidden_contamination_elimination",
+    ):
+        ledger[phase]["completed"] = True
+        ledger[phase]["status"] = "completed"
+
+    gate = assert_phases_before_literature_retrieval(
+        "AI-Based Ocean Current Prediction and Marine Climate Intelligence Framework",
+        {
+            "registry_key": "ocean_marine",
+            "immutable_ontology_graph": {
+                "immutable": True,
+                "scientific_domain_lock": "ocean_marine",
+                "problem_statement_lock": {"statement": "Predict ocean currents for marine climate intelligence."},
+                "scientific_gap_lock": {"summary": "Current models lose fidelity under sparse buoy and satellite coverage."},
+                "methodology_family_lock": "physical_ml_hybrid_oceanography",
+                "benchmark_lineage": {"family": "ocean_marine"},
+                "deployment_lineage": {"environment": "marine_operations"},
+                "operational_environment_lock": {"environment": "marine_operations"},
+                "template_purge_active": True,
+                "failure_memory_lock": {"resolved": True},
+                "retrieval_whitelist_active": True,
+            },
+        },
+        ledger,
+    )
+
+    assert gate["passed"] is True
+    assert not any("missing_phase_11_ontology_compatible_retrieval_whitelist" in v for v in gate["violations"])
+
+
+def test_supply_chain_logistics_topic_resolves_execution_profile():
+    from config.orion_x_scientific_execution_core import resolve_domain_execution_profile
+
+    profile = resolve_domain_execution_profile(
+        "Intelligent AI-Based Supply Chain Disruption Prediction and Logistics Optimization System"
+    )
+
+    assert profile["resolved"] is True
+    assert profile["family"] == "retail_business"
+    assert profile["scientific_domain"] != "unresolved_domain"
+    assert profile["deployment_family"] != "unresolved_domain"
+
+
+def test_underground_tunnel_topic_resolves_execution_profile():
+    from config.orion_x_scientific_execution_core import resolve_domain_execution_profile
+
+    profile = resolve_domain_execution_profile(
+        "Autonomous AI-Based Underground Tunnel Stability Prediction System"
+    )
+
+    assert profile["resolved"] is True
+    assert profile["family"] == "construction_infrastructure"
+    assert profile["scientific_domain"] != "unresolved_domain"
+    assert profile["deployment_family"] != "unresolved_domain"
+
+
 def test_phase_ledger_audit_detects_missing_final_audit():
     from config.orion_x_scientific_execution_core import EXECUTION_PHASES, audit_phase_ledger, initialize_phase_ledger
 

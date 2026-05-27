@@ -296,12 +296,18 @@ For each paper (cite as Paper 1, Paper 2, ... matching LITERATURE DATA):
         return _extractive_literature_fallback(topic, selected_entries)
 
 
-def fetch_and_summarize(topic: str, past_context: str = "", max_results: int = 5):
+def fetch_and_summarize(
+    topic: str,
+    past_context: str = "",
+    max_results: int = 5,
+    *,
+    include_historical_context: bool = False,
+):
     """
     Compatibility wrapper used by the coordinator.
     """
     summary = literature_agent(topic, max_results=max_results)
-    if past_context and isinstance(past_context, str) and past_context.strip():
+    if include_historical_context and past_context and isinstance(past_context, str) and past_context.strip():
         return f"Historical Context:\n{past_context}\n\nLatest Literature Summary:\n{summary}"
     return summary
 

@@ -195,6 +195,24 @@ def build_problem_native_lock_bundle(
     graph = (lock.get("immutable_ontology_graph") or {}) if isinstance(lock, dict) else {}
     mission = mission_ontology or lock.get("mission_ontology") or {}
     try:
+        from config.orion_x_domain_intelligence import resolve_domain_intelligence
+
+        domain_intelligence = resolve_domain_intelligence(
+            topic,
+            ontology_lock=lock,
+            seed_family=str(lock.get("registry_key") or ""),
+        )
+    except Exception:
+        domain_intelligence = {
+            "canonical_family": str(lock.get("registry_key") or "unresolved_domain"),
+            "scientific_domain": str(lock.get("registry_key") or "unresolved_domain").replace("_", " ").title(),
+            "modality_labels": [],
+            "exact_keyword_hits": [],
+            "blocked_families": [],
+            "query_variants": [topic[:220]],
+            "resolved": False,
+        }
+    try:
         from config.orion_x_scientific_execution_core import resolve_domain_execution_profile
 
         profile = resolve_domain_execution_profile(topic, lock)
@@ -249,6 +267,16 @@ def build_problem_native_lock_bundle(
     return {
         "problem_statement_lock": problem_statement_lock,
         "scientific_gap_lock": scientific_gap_lock,
+        "domain_intelligence_lock": {
+            "canonical_family": str(domain_intelligence.get("canonical_family") or profile.get("scientific_domain") or "unresolved_domain"),
+            "scientific_domain": str(domain_intelligence.get("scientific_domain") or ""),
+            "subdomain_profile": str(domain_intelligence.get("subdomain_profile") or ""),
+            "modality_labels": list(domain_intelligence.get("modality_labels") or [])[:8],
+            "exact_keyword_hits": list(domain_intelligence.get("exact_keyword_hits") or [])[:12],
+            "blocked_families": list(domain_intelligence.get("blocked_families") or [])[:8],
+            "query_variants": list(domain_intelligence.get("query_variants") or [])[:6],
+            "resolved": bool(domain_intelligence.get("resolved")),
+        },
         "operational_environment_lock": {
             "environment": str(profile.get("operational_environment") or graph.get("operational_environment") or "unresolved_domain"),
             "modality_family": str(profile.get("modality_family") or graph.get("modality_family") or "unresolved_domain"),

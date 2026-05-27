@@ -1,4 +1,5 @@
 import type { OrionResult } from "../../types/orion";
+import { buildOrionViewModels } from "../../utils/orionViewModels";
 import { buildResearchBrief } from "../../utils/researchBrief";
 import { FormattedResearchText } from "./FormattedResearchText";
 
@@ -22,16 +23,23 @@ export function OverviewPanel({
   constraints,
 }: Props) {
   const brief = buildResearchBrief(result, topic, constraints);
+  const viewModels = result ? buildOrionViewModels(result) : null;
+  const domain = result?.domain_intelligence;
+  const gap = result?.research_gap_contract;
+  const objectiveCards = (viewModels?.overview.objectives || [
+    ...(result?.goals && typeof result.goals === "string" ? [result.goals] : []),
+    ...(gap?.benchmark_limitations || []),
+  ]).filter(Boolean);
 
   if (!hasPastResult && !loading) {
     return (
-      <div className="ox-home-hero">
+      <div className="ox-home-hero ox-home-hero-enterprise">
         <img src={LOGO} alt="" className="ox-home-logo" width={88} height={88} />
         <h1 className="ox-home-title">ORION</h1>
-        <p className="ox-home-tagline">Scientific intelligence cloud</p>
+        <p className="ox-home-tagline">Enterprise scientific intelligence workspace</p>
         <p className="ox-home-hint">
-          Define your mission in the chat bar below. Use <strong>+</strong> for constraints — kept separate
-          from the problem statement.
+          Define a mission, constraints, and objectives to generate a domain-locked research briefing,
+          KPI dashboard, literature graph, methodology blueprint, and publication package.
         </p>
       </div>
     );
@@ -49,57 +57,85 @@ export function OverviewPanel({
   }
 
   return (
-    <div className="ox-research-brief ox-research-brief-pro">
+    <div className="ox-frontpage">
       {successMsg && <div className="ox-alert ox-alert-success ox-alert-compact">{successMsg}</div>}
 
-      <header className="ox-brief-mission-header">
-        <p className="ox-brief-mission-label">Research mission</p>
-        <h1 className="ox-brief-mission-title">{brief.topic}</h1>
-      </header>
-
-      <section className="ox-brief-block">
-        <h2 className="ox-brief-block-title">Core problem statement</h2>
-        <div className="ox-brief-block-body ox-brief-block-body-full">
-          {brief.problemStatement ? (
-            <FormattedResearchText text={brief.problemStatement} className="ox-brief-prose" />
-          ) : (
-            <p className="ox-brief-muted">Problem framing will appear after the literature pass completes.</p>
-          )}
+      <section className="ox-frontpage-hero">
+        <div>
+          <p className="ox-page-eyebrow">Scientific briefing</p>
+          <h1 className="ox-brief-mission-title">{brief.topic}</h1>
+          <p className="ox-frontpage-subtitle">
+            Premium research briefing surface for the active scientific mission.
+          </p>
         </div>
       </section>
 
-      <section className="ox-brief-block">
-        <h2 className="ox-brief-block-title">Research gap</h2>
-        <div className="ox-brief-block-body ox-brief-block-body-full">
-          {brief.researchGap ? (
-            <FormattedResearchText text={brief.researchGap} className="ox-brief-prose" />
-          ) : (
-            <p className="ox-brief-muted">Gap synthesis will appear once the corpus is indexed.</p>
-          )}
-        </div>
-      </section>
+      <section className="ox-frontpage-grid">
+        <article className="ox-frontpage-card ox-frontpage-card-wide">
+          <h2>Research Topic</h2>
+          <FormattedResearchText
+            text={
+              viewModels?.overview.problemStatement ||
+              brief.problemStatement ||
+              "Problem framing will appear after the literature pass completes."
+            }
+            className="ox-brief-prose"
+          />
+        </article>
 
-      {brief.constraints.length > 0 && (
-        <section className="ox-brief-block ox-brief-block-constraints">
-          <h2 className="ox-brief-block-title">Active constraints</h2>
-          <div className="ox-brief-block-body">
-            <ul className="ox-brief-constraint-list">
+        <article className="ox-frontpage-card">
+          <h2>Domain Classification</h2>
+          <div className="ox-domain-classification-block">
+            <div className="ox-domain-classification-row">
+              <span>Primary Domain</span>
+              <strong>{domain?.primary_domain || domain?.scientific_domain || "Pending domain classification"}</strong>
+            </div>
+            <div className="ox-domain-classification-row">
+              <span>Secondary Domain</span>
+              <strong>{domain?.secondary_domain || domain?.scientific_domain || "Pending secondary domain"}</strong>
+            </div>
+            <div className="ox-domain-classification-row">
+              <span>Subdomain</span>
+              <strong>{domain?.subdomain || domain?.subdomain_profile || "Pending subdomain"}</strong>
+            </div>
+            <div className="ox-domain-classification-row">
+              <span>Application Domain</span>
+              <strong>{domain?.application_domain || "Pending application domain"}</strong>
+            </div>
+          </div>
+        </article>
+
+        <article className="ox-frontpage-card">
+          <h2>Research Constraints</h2>
+          {brief.constraints.length ? (
+            <ul className="ox-frontpage-list">
               {brief.constraints.map((c, i) => (
                 <li key={i}>{c}</li>
               ))}
             </ul>
-          </div>
-        </section>
-      )}
+          ) : (
+            <p className="ox-brief-muted">No explicit constraints were provided for this mission.</p>
+          )}
+        </article>
 
-      {brief.noveltyNote && (
-        <section className="ox-brief-block">
-          <h2 className="ox-brief-block-title">Novelty assessment</h2>
-          <div className="ox-brief-block-body ox-brief-block-body-full">
-            <FormattedResearchText text={brief.noveltyNote} className="ox-brief-prose" />
-          </div>
-        </section>
-      )}
+        <article className="ox-frontpage-card ox-frontpage-card-critical">
+          <h2>Research Gap</h2>
+          <FormattedResearchText
+            text={gap?.summary || brief.researchGap || "Gap synthesis will appear once the corpus is indexed."}
+            className="ox-brief-prose"
+          />
+        </article>
+
+        <article className="ox-frontpage-card">
+          <h2>Objectives of the Study</h2>
+          <ul className="ox-frontpage-list">
+            {objectiveCards.slice(0, 4).map((item, i) => (
+              <li key={i}>{item}</li>
+            ))}
+            {objectiveCards.length === 0 && <li>Objectives will populate once the planning stage completes.</li>}
+          </ul>
+        </article>
+      </section>
     </div>
   );
 }

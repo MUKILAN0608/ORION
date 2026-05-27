@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from literature_intelligence_engine import (
     hydrate_ranked_references_metadata,
+    rank_literature_stabilized,
     resolve_literature_duplicates,
     score_paper_multidimensional,
     stabilize_literature_corpus,
@@ -128,6 +129,26 @@ class LiteratureIntelligenceEngineTests(unittest.TestCase):
         )
         self.assertLessEqual(bundle["ranked_count"], bundle["unique_count"])
         self.assertGreater(bundle["duplicate_resolution"]["duplicates_removed"], 0)
+
+    def test_rank_literature_stabilized_falls_back_without_recursion(self):
+        refs = [
+            {
+                "title": "Adaptive intrusion detection with graph reasoning",
+                "year": "2024",
+                "venue": "IEEE Transactions on Dependable and Secure Computing",
+                "abstract": "Intrusion detection with graph reasoning, uncertainty analysis, and benchmark evaluation.",
+                "citations": "12",
+            }
+        ]
+        with patch("literature_intelligence_engine.stabilize_literature_corpus", return_value={"ranked_refs": []}):
+            ranked = rank_literature_stabilized(
+                "AI-Driven Intrusion Detection and Cyber Threat Intelligence System",
+                refs,
+                strict=True,
+                ontology_lock={"registry_key": "intrusion_detection"},
+            )
+        self.assertTrue(ranked)
+        self.assertEqual(ranked[0]["title"], refs[0]["title"])
 
 
 if __name__ == "__main__":

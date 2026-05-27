@@ -1386,7 +1386,12 @@ def assert_phases_before_literature_retrieval(
     ontology_lock: Optional[Dict[str, Any]] = None,
     phase_ledger: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """Phases 0–11 must complete before literature retrieval."""
+    """Validate retrieval prerequisites without requiring phase 11 twice.
+
+    This gate runs immediately before phase 11 is marked complete in the
+    pipeline, so the phase ledger should only be required through phase 10
+    here. Phase-11-specific graph locks are still validated below.
+    """
     violations: List[str] = []
     profile = resolve_domain_execution_profile(topic, ontology_lock)
     if not ontology_lock or not str(ontology_lock.get("registry_key") or "").strip():
@@ -1423,7 +1428,7 @@ def assert_phases_before_literature_retrieval(
         violations.append("execution_phase:phase_11_retrieval_whitelist_missing")
     if phase_ledger is not None:
         ledger_gate = assert_phase_transition(
-            "phase_12_literature_retrieval",
+            "phase_11_ontology_compatible_retrieval_whitelist",
             phase_ledger,
             ontology_lock=ontology_lock,
         )
@@ -1433,7 +1438,7 @@ def assert_phases_before_literature_retrieval(
         "passed": passed,
         "violations": violations,
         "benchmark_family": family,
-        "phases_completed": list(_PRE_RETRIEVAL_PHASES) if passed else [],
+        "phases_completed": list(EXECUTION_PHASES[:11]) if passed else [],
         "halt_recommended": scientific_execution_core_enabled() and not passed,
         "hard_fail_non_bypassable": scientific_execution_core_enabled() and not passed,
     }

@@ -724,6 +724,22 @@ def lock_ontology(
     reg_key = _map_card_to_registry_key(card.get("ontology", ""))
     if reg_key in {"general_ml", "general_ml_research", "mission-defined"}:
         reg_key = "unresolved_domain"
+    try:
+        from config.orion_x_domain_intelligence import resolve_domain_intelligence
+
+        domain_intelligence = resolve_domain_intelligence(topic, seed_family=reg_key)
+        canonical_family = str(domain_intelligence.get("canonical_family") or reg_key)
+        if canonical_family in BENCHMARK_REGISTRY:
+            reg_key = canonical_family
+    except Exception:
+        domain_intelligence = {
+            "canonical_family": reg_key,
+            "scientific_domain": reg_key.replace("_", " ").title(),
+            "blocked_families": [],
+            "blocked_terms": [],
+            "query_variants": [topic[:220]],
+            "resolved": reg_key != "unresolved_domain",
+        }
     mission_ont = dict(mission_ontology)
     try:
         from precision_stabilization import enrich_ontology_lock, infer_mission_native_ontology
@@ -741,6 +757,7 @@ def lock_ontology(
         "benchmark_card": card,
         "mission_ontology": mission_ont,
         "mission_native": native,
+        "domain_intelligence": domain_intelligence,
     }
     try:
         from precision_stabilization import enrich_ontology_lock
@@ -778,11 +795,15 @@ def lock_ontology(
         "mission_native_ontology": native.get("mission_native_ontology", ""),
         "benchmark_card": card,
         "registry_key": reg_key,
+        "domain_intelligence": domain_intelligence,
         "benchmark_routing": bench_route,
         "allowed_datasets": list(bench_route.get("datasets") or []),
         "allowed_metrics": list(bench_route.get("metrics") or []),
         "allowed_methodologies": list(card.get("mandatory_baselines") or [])[:6],
         "forbidden_cross_domain": list(bench_route.get("forbidden") or []),
+        "forbidden_domain_families": list(domain_intelligence.get("blocked_families") or []),
+        "protected_domain_terms": list(domain_intelligence.get("exact_keyword_hits") or []),
+        "query_variants": list(domain_intelligence.get("query_variants") or [])[:6],
         "forbidden_retrieval": bool(mission_ontology.get("forbid_retrieval_baselines")),
         "routed_agents": list(routed_agents or []),
         "ontology_precision": float(lock_stub.get("ontology_precision", 0)),

@@ -118,6 +118,11 @@ class AiokafkaEventBus:
             group_id=f"{self._config.consumer_group}-{topic.replace('.', '-')}",
             auto_offset_reset="earliest",
             enable_auto_commit=True,
+            auto_commit_interval_ms=self._config.kafka_auto_commit_interval_ms,
+            session_timeout_ms=self._config.kafka_session_timeout_ms,
+            heartbeat_interval_ms=self._config.kafka_heartbeat_interval_ms,
+            max_poll_interval_ms=self._config.kafka_max_poll_interval_ms,
+            request_timeout_ms=self._config.kafka_request_timeout_ms,
             max_poll_records=100,
         )
         await consumer.start()
@@ -140,6 +145,7 @@ class AiokafkaEventBus:
                         await h(event)
                     except Exception as exc:
                         logger.error("handler failed topic=%s: %s", topic, exc)
+                await asyncio.sleep(0)
         except asyncio.CancelledError:
             pass
         except Exception as exc:

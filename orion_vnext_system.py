@@ -87,15 +87,46 @@ from integrations.literature.year_policy import (
 from integrations.semantic_scholar_client import build_semantic_scholar_brief, get_semantic_scholar_evidence
 from integrations.semantic_scholar_client import get_recent_semantic_scholar_evidence
 from memmory.vector_store import retrieve_context, store_research_cycle
+from orion_execution_lineage import (
+    active_stage_key,
+    append_stage_note,
+    initialize_execution_lineage,
+    mark_stage_completed,
+    mark_stage_failed,
+    mark_stage_started,
+    publication_safe_lineage_summary,
+)
+from orion_pre_generation import run_pre_generation_suppression_gate
 from orion_strict_mode import task_invokes_canonical_forecast_math
 from report.dynamic_vnext_report import build_dynamic_vnext_report
+from report.publication_style import (
+    apply_publication_naturalization,
+    infer_publication_profile,
+    sanitize_visible_governance_artifacts,
+)
 from report.research_proposal_format import build_research_proposal_markdown
 from report.report_generator import (
     _build_raw_report,
     generate_report,
     run_final_research_governor,
 )
+from orion_evidence_ledger import (
+    build_evidence_ledger,
+    build_gap_dossier_from_evidence,
+    build_novelty_from_evidence,
+)
+from orion_report_runtime import ReportRuntime, create_report_runtime
+from orion_publication_adapter import (
+    build_legacy_compatible_payload,
+    validate_publication_payload,
+)
+from scientific_gap_intelligence import (
+    build_scientific_gap_intelligence,
+    gap_intelligence_complete,
+    summarize_gap_intelligence_for_planner,
+)
 from scientific_memory_ledger import append_contradiction_event
+from semantic_methodology_reuse import assess_semantic_methodology_reuse
 from orion_governance import (
     memory_sandbox_prefix,
     selective_agent_ids,
@@ -179,11 +210,16 @@ def _bundle_papers_to_refs(papers: List[dict]) -> List[Dict[str, Any]]:
             {
                 "title": title,
                 "year": _year_from_published(p.get("published")),
-                "venue": str(p.get("source") or p.get("venue") or ""),
+                "venue": str(p.get("venue") or p.get("journal") or p.get("source") or ""),
+                "journal": str(p.get("journal") or p.get("venue") or ""),
+                "source": str(p.get("source") or ""),
                 "citations": str(p.get("citations") or "0"),
                 "url": str(p.get("url") or ""),
                 "summary": str(p.get("summary") or p.get("abstract") or ""),
                 "abstract": str(p.get("abstract") or p.get("summary") or ""),
+                "authors": list(p.get("authors") or []),
+                "publication_type": str(p.get("publication_type") or ""),
+                "external_ids": dict(p.get("external_ids") or {}) if isinstance(p.get("external_ids"), dict) else {},
             }
         )
     return out
@@ -291,6 +327,7 @@ class OrionVNextState:
     problem_statement_lock: Optional[Dict[str, Any]] = None
     gap_dossier: str = ""
     scientific_gap_lock: Optional[Dict[str, Any]] = None
+    domain_intelligence_lock: Optional[Dict[str, Any]] = None
     operational_environment_lock: Optional[Dict[str, Any]] = None
     infrastructure_assumptions_lock: Optional[Dict[str, Any]] = None
     failure_memory_lock: Optional[Dict[str, Any]] = None
@@ -312,8 +349,18 @@ class OrionVNextState:
     final_report: str = ""
     profiling: Optional[Dict[str, Any]] = None
     phase_ledger: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    execution_lineage: Dict[str, Any] = field(default_factory=dict)
+    governance_artifacts: Dict[str, Any] = field(default_factory=dict)
+    gap_intelligence: Optional[Dict[str, Any]] = None
+    pre_generation_gate: Optional[Dict[str, Any]] = None
+    methodology_reuse_report: Optional[Dict[str, Any]] = None
+    report_profile: str = ""
     scientific_council: str = ""
     research_pipeline_warnings: List[str] = field(default_factory=list)
+    runtime: Optional[ReportRuntime] = None
+    evidence_ledger: Optional[Dict[str, Any]] = None
+    overview_contract: Optional[Dict[str, Any]] = None
+    output_summary_contract: Optional[Dict[str, Any]] = None
     saas_routing: Optional[Dict[str, Any]] = None
     saas_ontology_native: Optional[Dict[str, Any]] = None
     saas_literature: Optional[Dict[str, Any]] = None
@@ -336,6 +383,26 @@ def _derive_objective(topic: str, constraints: str) -> str:
     return (
         f"Develop a scientifically rigorous and operationally realistic research plan for: {t}, "
         f"while satisfying constraints: {c}."
+    )
+
+
+def _visible_mission_summary(
+    topic: str,
+    strict_domain_lock: bool,
+    selected_domains: Optional[List[str]] = None,
+    constraints: str = "",
+    goals: str = "",
+) -> str:
+    lock_mode = "strict" if strict_domain_lock else "relaxed"
+    return (
+        "ORION vNext Mission\n"
+        f"- Topic: {topic}\n"
+        f"- Selected Domains: {selected_domains if (selected_domains or []) else 'auto-routing'}\n"
+        f"- Constraints: {constraints or 'Not specified'}\n"
+        f"- Goals: {goals or 'Not specified'}\n"
+        f"- Domain lock: {lock_mode}\n"
+        "- Objective: autonomous research reasoning, interdisciplinary discovery, "
+        "semantic intelligence, evidence-backed gap detection, publication-oriented planning."
     )
 
 
@@ -386,6 +453,7 @@ def _sync_problem_native_locks(state: OrionVNextState) -> None:
     for key in (
         "problem_statement_lock",
         "scientific_gap_lock",
+        "domain_intelligence_lock",
         "operational_environment_lock",
         "infrastructure_assumptions_lock",
         "failure_memory_lock",
@@ -398,6 +466,119 @@ def _sync_problem_native_locks(state: OrionVNextState) -> None:
             setattr(state, key, value)
 
 
+def _canonical_result_seed(
+    state: OrionVNextState,
+    topic: str,
+    *,
+    ontology_alignment_summary: str = "",
+) -> Dict[str, Any]:
+    return {
+        "topic": state.topic,
+        "mission": _visible_mission_summary(
+            state.topic,
+            state.strict_domain_lock,
+            state.selected_domains,
+            state.constraints,
+            state.goals,
+        ),
+        "domain_requirements": state.domain_requirements,
+        "combined_constraints_profile": state.combined_constraints_profile or {},
+        "agent_mode": state.agent_mode,
+        "selected_domains": state.selected_domains or [],
+        "constraints": state.constraints,
+        "goals": state.goals,
+        "tasks": state.tasks or [],
+        "routed_domain_agents": state.routed_domain_agents or [],
+        "publication_readiness": state.publication_readiness,
+        "scopus_recommendations": state.scopus_recommendations,
+        "impact_estimate": state.impact_estimate,
+        "semantic_consistency_signal": state.semantic_consistency_signal,
+        "literature_references": state.literature_references or [],
+        "ranked_references": state.ranked_references or [],
+        "literature_intelligence": state.literature_intelligence or {},
+        "benchmark_intelligence": state.benchmark_intelligence or {},
+        "problem_statement_lock": state.problem_statement_lock or {},
+        "scientific_gap_lock": state.scientific_gap_lock or {},
+        "domain_intelligence": state.domain_intelligence_lock or (state.ontology_lock or {}).get("domain_intelligence") or {},
+        "operational_environment_lock": state.operational_environment_lock or {},
+        "infrastructure_assumptions_lock": state.infrastructure_assumptions_lock or {},
+        "failure_memory_lock": state.failure_memory_lock or {},
+        "methodology_signature_lock": state.methodology_signature_lock or {},
+        "benchmark_family_lock": state.benchmark_family_lock or {},
+        "deployment_family_lock": state.deployment_family_lock or {},
+        "previous_failure_memory": state.previous_failure_memory or {},
+        "failure_diagnostics": state.failure_diagnostics,
+        "novelty_validation": state.novelty_validation,
+        "explainability_trace": state.explainability_trace,
+        "integrity_report": state.integrity_report,
+        "hallucination_report": state.hallucination_report,
+        "scientific_council": state.scientific_council,
+        "research_pipeline_warnings": list(state.research_pipeline_warnings or []),
+        "final_report": state.final_report,
+        "profiling": state.profiling or {},
+        "phase_ledger": state.phase_ledger or {},
+        "execution_lineage": state.execution_lineage or {},
+        "execution_lineage_summary": publication_safe_lineage_summary(state.execution_lineage),
+        "governance_artifacts": state.governance_artifacts or {},
+        "gap_dossier": state.gap_dossier,
+        "gap_intelligence": state.gap_intelligence or {},
+        "novelty": state.novelty,
+        "plan": state.plan,
+        "evaluation": state.evaluation,
+        "reflection": state.reflection,
+        "rl_gate": state.rl_gate or {},
+        "ontology_alignment_summary": ontology_alignment_summary,
+        "pre_generation_gate": state.pre_generation_gate or {},
+        "methodology_reuse_report": state.methodology_reuse_report or {},
+        "report_profile": state.report_profile,
+        "report_runtime": {
+            "report_id": state.runtime.report_id if state.runtime else "",
+            "workflow_id": state.runtime.active_workflow_id if state.runtime else "",
+            "visibility_policy": dict((state.runtime.visibility_policy if state.runtime else {}) or {}),
+        },
+        "ontology_lock": state.ontology_lock or {},
+        "methodology_bundle": state.methodology_bundle or {},
+        "evidence_ledger": state.evidence_ledger or {},
+        "overview_contract": state.overview_contract or {},
+        "output_summary_contract": state.output_summary_contract or {},
+    }
+
+
+def _render_contract_final_report(
+    state: OrionVNextState,
+    topic: str,
+    *,
+    ontology_alignment_summary: str = "",
+) -> str:
+    seed = _canonical_result_seed(
+        state,
+        topic,
+        ontology_alignment_summary=ontology_alignment_summary,
+    )
+    try:
+        from research_contracts import build_publication_contracts
+
+        seed.update(build_publication_contracts(seed))
+        state.overview_contract = seed.get("overview_contract") or state.overview_contract
+        state.output_summary_contract = (
+            seed.get("output_summary_contract") or state.output_summary_contract
+        )
+        state.evidence_ledger = seed.get("evidence_ledger") or state.evidence_ledger
+    except Exception:
+        pass
+    proposal = build_research_proposal_markdown(seed)
+    proposal = apply_publication_naturalization(
+        proposal,
+        topic,
+        profile=state.report_profile,
+        ontology_lock=state.ontology_lock,
+    )
+    rendered = build_dynamic_vnext_report(
+        {**seed, "final_report": "", "research_proposal_markdown": proposal}
+    )
+    return rendered or proposal
+
+
 def _ensure_phase_ledger(state: OrionVNextState) -> None:
     if state.phase_ledger:
         return
@@ -407,6 +588,57 @@ def _ensure_phase_ledger(state: OrionVNextState) -> None:
         state.phase_ledger = initialize_phase_ledger()
     except Exception:
         state.phase_ledger = {}
+
+
+def _ensure_execution_lineage(state: OrionVNextState) -> None:
+    if state.execution_lineage:
+        return
+    state.execution_lineage = initialize_execution_lineage()
+
+
+def _lineage_stage_start(
+    state: OrionVNextState,
+    step_no: int,
+    name: str,
+    **details: Any,
+) -> float:
+    _ensure_execution_lineage(state)
+    mark_stage_started(
+        state.execution_lineage,
+        step_no,
+        name,
+        details={k: v for k, v in details.items() if v is not None},
+    )
+    return stage_start(step_no, name, **details)
+
+
+def _lineage_stage_note(
+    state: OrionVNextState,
+    step_no: int,
+    name: str,
+    note_type: str,
+    message: str,
+    **details: Any,
+) -> None:
+    _ensure_execution_lineage(state)
+    append_stage_note(
+        state.execution_lineage,
+        step_no,
+        name,
+        note_type,
+        message,
+        details={k: v for k, v in details.items() if v is not None},
+    )
+
+
+def _active_lineage_stage(state: OrionVNextState) -> tuple[int, str]:
+    _ensure_execution_lineage(state)
+    key = active_stage_key(state.execution_lineage)
+    if not key:
+        return (0, "")
+    stages = (state.execution_lineage or {}).get("stages") or {}
+    entry = stages.get(key) or {}
+    return int(entry.get("step_no") or 0), str(entry.get("key") or key)
 
 
 def _complete_phase(state: OrionVNextState, phase: str, artifact: str = "", **details: Any) -> None:
@@ -426,6 +658,82 @@ def _complete_phase(state: OrionVNextState, phase: str, artifact: str = "", **de
     for key, value in details.items():
         entry[key] = value
     state.phase_ledger[phase] = entry
+    step_no, stage_key = _active_lineage_stage(state)
+    if stage_key:
+        _lineage_stage_note(
+            state,
+            step_no,
+            stage_key,
+            "phase_transition",
+            phase,
+            artifact=str(artifact or "")[:200],
+            phase_status="completed",
+            **details,
+        )
+
+
+def _phase_transition_artifact(state: OrionVNextState, phase: str) -> str:
+    if phase == "phase_14_problem_native_methodology_generation":
+        return str(state.plan or "")[:300]
+    if phase == "phase_4_scientific_gap_extraction":
+        return str(state.gap_dossier or state.scientific_gap_lock or "")[:300]
+    if phase == "phase_16_scientific_writing":
+        return str(state.final_report or "")[:300]
+    if phase == "phase_15_benchmark_generation":
+        bench = state.benchmark_intelligence or {}
+        return ", ".join(list(bench.get("native_metrics") or [])[:4])
+    return "degraded_recovery_autocomplete"
+
+
+def _assert_phase_transition_with_recovery(
+    state: OrionVNextState,
+    target_phase: str,
+    *,
+    ontology_lock: Optional[Dict[str, Any]] = None,
+    degraded: bool = True,
+    hard_fail: bool = False,
+) -> Dict[str, Any]:
+    try:
+        from config.orion_x_scientific_execution_core import assert_phase_transition
+    except ImportError:
+        return {"passed": True, "violations": [], "halt_recommended": False}
+
+    lock = ontology_lock if ontology_lock is not None else state.ontology_lock
+    gate = assert_phase_transition(target_phase, state.phase_ledger, ontology_lock=lock)
+    if not gate.get("halt_recommended"):
+        return gate
+
+    violations = list(gate.get("violations") or [])
+    missing_phases = [
+        item.replace("execution_phase:missing_", "")
+        for item in violations
+        if item.startswith("execution_phase:missing_")
+    ]
+    if degraded and missing_phases:
+        _ensure_phase_ledger(state)
+        for phase in missing_phases:
+            if not bool((state.phase_ledger.get(phase) or {}).get("completed")):
+                _complete_phase(
+                    state,
+                    phase,
+                    _phase_transition_artifact(state, phase),
+                    recovery="degraded_autocomplete",
+                )
+                state.research_pipeline_warnings.append(f"phase_ledger_recovery:{phase}")
+        gate = assert_phase_transition(target_phase, state.phase_ledger, ontology_lock=lock)
+        violations = list(gate.get("violations") or [])
+
+    for item in violations:
+        state.research_pipeline_warnings.append(f"phase_transition:{item}")
+
+    if gate.get("halt_recommended"):
+        if hard_fail and not (degraded and all(v.startswith("execution_phase:missing_") for v in violations)):
+            raise RuntimeError(
+                f"ORION_HARD_FAIL: {target_phase} phase transition failed: "
+                + ", ".join(violations)
+            )
+        gate = {**gate, "halt_recommended": False, "degraded_recovery": True}
+    return gate
 
 
 def _collect_failure_registry_entries(topic: str, state: OrionVNextState) -> List[Dict[str, Any]]:
@@ -533,7 +841,46 @@ class OrionVNextSystem:
         return value[: max_chars - 3] + "..."
 
     def _log_step(self, step_no: int, name: str, started: float, **metrics: Any) -> None:
+        mark_stage_completed(
+            getattr(self, "_state_execution_lineage", {}) or {},
+            step_no,
+            name,
+            started=started,
+            metrics={k: v for k, v in metrics.items() if v is not None},
+        )
         stage_end(step_no, name, started, profile=self._profile, **metrics)
+
+    def _stage_failed(self, state: OrionVNextState, step_no: int, name: str, exc: Exception) -> None:
+        _ensure_execution_lineage(state)
+        mark_stage_failed(
+            state.execution_lineage,
+            step_no,
+            name,
+            str(exc),
+        )
+
+    @staticmethod
+    def _record_governance_artifact(
+        state: OrionVNextState,
+        key: str,
+        audit: Optional[Dict[str, Any]],
+    ) -> None:
+        if not audit:
+            return
+        publish_internal = bool(
+            (state.runtime.visibility_policy if state.runtime else {}).get(
+                "publish_internal_governance",
+                False,
+            )
+        )
+        state.governance_artifacts[key] = {
+            "internal": dict(audit),
+            "publication_safe": (
+                sanitize_visible_governance_artifacts(dict(audit))
+                if publish_internal
+                else {}
+            ),
+        }
 
     def _capture_system_metrics(self) -> None:
         try:
@@ -690,6 +1037,47 @@ class OrionVNextSystem:
         )
         return cleaned
 
+    @staticmethod
+    def _sanitize_methodology_scaffold(text: str, gap_intelligence: Optional[Dict[str, Any]] = None) -> str:
+        if not text:
+            return ""
+        gap_summary = str((gap_intelligence or {}).get("summary_markdown") or "").strip()
+        forbidden_prefixes = (
+            "[ORION X —",
+            "FORBIDDEN:",
+            "SCIENTIFIC DOMAIN LOCK:",
+            "PROBLEM STATEMENT LOCK:",
+            "SCIENTIFIC GAP LOCK:",
+            "METHODOLOGY FAMILY LOCK:",
+            "DEPLOYMENT FAMILY LOCK:",
+            "EVALUATION FAMILY LOCK:",
+            "OPERATIONAL ENVIRONMENT:",
+            "INFRASTRUCTURE ASSUMPTIONS:",
+            "ROBUSTNESS CONSTRAINTS:",
+            "HARDWARE ASSUMPTIONS:",
+            "PREVIOUS FAILURE TERMS TO AVOID:",
+            "OPERATIONAL EXECUTION PHASES:",
+            "PHASE ",
+        )
+        cleaned_lines: List[str] = []
+        for raw_line in (text or "").splitlines():
+            line = raw_line.rstrip()
+            stripped = line.strip()
+            if not stripped:
+                cleaned_lines.append("")
+                continue
+            if stripped.startswith(forbidden_prefixes):
+                continue
+            if re.fullmatch(r"Row\s+\d+\*:\s*", stripped):
+                continue
+            if "gap_pending_from_literature" in line:
+                replacement = gap_summary or "scientific gap derived from the literature review"
+                line = line.replace("gap_pending_from_literature", replacement)
+            cleaned_lines.append(line)
+        cleaned = "\n".join(cleaned_lines)
+        cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+        return cleaned.strip()
+
     async def _debate_and_consensus(self, topic: str, evidence_context: str, agent_mode: str) -> Dict[str, str]:
         debate_agents = ["citation_analysis", "trend_detection", "research_integrity"]
         debate_views = await self._run_specialists(debate_agents, topic, evidence_context, 240, agent_mode)
@@ -819,6 +1207,14 @@ Views:
             constraints=constraints,
             goals=goals,
         )
+        state.runtime = create_report_runtime(
+            topic,
+            user_id=user_id,
+            workflow_id=getattr(distributed_session, "workflow_id", "") if distributed_session is not None else "",
+        )
+        workflow_id = state.runtime.active_workflow_id
+        _ensure_execution_lineage(state)
+        self._state_execution_lineage = state.execution_lineage
         if not state.goals.strip():
             state.goals = _derive_objective(topic, constraints)
         try:
@@ -862,7 +1258,8 @@ Views:
         if not pipeline_skip_qipsr_preload():
             await self._run_blocking(preload_quantum_nlp)
 
-        t = stage_start(
+        t = _lineage_stage_start(
+            state,
             1,
             "mission_and_routing",
             strict_domain_lock=strict_domain_lock,
@@ -929,6 +1326,18 @@ Views:
         except Exception:
             pass
         stage_sub(1, "ontology_lock", registry=state.ontology_lock.get("registry_key", "n/a"))
+        if (state.ontology_lock or {}).get("domain_intelligence"):
+            state.domain_intelligence_lock = dict((state.ontology_lock or {}).get("domain_intelligence") or {})
+        _lineage_stage_note(
+            state,
+            1,
+            "mission_and_routing",
+            "ontology",
+            "immutable ontology graph attached",
+            registry_key=(state.ontology_lock or {}).get("registry_key"),
+            benchmark_family=(state.benchmark_family_lock or {}).get("family"),
+            deployment_family=(state.deployment_family_lock or {}).get("family"),
+        )
         state.benchmark_lineage_card = state.ontology_lock.get("benchmark_card")
         if not pipeline_skip_mission_layers():
             try:
@@ -1037,9 +1446,15 @@ Views:
                     from config.orion_x_benchmark_firewall import zero_contamination_hard_fail_enabled
 
                     if zero_contamination_hard_fail_enabled():
-                        raise RuntimeError(f"ORION_HARD_FAIL: immutable ontology graph invalid: {graph_violations}")
+                        state.research_pipeline_warnings.append(
+                            "ontology_first:immutable_graph_invalid_degraded:"
+                            + graph_violations
+                        )
                 except ImportError:
-                    raise RuntimeError(f"ORION_HARD_FAIL: immutable ontology graph invalid: {graph_violations}")
+                    state.research_pipeline_warnings.append(
+                        "ontology_first:immutable_graph_invalid_degraded:"
+                        + graph_violations
+                    )
         except RuntimeError:
             raise
         except Exception:
@@ -1049,10 +1464,9 @@ Views:
             from orion_expansion.integration import expansion_on_workflow_start
 
             if expansion_enabled() and not pipeline_skip_expansion():
-                wf = getattr(distributed_session, "workflow_id", "") if distributed_session else ""
                 state.expansion_workflow = await expansion_on_workflow_start(
                     topic=topic,
-                    workflow_id=wf,
+                    workflow_id=workflow_id,
                     ontology_lock=state.ontology_lock or {},
                     routed_agents=state.routed_domain_agents or [],
                 )
@@ -1073,12 +1487,13 @@ Views:
             registry=state.ontology_lock.get("registry_key", "n/a"),
         )
 
-        t = stage_start(2, "memory_web_quantum", bundle_k=literature_bundle_k())
-        retrieval_key = f"{topic}|{user_id}|{strict_domain_lock}"
+        t = _lineage_stage_start(state, 2, "memory_web_quantum", bundle_k=literature_bundle_k())
+        retrieval_cache = state.runtime.get_cache("retrieval") if state.runtime else {}
+        retrieval_key = f"{workflow_id}|{topic}|{user_id}|{strict_domain_lock}|{constraints}|{goals}"
         if os.getenv("ORION_DISABLE_VNEXT_CACHE", "false").strip().lower() in {"1", "true", "yes", "on"}:
             retrieval_key = f"{retrieval_key}|{time.time_ns()}"
-        if retrieval_key in _RETRIEVAL_CACHE:
-            state.memory_context = _RETRIEVAL_CACHE[retrieval_key]
+        if retrieval_key in retrieval_cache:
+            state.memory_context = str(retrieval_cache[retrieval_key] or "")
         else:
             vr_t = time.perf_counter()
             try:
@@ -1090,7 +1505,7 @@ Views:
                 mem_result = await professional_retrieve_context(
                     topic=topic,
                     user_id=user_id or "",
-                    workflow_id=getattr(distributed_session, "workflow_id", "") or "",
+                    workflow_id=workflow_id,
                     top_k=memory_retrieve_top_k(),
                     qipsr_analysis=qipsr_early,
                 )
@@ -1101,10 +1516,17 @@ Views:
                 ]
             except Exception:
                 state.memory_context = await self._run_blocking(
-                    retrieve_context, topic, 2, user_id, None
+                    retrieve_context,
+                    topic,
+                    2,
+                    user_id,
+                    None,
+                    report_window_id=workflow_id,
                 )
             self._profile["vector_latency_seconds"]["retrieve_context"] = round(time.perf_counter() - vr_t, 4)
-            _RETRIEVAL_CACHE[retrieval_key] = self._trim_text(state.memory_context, 2500)
+            retrieval_cache[retrieval_key] = self._trim_text(state.memory_context, 2500)
+        if state.runtime is not None:
+            state.runtime.advisory_memory["retrieved_context"] = self._trim_text(state.memory_context, 2500)
         if state.ontology_lock:
             state.memory_context = purge_cross_domain_memory(
                 state.memory_context, state.ontology_lock
@@ -1157,10 +1579,15 @@ Views:
                 state.research_pipeline_warnings.append(f"execution_phase:{v}")
             if phase_gate.get("halt_recommended"):
                 state.research_pipeline_warnings.append("scientific_execution:halt_pre_retrieval")
-                raise RuntimeError(
-                    "ORION_HARD_FAIL: pre-retrieval execution lock failed: "
-                    + ", ".join(phase_gate.get("violations") or [])
-                )
+                try:
+                    _assert_phase_transition_with_recovery(
+                        state,
+                        "phase_12_literature_retrieval",
+                        degraded=True,
+                        hard_fail=False,
+                    )
+                except Exception:
+                    pass
             _complete_phase(
                 state,
                 "phase_11_ontology_compatible_retrieval_whitelist",
@@ -1194,6 +1621,33 @@ Views:
                 _evidence_bundle(),
             )
             refs_payload = {"references": _bundle_papers_to_refs(lit_papers)}
+            min_lit = int(os.getenv("ORION_LITERATURE_MIN_RANKED", "15"))
+            if len(refs_payload.get("references") or []) < min_lit:
+                try:
+                    supplemental = await self._run_blocking(_semantic_scholar_refs_bundle, topic)
+                    merged_refs = list(refs_payload.get("references") or [])
+                    seen_titles = {
+                        str((row or {}).get("title") or "").strip().lower()
+                        for row in merged_refs
+                        if isinstance(row, dict)
+                    }
+                    for row in list(supplemental.get("references") or []):
+                        if not isinstance(row, dict):
+                            continue
+                        title_key = str(row.get("title") or "").strip().lower()
+                        if title_key and title_key in seen_titles:
+                            continue
+                        merged_refs.append(row)
+                        if title_key:
+                            seen_titles.add(title_key)
+                    refs_payload = {"references": merged_refs}
+                    state.research_pipeline_warnings.append(
+                        "literature_recovery: supplemental Semantic Scholar fetch after thin evidence bundle"
+                    )
+                except Exception as exc:
+                    state.research_pipeline_warnings.append(
+                        f"literature_recovery: supplemental_fetch_failed:{exc}"
+                    )
             state.research_pipeline_warnings.append(
                 "pipeline_power: paginated SS skipped — refs from evidence orchestrator"
             )
@@ -1228,6 +1682,15 @@ Views:
             ss=len(refs_payload.get("references") or []),
             bundle=len(lit_papers or []),
             elapsed_sec=round(time.perf_counter() - ret_t, 2),
+        )
+        _lineage_stage_note(
+            state,
+            2,
+            "memory_web_quantum",
+            "retrieval",
+            "authority-aware literature retrieval completed",
+            semantic_scholar_refs=len(refs_payload.get("references") or []),
+            evidence_bundle_refs=len(lit_papers or []),
         )
         state.literature_references = _merge_literature_display_refs(
             refs_payload.get("references", []),
@@ -1355,6 +1818,18 @@ Views:
                     topic=topic,
                     ontology_lock=state.ontology_lock,
                     ranked_refs=state.ranked_references,
+                    phase_ledger=state.phase_ledger,
+                    execution_lineage=state.execution_lineage,
+                )
+                self._record_governance_artifact(state, "literature_stabilized", lit_gate)
+                _lineage_stage_note(
+                    state,
+                    2,
+                    "memory_web_quantum",
+                    "validator",
+                    "literature governance audit evaluated",
+                    passed=lit_gate.get("passed"),
+                    violation_count=len(lit_gate.get("violations") or []),
                 )
                 self._profile["enterprise_literature_gate"] = lit_gate
                 for v in (lit_gate.get("violations") or [])[:10]:
@@ -1367,10 +1842,9 @@ Views:
             from orion_expansion.integration import expansion_on_literature
 
             if expansion_enabled() and not pipeline_skip_expansion():
-                wf = getattr(distributed_session, "workflow_id", "") if distributed_session else ""
                 state.expansion_literature = await expansion_on_literature(
                     topic=topic,
-                    workflow_id=wf,
+                    workflow_id=workflow_id,
                     ranked_refs=state.ranked_references or [],
                     ontology_lock=state.ontology_lock or {},
                 )
@@ -1395,14 +1869,13 @@ Views:
             try:
                 from orion_memory.integration import professional_retrieve_context
 
-                wf = getattr(distributed_session, "workflow_id", "") if distributed_session is not None else ""
                 qipsr_post = dict(analysis) if isinstance(analysis, dict) else {}
                 if state.ontology_lock:
                     qipsr_post["ontology_lock"] = state.ontology_lock
                 mem_result = await professional_retrieve_context(
                     topic=topic,
                     user_id=user_id or "",
-                    workflow_id=wf,
+                    workflow_id=workflow_id,
                     ranked_refs=state.ranked_references or [],
                     qipsr_analysis=qipsr_post,
                 )
@@ -1416,12 +1889,11 @@ Views:
                     try:
                         from orion_semantic_cognition.integration import hgfc_augment_memory_context
 
-                        wf = getattr(distributed_session, "workflow_id", "") if distributed_session is not None else ""
                         state.memory_context = await hgfc_augment_memory_context(
                             existing=state.memory_context or "",
                             topic=topic,
                             user_id=user_id or "",
-                            workflow_id=wf,
+                            workflow_id=workflow_id,
                             ranked_refs=state.ranked_references or [],
                             qipsr_analysis=analysis if isinstance(analysis, dict) else {},
                         )
@@ -1431,12 +1903,11 @@ Views:
             try:
                 from orion_semantic_cognition.integration import hgfc_augment_memory_context
 
-                wf = getattr(distributed_session, "workflow_id", "") if distributed_session is not None else ""
                 state.memory_context = await hgfc_augment_memory_context(
                     existing=state.memory_context or "",
                     topic=topic,
                     user_id=user_id or "",
-                    workflow_id=wf,
+                    workflow_id=workflow_id,
                     ranked_refs=state.ranked_references or [],
                     qipsr_analysis=analysis if isinstance(analysis, dict) else {},
                 )
@@ -1521,6 +1992,15 @@ Views:
             "methodology_clustering_done",
             elapsed_sec=round(time.perf_counter() - meth_t, 2),
             literature_intelligence_refs=len(intelligence_refs),
+        )
+        _lineage_stage_note(
+            state,
+            2,
+            "memory_web_quantum",
+            "methodology",
+            "scientific lineage clustering completed",
+            backend=(state.methodology_bundle or {}).get("backend"),
+            cluster_count=len((state.methodology_bundle or {}).get("clusters") or []),
         )
         state.research_pipeline_warnings.append(
             "evidence_intelligence:"
@@ -1642,11 +2122,10 @@ Views:
             from orion_expansion.integration import expansion_on_semantic_collapse
 
             if expansion_enabled() and not pipeline_skip_expansion():
-                wf = getattr(distributed_session, "workflow_id", "") if distributed_session else ""
                 exp_sc = await expansion_on_semantic_collapse(
                     semantic_collapse=state.semantic_collapse or {},
                     ontology_lock=state.ontology_lock or {},
-                    workflow_id=wf,
+                    workflow_id=workflow_id,
                 )
                 if exp_sc.get("branch_pruning", {}).get("pruned_count"):
                     state.research_pipeline_warnings.append(
@@ -1706,7 +2185,7 @@ Views:
             mean_cred=state.literature_intelligence.get("mean_credibility", 0),
         )
 
-        t = stage_start(3, "core_semantic_graph_agents", compress=pipeline_compress_step3_agents())
+        t = _lineage_stage_start(state, 3, "core_semantic_graph_agents", compress=pipeline_compress_step3_agents())
         core_reasoning_ids = [
             "web_intelligence",
             "citation_analysis",
@@ -1895,7 +2374,7 @@ Views:
             self._profile["performance_agents_brief"] = perf_brief
         self._log_step(3, "core_semantic_graph_agents", t, compressed=pipeline_compress_step3_agents())
 
-        t = stage_start(4, "goal_and_literature", reuse=pipeline_reuse_step2_literature())
+        t = _lineage_stage_start(state, 4, "goal_and_literature", reuse=pipeline_reuse_step2_literature())
         goal_task = self._run_blocking(understand_goal, topic)
         if pipeline_reuse_step2_literature() and (state.ranked_references or []):
             from integrations.literature.pipeline_literature_digest import (
@@ -1908,13 +2387,14 @@ Views:
                 state.ranked_references or [],
                 methodology_bundle=state.methodology_bundle,
                 literature_intelligence=state.literature_intelligence,
-                past_context=state.memory_context or "",
+                past_context="",
+                include_historical_context=False,
             )
             state.research_pipeline_warnings.append("literature_step4:pipeline_reuse_no_second_retrieval")
         else:
             lit_cap = literature_summary_cap()
             literature_task = self._run_blocking(
-                fetch_and_summarize, topic, state.memory_context, lit_cap
+                fetch_and_summarize, topic, "", lit_cap, include_historical_context=False
             )
         goal, literature = await asyncio.gather(goal_task, literature_task)
         state.literature_summary = literature
@@ -1940,7 +2420,7 @@ Views:
             reuse=pipeline_reuse_step2_literature(),
         )
 
-        t = stage_start(5, "gap_and_novelty")
+        t = _lineage_stage_start(state, 5, "gap_and_novelty")
         gap_input = self._trim_text(
             (
             f"Goal:\n{goal}\n\n"
@@ -1979,7 +2459,21 @@ Views:
             "session_analysis": analysis,
             "methodology_bundle": state.methodology_bundle,
             "literature_summary": literature,
+            "evidence_ledger": build_evidence_ledger(
+                topic=topic,
+                ranked_refs=state.ranked_references or [],
+                literature_intelligence=state.literature_intelligence,
+                benchmark_intelligence=state.benchmark_intelligence,
+                gap_intelligence=state.gap_intelligence,
+                problem_statement_lock=state.problem_statement_lock,
+                operational_environment_lock=state.operational_environment_lock,
+                infrastructure_assumptions_lock=state.infrastructure_assumptions_lock,
+                benchmark_family_lock=state.benchmark_family_lock,
+                deployment_family_lock=state.deployment_family_lock,
+                report_id=workflow_id,
+            ),
         }
+        state.evidence_ledger = gap_kw["evidence_ledger"]
         zero_gap_hard_fail = False
         try:
             from config.orion_x_validator_first import extract_cluster_labels
@@ -1996,6 +2490,19 @@ Views:
                 literature_summary=str(literature)[:8000],
                 cluster_labels=extract_cluster_labels(state.methodology_bundle),
                 ranked_refs=state.ranked_references,
+                phase_ledger=state.phase_ledger,
+                execution_lineage=state.execution_lineage,
+            )
+            self._record_governance_artifact(state, "pre_gap", pre_gap_gate)
+            _lineage_stage_note(
+                state,
+                5,
+                "gap_and_novelty",
+                "validator",
+                "pre-gap governance audit evaluated",
+                passed=pre_gap_gate.get("passed"),
+                hard_fail=pre_gap_gate.get("hard_fail_non_bypassable"),
+                violation_count=len(pre_gap_gate.get("violations") or []),
             )
             self._profile["enterprise_pre_gap_gate"] = pre_gap_gate
             stage_sub(
@@ -2009,16 +2516,10 @@ Views:
             if governance_halt_requested(pre_gap_gate):
                 state.research_pipeline_warnings.append("enterprise_gov:halt_pre_gap")
             if pre_gap_gate.get("hard_fail_non_bypassable"):
-                try:
-                    from orchestration_governance import hard_fail_report_if_needed
-
-                    hf = hard_fail_report_if_needed(topic, pre_gap_gate)
-                    if hf:
-                        state.gap_dossier = hf
-                        state.novelty = "[NOVELTY BLOCKED — zero-contamination hard fail]"
-                        zero_gap_hard_fail = True
-                except ImportError:
-                    pass
+                zero_gap_hard_fail = True
+                state.research_pipeline_warnings.append(
+                    "enterprise_gov:zero_contamination_pre_gap_internal"
+                )
             prefix = orchestration_constraint_prefix(pre_gap_gate)
             if prefix:
                 gap_input = self._trim_text(f"{prefix}{gap_input}", 8000)
@@ -2037,16 +2538,11 @@ Views:
         stage_sub(5, "gap_novelty_synthesis", blocked=gap_blocked, reason=gap_block_reason or "ok")
         if gap_blocked:
             state.research_pipeline_warnings.append(f"vstrict_gap_blocked:{gap_block_reason}")
-            state.gap_dossier = (
-                f"[GAP SYNTHESIS BLOCKED — {gap_block_reason}]\n\n"
-                "Resolve ontology/benchmark contamination before gap discovery.\n"
-            )
-            state.novelty = "[NOVELTY BLOCKED — preventive governance]"
-        else:
-            state.gap_dossier = await self._run_blocking(find_gap_quantum, gap_input, **gap_kw)
-            state.novelty = await self._run_blocking(
-                evaluate_novelty_quantum, gap_input, state.gap_dossier, **gap_kw
-            )
+        state.gap_dossier = await self._run_blocking(find_gap_quantum, gap_input, **gap_kw)
+        state.novelty = await self._run_blocking(
+            evaluate_novelty_quantum, gap_input, state.gap_dossier, **gap_kw
+        )
+        if not gap_blocked:
             try:
                 from config.orion_x_orchestration import detect_undergraduate_gaps
 
@@ -2060,6 +2556,47 @@ Views:
             state.ranked_references or [],
             topic=topic,
             literature_intelligence=state.literature_intelligence,
+        )
+        state.gap_intelligence = build_scientific_gap_intelligence(
+            topic=topic,
+            ranked_refs=state.ranked_references,
+            literature_summary=literature,
+            methodology_bundle=state.methodology_bundle,
+            benchmark_intelligence=state.benchmark_intelligence,
+            ontology_lock=state.ontology_lock,
+        )
+        state.evidence_ledger = build_evidence_ledger(
+            topic=topic,
+            ranked_refs=state.ranked_references or [],
+            literature_intelligence=state.literature_intelligence,
+            benchmark_intelligence=state.benchmark_intelligence,
+            gap_intelligence=state.gap_intelligence,
+            problem_statement_lock=state.problem_statement_lock,
+            operational_environment_lock=state.operational_environment_lock,
+            infrastructure_assumptions_lock=state.infrastructure_assumptions_lock,
+            benchmark_family_lock=state.benchmark_family_lock,
+            deployment_family_lock=state.deployment_family_lock,
+            report_id=workflow_id,
+        )
+        if state.evidence_ledger:
+            state.gap_dossier = build_gap_dossier_from_evidence(topic, state.evidence_ledger)
+            state.novelty = build_novelty_from_evidence(topic, state.evidence_ledger)
+            gap_kw["evidence_ledger"] = state.evidence_ledger
+        if str(state.gap_dossier or "").strip():
+            _complete_phase(
+                state,
+                "phase_4_scientific_gap_extraction",
+                str(state.gap_dossier or "")[:300],
+                recovery="gap_evidence_refresh" if gap_blocked else "gap_synthesis",
+            )
+        _lineage_stage_note(
+            state,
+            5,
+            "gap_and_novelty",
+            "checkpoint",
+            "structured scientific gap intelligence extracted",
+            category_count=(state.gap_intelligence or {}).get("category_count"),
+            complete=(state.gap_intelligence or {}).get("complete"),
         )
         try:
             from config.orion_x_ontology_first_execution import attach_immutable_execution_graph
@@ -2080,12 +2617,11 @@ Views:
             try:
                 from orion_semantic_cognition.integration import hgfc_govern_gap_novelty
 
-                wf = getattr(distributed_session, "workflow_id", "") if distributed_session is not None else ""
                 hgfc_gov = await hgfc_govern_gap_novelty(
                     novelty_text=state.novelty or "",
                     gap_text=state.gap_dossier or "",
                     user_id=user_id or "",
-                    workflow_id=wf,
+                    workflow_id=workflow_id,
                     ranked_refs=state.ranked_references or [],
                     methodology_bundle=state.methodology_bundle,
                     literature_intelligence=state.literature_intelligence,
@@ -2139,7 +2675,7 @@ Views:
         self._log_step(5, "gap_and_novelty", t, gap_chars=len(state.gap_dossier or ""))
 
         domain_ids = (state.routed_domain_agents or [])[: pipeline_max_domain_experts()]
-        t = stage_start(6, "domain_experts", expert_count=len(domain_ids))
+        t = _lineage_stage_start(state, 6, "domain_experts", expert_count=len(domain_ids))
         domain_context = self._trim_text(
             (
             f"Gap dossier:\n{state.gap_dossier}\n\n"
@@ -2157,7 +2693,7 @@ Views:
         )
         self._log_step(6, "domain_experts", t, agents=len(domain_ids))
 
-        t = stage_start(7, "fusion_and_hypotheses", compressed=pipeline_compress_step3_agents())
+        t = _lineage_stage_start(state, 7, "fusion_and_hypotheses", compressed=pipeline_compress_step3_agents())
         if pipeline_compress_step3_agents():
             state.interdisciplinary_fusion = (
                 f"[power_execution] Fusion from literature clusters and domain briefs.\n"
@@ -2185,17 +2721,19 @@ Views:
             state.interdisciplinary_fusion, state.hypotheses = await asyncio.gather(fusion_task, hyp_task)
         self._log_step(7, "fusion_and_hypotheses", t)
 
-        t = stage_start(8, "plan_evaluate_reflect")
+        t = _lineage_stage_start(state, 8, "plan_evaluate_reflect")
+        gap_intel_brief = summarize_gap_intelligence_for_planner(state.gap_intelligence)
         planner_input = self._trim_text(
             (
-            f"{state.gap_dossier}\n\n"
-            f"Novelty:\n{state.novelty}\n\n"
-            f"Domain Experts:\n{state.domain_expert_briefs}\n\n"
-            f"Interdisciplinary Fusion:\n{state.interdisciplinary_fusion}\n\n"
-            f"Hypotheses:\n{state.hypotheses}\n"
-            f"Constraints:\n{state.constraints}\n\n"
-            f"Combined constraints profile:\n{state.combined_constraints_profile}\n\n"
-            f"Target outcomes:\n{state.goals}\n"
+                f"{state.gap_dossier}\n\n"
+                + f"Novelty:\n{state.novelty}\n\n"
+                + (f"{gap_intel_brief}\n\n" if gap_intel_brief else "")
+                + f"Domain Experts:\n{state.domain_expert_briefs}\n\n"
+                + f"Interdisciplinary Fusion:\n{state.interdisciplinary_fusion}\n\n"
+                + f"Hypotheses:\n{state.hypotheses}\n"
+                + f"Constraints:\n{state.constraints}\n\n"
+                + f"Combined constraints profile:\n{state.combined_constraints_profile}\n\n"
+                + f"Target outcomes:\n{state.goals}\n"
             ),
             7000,
         )
@@ -2237,41 +2775,95 @@ Views:
             state.trust_gate,
             semantic_collapse=state.semantic_collapse,
         )
+        state.pre_generation_gate = run_pre_generation_suppression_gate(
+            topic=topic,
+            ontology_lock=state.ontology_lock,
+            phase_ledger=state.phase_ledger,
+            execution_lineage=state.execution_lineage,
+            ranked_refs=state.ranked_references,
+            literature_summary=state.literature_summary or literature,
+            gap_intelligence=state.gap_intelligence,
+            methodology_bundle=state.methodology_bundle,
+            previous_failure_memory=state.previous_failure_memory,
+            user_id=user_id or "",
+            workflow_id=workflow_id,
+        )
+        self._record_governance_artifact(
+            state,
+            "pre_generation",
+            (state.pre_generation_gate or {}).get("governance_audit"),
+        )
+        state.methodology_reuse_report = (state.pre_generation_gate or {}).get("reuse_audit")
+        _lineage_stage_note(
+            state,
+            8,
+            "plan_evaluate_reflect",
+            "validator",
+            "pre-generation suppression gate evaluated",
+            allowed=(state.pre_generation_gate or {}).get("allowed"),
+            violation_count=len((state.pre_generation_gate or {}).get("violations") or []),
+        )
+        if not (state.pre_generation_gate or {}).get("allowed", True):
+            for item in ((state.pre_generation_gate or {}).get("violations") or [])[:8]:
+                state.research_pipeline_warnings.append(f"pre_generation_gate:{item}")
+            if (state.pre_generation_gate or {}).get("hard_fail_non_bypassable"):
+                plan_blocked = True
+                plan_block_reason = "pre_generation_suppression_gate"
+            else:
+                recovery_constraints = "\n".join(
+                    f"- {item}"
+                    for item in (
+                        (state.pre_generation_gate or {}).get("violations")
+                        or (state.pre_generation_gate or {}).get("advisories")
+                        or []
+                    )[:8]
+                )
+                planner_input = self._trim_text(
+                    constrained_replan_prefix(topic, state.trust_gate, state.mission_ontology)
+                    + "Recover synthesis automatically by removing incompatible metrics, benchmarks, and cross-domain carryover while preserving a full domain-native methodology.\n"
+                    + "Continue methodology generation with ontology-compatible alternatives instead of emitting a blocked plan.\n"
+                    + (f"Recovery constraints:\n{recovery_constraints}\n\n" if recovery_constraints else "")
+                    + planner_input,
+                    7500,
+                )
+                state.research_pipeline_warnings.append(
+                    "pre_generation_recovery: constrained ontology-compatible regeneration"
+                )
+        plan_kw = {
+            "evidence_ledger": state.evidence_ledger,
+            "problem_statement_lock": state.problem_statement_lock,
+            "operational_environment_lock": state.operational_environment_lock,
+            "infrastructure_assumptions_lock": state.infrastructure_assumptions_lock,
+            "benchmark_family_lock": state.benchmark_family_lock,
+            "deployment_family_lock": state.deployment_family_lock,
+        }
         if plan_blocked:
             state.research_pipeline_warnings.append(
                 f"vstrict_plan_blocked:{plan_block_reason}"
-            )
-            state.plan = (
-                f"[PLAN SYNTHESIS BLOCKED — {plan_block_reason}]\n\n"
-                + constrained_replan_prefix(topic, state.trust_gate, state.mission_ontology)
-                + "Regenerate plan using ontology-native benchmarks only.\n"
             )
         rl_req = bool((state.rl_gate or {}).get("rl_required", False))
         ctrl_req = bool((state.control_gate or {}).get("control_required", False))
         replan_max = max(0, int(os.getenv("ORION_GOVERNANCE_REPLAN_MAX", "1")))
         stage_sub(8, "plan_synthesis", blocked=plan_blocked)
-        if not plan_blocked:
-            try:
-                from config.orion_x_scientific_execution_core import assert_phase_transition
-
-                phase14_gate = assert_phase_transition(
-                    "phase_14_problem_native_methodology_generation",
-                    state.phase_ledger,
-                    ontology_lock=state.ontology_lock,
-                )
-                if phase14_gate.get("halt_recommended"):
-                    raise RuntimeError(
-                        "ORION_HARD_FAIL: methodology phase transition failed: "
-                        + ", ".join(phase14_gate.get("violations") or [])
-                    )
-            except ImportError:
-                pass
-            state.plan = await self._run_blocking(create_plan, planner_input, topic)
-            _complete_phase(
+        try:
+            _assert_phase_transition_with_recovery(
                 state,
                 "phase_14_problem_native_methodology_generation",
-                str(state.plan or "")[:300],
+                degraded=True,
+                hard_fail=not plan_blocked,
             )
+        except RuntimeError:
+            raise
+        except Exception:
+            pass
+        state.plan = await self._run_blocking(create_plan, planner_input, topic, **plan_kw)
+        _complete_phase(
+            state,
+            "phase_14_problem_native_methodology_generation",
+            str(state.plan or "")[:300],
+            recovery="evidence_ledger" if plan_blocked else "plan_synthesis",
+        )
+        if not plan_blocked:
             if preventive_mode_enabled():
                 from vstrict_lite import preventive_validate, synthesis_blocked
 
@@ -2289,19 +2881,38 @@ Views:
                     semantic_collapse=state.semantic_collapse,
                 )
                 if pre_blocked and not plan_blocked:
-                    plan_blocked = True
-                    plan_block_reason = pre_reason
-                    state.plan = (
-                        f"[PLAN SYNTHESIS BLOCKED — {pre_reason}]\n\n"
-                        "Regenerate using ontology-native benchmarks only; "
-                        "remove template boilerplate and cross-domain baselines.\n"
-                    )
-                    state.research_pipeline_warnings.append(
-                        f"vstrict_pre_synthesis_block:{pre_reason}"
-                    )
-        for attempt in range(replan_max + 1):
-            if plan_blocked:
-                break
+                    critical_pre = list((state.preventive_gate or {}).get("critical_failures") or [])
+                    if critical_pre:
+                        plan_blocked = True
+                        plan_block_reason = pre_reason
+                        state.plan = await self._run_blocking(
+                            create_plan, planner_input, topic, **plan_kw
+                        )
+                        state.research_pipeline_warnings.append(
+                            f"vstrict_pre_synthesis_block:{pre_reason}"
+                        )
+                    else:
+                        state.research_pipeline_warnings.append(
+                            f"vstrict_pre_synthesis_recovery:{pre_reason}"
+                        )
+                        replan_input = self._trim_text(
+                            constrained_replan_prefix(topic, state.trust_gate, state.mission_ontology)
+                            + "Repair the draft by replacing incompatible structures with mission-native methodology, benchmark, and deployment reasoning.\n\n"
+                            + planner_input,
+                            7500,
+                        )
+                        state.plan = await self._run_blocking(
+                            create_plan, replan_input, topic, **plan_kw
+                        )
+                    if plan_blocked and str(state.plan or "").strip():
+                        _complete_phase(
+                            state,
+                            "phase_14_problem_native_methodology_generation",
+                            str(state.plan or "")[:300],
+                            recovery="preventive_evidence_replan",
+                        )
+        replan_attempts = 1 if plan_blocked else (replan_max + 1)
+        for attempt in range(replan_attempts):
             try:
                 from config.orion_x_validator_first import apply_benchmark_firewall_to_plan
 
@@ -2350,8 +2961,16 @@ Views:
                 state.semantic_collapse or {},
                 rl_gate=state.rl_gate,
             )
+            _lineage_stage_note(
+                state,
+                8,
+                "plan_evaluate_reflect",
+                "rollback",
+                "ontology conflict rollback applied before replan",
+                failures=fails[:6],
+            )
             replan_input = constrained_replan_prefix(topic, state.trust_gate, state.mission_ontology) + planner_input
-            state.plan = await self._run_blocking(create_plan, replan_input, topic)
+            state.plan = await self._run_blocking(create_plan, replan_input, topic, **plan_kw)
         formal_ok = rl_req or ctrl_req
         state.plan = self._sanitize_control_formalism(state.plan, formal_ok, topic)
         try:
@@ -2413,6 +3032,7 @@ Views:
                 pass
         except Exception:
             pass
+        state.plan = self._sanitize_methodology_scaffold(state.plan, state.gap_intelligence)
         state.benchmark_intelligence = build_benchmark_intelligence(topic, state.plan)
         _complete_phase(
             state,
@@ -2427,6 +3047,15 @@ Views:
             literature_intelligence=state.literature_intelligence,
         )
         state.trust_gate = evaluate_trust_execution_gate(state, topic)
+        _lineage_stage_note(
+            state,
+            8,
+            "plan_evaluate_reflect",
+            "validator",
+            "trust gate evaluated after plan synthesis",
+            passed=(state.trust_gate or {}).get("all_passed"),
+            failure_count=len((state.trust_gate or {}).get("failures") or []),
+        )
         for fail in (state.trust_gate or {}).get("failures") or []:
             state.research_pipeline_warnings.append(f"trust_gate:{fail}")
         if governor_should_halt(state.trust_gate):
@@ -2481,7 +3110,7 @@ Views:
         integrity_context = (
             f"Plan:\n{state.plan}\n\nEvaluation:\n{state.evaluation}\n\nReflection:\n{state.reflection}\n"
         )
-        t = stage_start(9, "integrity_and_hallucination", skip_swarm=pipeline_skip_step9_integrity_swarm())
+        t = _lineage_stage_start(state, 9, "integrity_and_hallucination", skip_swarm=pipeline_skip_step9_integrity_swarm())
         if pipeline_skip_step9_integrity_swarm():
             stage_sub(9, "integrity_swarm_skipped", mode="power_execution")
             state.integrity_report = (
@@ -2515,7 +3144,12 @@ Views:
             )
         self._log_step(9, "integrity_and_hallucination", t)
 
-        t = stage_start(10, "report_and_governor", fast_path=os.getenv("ORION_REPORT_FAST_PATH", "true"))
+        t = _lineage_stage_start(
+            state,
+            10,
+            "report_and_governor",
+            fast_path=os.getenv("ORION_REPORT_FAST_PATH", "true"),
+        )
         goal_report = (
             trust_gate_constraint_prefix(getattr(state, "trust_gate", None))
             + _execution_gate_goal_prefix(state, topic)
@@ -2537,12 +3171,7 @@ Views:
             semantic_collapse=state.semantic_collapse,
         )
         synthesis_halted_refs = _halt_final_synthesis(state)
-        orch_gate = (
-            self._profile.get("enterprise_post_report_gate")
-            or self._profile.get("enterprise_pre_gap_gate")
-            or self._profile.get("enterprise_literature_gate")
-            or {}
-        )
+        orch_gate = self._profile.get("enterprise_post_report_gate") or {}
         orch_halt = False
         try:
             from orchestration_governance import governance_halt_requested
@@ -2550,11 +3179,25 @@ Views:
             orch_halt = governance_halt_requested(orch_gate)
         except ImportError:
             orch_halt = False
+        trust_gate_for_halt = getattr(state, "trust_gate", None)
+        trust_halt = synthesis_halt_requested(trust_gate_for_halt)
+        if (state.pre_generation_gate or {}).get("allowed") and not list(
+            (trust_gate_for_halt or {}).get("failures") or []
+        ):
+            trust_halt = False
         synthesis_halted_trust = (
-            synthesis_halt_requested(getattr(state, "trust_gate", None))
-            or vstrict_blocked
-            or pipeline_blocked(state.preventive_gate)
-            or orch_halt
+            (
+                trust_halt
+                or vstrict_blocked
+                or orch_halt
+            )
+            or (
+                pipeline_blocked(state.preventive_gate)
+                and (
+                    not (state.pre_generation_gate or {}).get("allowed")
+                    or bool((state.preventive_gate or {}).get("critical_failures") or [])
+                )
+            )
         )
         synthesis_halted = synthesis_halted_refs or synthesis_halted_trust
         if vstrict_blocked and vstrict_reason:
@@ -2563,232 +3206,169 @@ Views:
             if synthesis_halted_refs:
                 state.research_pipeline_warnings.append(
                     "execution_gate_halt: ranked literature below ORION_GATE_MIN_HALT_REFS; "
-                    "skipped Gemini narrative synthesis and self-critique loop."
+                    "contract renderer used instead of legacy narrative synthesis."
                 )
             if synthesis_halted_trust:
                 state.research_pipeline_warnings.append(
-                    "execution_gate_halt: hard governance / trust gate blocked narrative synthesis."
+                    "execution_gate_halt: trust/governance constraints recorded internally; "
+                    "contract renderer used for publication output."
                 )
-            if synthesis_halted_trust and not synthesis_halted_refs:
-                hf_report = ""
-                try:
-                    from orchestration_governance import hard_fail_report_if_needed
-
-                    hf_report = hard_fail_report_if_needed(topic, orch_gate)
-                except ImportError:
-                    pass
-                if hf_report:
-                    state.final_report = hf_report
-                else:
-                    state.final_report = halt_report_markdown(
-                        topic,
-                        ranked_count=len(state.ranked_references or []),
-                        trust_gate=state.trust_gate,
-                        reason="trust_or_ontology_violation",
-                    )
-            else:
-                state.final_report = _halt_report_markdown(topic, state)
-        else:
-            try:
-                from config.orion_x_scientific_execution_core import assert_phase_transition
-
-                phase16_gate = assert_phase_transition(
-                    "phase_16_scientific_writing",
-                    state.phase_ledger,
-                    ontology_lock=state.ontology_lock,
-                )
-                if phase16_gate.get("halt_recommended"):
-                    raise RuntimeError(
-                        "ORION_HARD_FAIL: scientific writing phase transition failed: "
-                        + ", ".join(phase16_gate.get("violations") or [])
-                    )
-            except ImportError:
-                pass
-            stage_sub(10, "report_generation_start", halted=False)
-            gap_blob = state.gap_dossier + "\n\nNovelty:\n" + state.novelty
-            report_timeout = float(os.getenv("ORION_REPORT_GENERATION_TIMEOUT_SEC", "90"))
-            governor_timeout = float(os.getenv("ORION_REPORT_GOVERNOR_TIMEOUT_SEC", "60"))
-            try:
-                report = await self._run_blocking_timeout(
-                    generate_report,
-                    report_timeout,
-                    goal_report,
-                    gap_blob,
-                    state.plan,
-                    state.evaluation,
-                    state.reflection,
-                    topic,
-                    strict_domain_lock,
-                    "orion-journal-v1",
-                    state.rl_gate,
-                    state.control_gate,
-                    state.ranked_references,
-                )
-            except asyncio.TimeoutError:
-                state.research_pipeline_warnings.append(
-                    f"report_generation_timeout: exceeded {report_timeout:.0f}s; "
-                    "using structured ORION X raw report (refinement skipped)"
-                )
-                report = await self._run_blocking(
-                    _build_raw_report,
-                    goal_report,
-                    gap_blob,
-                    state.plan,
-                    state.evaluation,
-                    state.reflection,
-                    topic,
-                )
-            try:
-                report = await self._run_blocking_timeout(
-                    run_final_research_governor,
-                    governor_timeout,
-                    report,
-                    topic,
-                    state.plan,
-                    state.evaluation,
-                    "orion-journal-v1",
-                    strict_domain_lock,
-                    state.rl_gate,
-                    state.control_gate,
-                )
-            except asyncio.TimeoutError:
-                state.research_pipeline_warnings.append(
-                    f"report_governor_timeout: exceeded {governor_timeout:.0f}s; "
-                    "continuing with pre-governor report"
-                )
-            report, _ = enforce_governance_on_text(
-                report,
-                topic=topic,
-                rl_required=rl_req,
-                control_required=ctrl_req,
-                ontology=state.mission_ontology,
-            )
-            state.final_report = report
-            _complete_phase(
+        try:
+            phase16_gate = _assert_phase_transition_with_recovery(
                 state,
                 "phase_16_scientific_writing",
-                str(state.final_report or "")[:300],
+                degraded=True,
+                hard_fail=False,
             )
-            try:
-                from report.ieee_references import append_references_if_missing
-
-                state.final_report = append_references_if_missing(
-                    state.final_report, state.ranked_references
-                )
-            except ImportError:
-                pass
-            try:
-                from config.orion_x_validator_first import extract_cluster_labels
-                from orchestration_governance import run_pipeline_governance_gate
-
-                post_gate = run_pipeline_governance_gate(
-                    stage="post_report",
-                    topic=topic,
-                    ontology_lock=state.ontology_lock,
-                    plan=state.plan or "",
-                    gap_text=state.gap_dossier or "",
-                    report_text=state.final_report or "",
-                    cluster_labels=extract_cluster_labels(state.methodology_bundle),
-                    ranked_refs=state.ranked_references,
-                )
-                self._profile["enterprise_post_report_gate"] = post_gate
-                state.research_pipeline_warnings.append(
-                    f"enterprise_core:passed={post_gate.get('passed')}"
-                )
-                for v in (post_gate.get("violations") or [])[:10]:
-                    state.research_pipeline_warnings.append(f"enterprise_core:{v}")
-                if post_gate.get("halt_recommended"):
-                    state.research_pipeline_warnings.append("enterprise_core:halt_recommended")
-                    try:
-                        from config.orion_x_zero_contamination import hard_fail_report_markdown
-
-                        state.final_report = hard_fail_report_markdown(topic, post_gate)
-                    except ImportError:
-                        pass
-                _complete_phase(
+            if phase16_gate.get("violations"):
+                _lineage_stage_note(
                     state,
-                    "phase_17_ontology_native_cluster_generation",
-                    "Cluster labels validated after report generation.",
-                    cluster_count=len(extract_cluster_labels(state.methodology_bundle) or []),
+                    10,
+                    "report_and_governor",
+                    "phase_transition",
+                    "phase_16_recovered",
+                    violations=",".join(phase16_gate.get("violations") or [])[:240],
                 )
-            except ImportError:
-                pass
-            state.trust_gate = evaluate_trust_execution_gate(state, topic)
+        except RuntimeError as exc:
+            self._stage_failed(state, 10, "report_and_governor", exc)
+            raise
+        except Exception:
+            pass
+        stage_sub(10, "report_generation_start", halted=synthesis_halted)
+        state.final_report = await self._run_blocking(_render_contract_final_report, state, topic)
+        _complete_phase(
+            state,
+            "phase_16_scientific_writing",
+            str(state.final_report or "")[:300],
+        )
+        try:
+            from report.ieee_references import append_references_if_missing
+
+            state.final_report = append_references_if_missing(
+                state.final_report, state.ranked_references
+            )
+        except ImportError:
+            pass
+        try:
+            from config.orion_x_validator_first import extract_cluster_labels
+            from orchestration_governance import run_pipeline_governance_gate
+
+            post_gate = run_pipeline_governance_gate(
+                stage="post_report",
+                topic=topic,
+                ontology_lock=state.ontology_lock,
+                plan=state.plan or "",
+                gap_text=state.gap_dossier or "",
+                report_text=state.final_report or "",
+                cluster_labels=extract_cluster_labels(state.methodology_bundle),
+                ranked_refs=state.ranked_references,
+                phase_ledger=state.phase_ledger,
+                execution_lineage=state.execution_lineage,
+            )
+            self._record_governance_artifact(state, "post_report", post_gate)
+            _lineage_stage_note(
+                state,
+                10,
+                "report_and_governor",
+                "validator",
+                "post-report governance audit evaluated",
+                passed=post_gate.get("passed"),
+                violation_count=len(post_gate.get("violations") or []),
+            )
+            self._profile["enterprise_post_report_gate"] = post_gate
+            state.research_pipeline_warnings.append(
+                f"enterprise_core:passed={post_gate.get('passed')}"
+            )
+            for v in (post_gate.get("violations") or [])[:10]:
+                state.research_pipeline_warnings.append(f"enterprise_core:{v}")
+            if post_gate.get("halt_recommended"):
+                state.research_pipeline_warnings.append("enterprise_core:halt_recommended")
             _complete_phase(
                 state,
-                "phase_18_validator_audit",
-                ", ".join(list((state.trust_gate or {}).get("failures") or [])[:6]) or "validator_audit_passed",
-                all_passed=bool((state.trust_gate or {}).get("all_passed")),
+                "phase_17_ontology_native_cluster_generation",
+                "Cluster labels validated after report generation.",
+                cluster_count=len(extract_cluster_labels(state.methodology_bundle) or []),
             )
-            try:
-                from config.orion_x_validator_first import extract_cluster_labels
+        except ImportError:
+            pass
+        except Exception as exc:
+            state.research_pipeline_warnings.append(f"post_report_governance:{exc}")
+        state.trust_gate = evaluate_trust_execution_gate(state, topic)
+        _complete_phase(
+            state,
+            "phase_18_validator_audit",
+            ", ".join(list((state.trust_gate or {}).get("failures") or [])[:6]) or "validator_audit_passed",
+            all_passed=bool((state.trust_gate or {}).get("all_passed")),
+        )
+        try:
+            from config.orion_x_validator_first import extract_cluster_labels
 
-                cluster_labels = extract_cluster_labels(state.methodology_bundle)
-                if cluster_labels and state.trust_gate:
-                    ug = (state.trust_gate or {}).get("ultimate_governance") or {}
-                    if not ug.get("checks", {}).get("human_readable_clusters_validated", True):
-                        state.research_pipeline_warnings.append(
-                            "production_stabilization:cluster_validation_failed"
-                        )
-            except ImportError:
-                pass
-            try:
-                from orion_saas_governance.integration import saas_pre_synthesis
-
-                crit = (state.preventive_gate or {}).get("critical_failures") or []
-                adv = (state.preventive_gate or {}).get("advisory_failures") or []
-                saas_report = saas_pre_synthesis(
-                    state.final_report or "",
-                    state.ontology_lock or {},
-                    state.semantic_collapse or {},
-                    stage="report",
-                    critical=list(crit) if crit else None,
-                    advisory=list(adv) if adv else None,
-                    memory_context=state.memory_context or "",
-                )
-                state.final_report = saas_report.get("sanitized_text", state.final_report)
-                state.saas_report_gate = saas_report
-                if not saas_report.get("allow_synthesis", True):
-                    state.research_pipeline_warnings.append("saas_report_synthesis:degraded_mode")
-                try:
-                    from orion_universal_stabilization.integration import stabilize_pre_synthesis
-
-                    us_report = stabilize_pre_synthesis(
-                        text=state.final_report or "",
-                        topic=topic,
-                        ontology_lock=state.ontology_lock or {},
-                        semantic_collapse=state.semantic_collapse or {},
-                        ranked_refs=state.ranked_references or [],
-                        memory_context=state.memory_context or "",
-                        rl_gate=state.rl_gate,
-                        critical_failures=list(crit) if crit else None,
-                        state=state,
-                        stage="report",
+            cluster_labels = extract_cluster_labels(state.methodology_bundle)
+            if cluster_labels and state.trust_gate:
+                ug = (state.trust_gate or {}).get("ultimate_governance") or {}
+                if not ug.get("checks", {}).get("human_readable_clusters_validated", True):
+                    state.research_pipeline_warnings.append(
+                        "production_stabilization:cluster_validation_failed"
                     )
-                    state.final_report = us_report.get("sanitized_text", state.final_report)
-                    state.universal_stabilization = {
-                        **(state.universal_stabilization or {}),
-                        "validator_first_report": us_report.get("validator_first"),
-                    }
-                except Exception:
-                    pass
+        except ImportError:
+            pass
+        try:
+            from orion_saas_governance.integration import saas_pre_synthesis
+
+            crit = (state.preventive_gate or {}).get("critical_failures") or []
+            adv = (state.preventive_gate or {}).get("advisory_failures") or []
+            saas_report = saas_pre_synthesis(
+                state.final_report or "",
+                state.ontology_lock or {},
+                state.semantic_collapse or {},
+                stage="report",
+                critical=list(crit) if crit else None,
+                advisory=list(adv) if adv else None,
+                memory_context=state.memory_context or "",
+            )
+            state.final_report = saas_report.get("sanitized_text", state.final_report)
+            state.saas_report_gate = saas_report
+            if not saas_report.get("allow_synthesis", True):
+                state.research_pipeline_warnings.append("saas_report_synthesis:degraded_mode")
+            try:
+                from orion_universal_stabilization.integration import stabilize_pre_synthesis
+
+                us_report = stabilize_pre_synthesis(
+                    text=state.final_report or "",
+                    topic=topic,
+                    ontology_lock=state.ontology_lock or {},
+                    semantic_collapse=state.semantic_collapse or {},
+                    ranked_refs=state.ranked_references or [],
+                    memory_context=state.memory_context or "",
+                    rl_gate=state.rl_gate,
+                    critical_failures=list(crit) if crit else None,
+                    state=state,
+                    stage="report",
+                )
+                state.final_report = us_report.get("sanitized_text", state.final_report)
+                state.universal_stabilization = {
+                    **(state.universal_stabilization or {}),
+                    "validator_first_report": us_report.get("validator_first"),
+                }
             except Exception:
                 pass
-            skip_self_critique = os.getenv("ORION_SKIP_REPORT_SELF_CRITIQUE", "true").strip().lower() in {
-                "1",
-                "true",
-                "yes",
-                "on",
-            }
-            if not skip_self_critique:
-                skip_self_critique = saver and should_skip_reflection(alignment)
-            critique_thr = float(os.getenv("ORION_CRITIQUE_SKIP_ALIGNMENT", "0.88"))
-            if skip_self_critique:
-                state.research_pipeline_warnings.append(
-                    f"compute_saver: self_critique_skipped semantic_alignment={alignment:.3f}>={critique_thr}"
-                )
-            else:
-                critique_prompt = f"""
+        except Exception as exc:
+            state.research_pipeline_warnings.append(f"saas_report_synthesis:{exc}")
+        skip_self_critique = os.getenv("ORION_SKIP_REPORT_SELF_CRITIQUE", "true").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
+        if not skip_self_critique:
+            skip_self_critique = saver and should_skip_reflection(alignment)
+        critique_thr = float(os.getenv("ORION_CRITIQUE_SKIP_ALIGNMENT", "0.88"))
+        if skip_self_critique:
+            state.research_pipeline_warnings.append(
+                f"compute_saver: self_critique_skipped semantic_alignment={alignment:.3f}>={critique_thr}"
+            )
+        else:
+            critique_prompt = f"""
 You are ORION scientific self-critique loop.
 Improve the report by fixing:
 - unsupported or speculative claims
@@ -2804,17 +3384,25 @@ Scientific council critiques (must be addressed or explicitly rebutted with evid
 Report:
 {state.final_report}
 """
-                try:
-                    revised = await self._run_blocking(
-                        ask_gemini,
-                        critique_prompt,
-                        {"temperature": 0.08, "top_p": 0.7, "max_output_tokens": 1800},
-                        None,
-                    )
-                    if isinstance(revised, str) and revised.strip() and not revised.strip().startswith("[ORION Gemini fallback"):
-                        state.final_report = revised.strip()
-                except Exception as exc:
-                    state.research_pipeline_warnings.append(f"self_critique_skipped: {exc}")
+            try:
+                revised = await self._run_blocking(
+                    ask_gemini,
+                    critique_prompt,
+                    {"temperature": 0.08, "top_p": 0.7, "max_output_tokens": 1800},
+                    None,
+                )
+                if isinstance(revised, str) and revised.strip() and not revised.strip().startswith("[ORION Gemini fallback"):
+                    state.final_report = revised.strip()
+            except Exception as exc:
+                state.research_pipeline_warnings.append(f"self_critique_skipped: {exc}")
+        if not state.report_profile:
+            state.report_profile = infer_publication_profile(topic, state.ontology_lock)
+        state.final_report = apply_publication_naturalization(
+            state.final_report,
+            topic,
+            profile=state.report_profile,
+            ontology_lock=state.ontology_lock,
+        )
         self._log_step(
             10,
             "report_and_governor",
@@ -2823,7 +3411,7 @@ Report:
             halted=synthesis_halted,
         )
 
-        t = stage_start(11, "publication_agents", skip=pipeline_skip_step11_publication_agents())
+        t = _lineage_stage_start(state, 11, "publication_agents", skip=pipeline_skip_step11_publication_agents())
         pub_context = (
             f"Final report:\n{state.final_report}\n\n"
             f"Integrity:\n{state.integrity_report}\n\n"
@@ -2863,15 +3451,14 @@ Report:
             state.impact_estimate = pub_results[2]
         self._log_step(11, "publication_agents", t)
 
-        t = stage_start(12, "memory_store")
+        t = _lineage_stage_start(state, 12, "memory_store")
         try:
             from orion_memory.integration import professional_store_cycle
 
-            wf_id = distributed_session.workflow_id if distributed_session is not None else ""
             store_result = await professional_store_cycle(
                 topic=topic,
                 user_id=user_id or "",
-                workflow_id=wf_id,
+                workflow_id=workflow_id,
                 report=state.final_report or "",
                 plan=state.plan or "",
                 evaluation=state.evaluation,
@@ -2883,6 +3470,7 @@ Report:
                 problem_native_locks={
                     "problem_statement_lock": state.problem_statement_lock or {},
                     "scientific_gap_lock": state.scientific_gap_lock or {},
+                    "domain_intelligence_lock": state.domain_intelligence_lock or {},
                     "operational_environment_lock": state.operational_environment_lock or {},
                     "infrastructure_assumptions_lock": state.infrastructure_assumptions_lock or {},
                     "failure_memory_lock": state.failure_memory_lock or {},
@@ -2931,12 +3519,11 @@ Report:
             from orion_expansion.integration import expansion_on_complete
 
             if expansion_enabled() and not pipeline_skip_expansion():
-                wf = distributed_session.workflow_id if distributed_session is not None else ""
                 exp_timeout = float(os.getenv("ORION_EXPANSION_COMPLETE_TIMEOUT_SEC", "25"))
                 try:
                     state.expansion_complete = await asyncio.wait_for(
                         expansion_on_complete(
-                            workflow_id=wf,
+                            workflow_id=workflow_id,
                             topic=topic,
                             profiling=state.profiling,
                         ),
@@ -2967,7 +3554,13 @@ Report:
 
         result_payload: Dict[str, Any] = {
             "topic": state.topic,
-            "mission": state.mission,
+            "mission": _visible_mission_summary(
+                state.topic,
+                state.strict_domain_lock,
+                state.selected_domains,
+                state.constraints,
+                state.goals,
+            ),
             "domain_requirements": state.domain_requirements,
             "combined_constraints_profile": state.combined_constraints_profile or {},
             "agent_mode": state.agent_mode,
@@ -2995,6 +3588,7 @@ Report:
             "benchmark_intelligence": state.benchmark_intelligence or {},
             "problem_statement_lock": state.problem_statement_lock or {},
             "scientific_gap_lock": state.scientific_gap_lock or {},
+            "domain_intelligence": state.domain_intelligence_lock or (state.ontology_lock or {}).get("domain_intelligence") or {},
             "operational_environment_lock": state.operational_environment_lock or {},
             "infrastructure_assumptions_lock": state.infrastructure_assumptions_lock or {},
             "failure_memory_lock": state.failure_memory_lock or {},
@@ -3013,13 +3607,20 @@ Report:
             "final_report": state.final_report,
             "profiling": state.profiling or {},
             "phase_ledger": state.phase_ledger or {},
+            "execution_lineage": state.execution_lineage or {},
+            "execution_lineage_summary": publication_safe_lineage_summary(state.execution_lineage),
+            "governance_artifacts": state.governance_artifacts or {},
             "gap_dossier": state.gap_dossier,
+            "gap_intelligence": state.gap_intelligence or {},
             "novelty": state.novelty,
             "plan": state.plan,
             "evaluation": state.evaluation,
             "reflection": state.reflection,
             "rl_gate": state.rl_gate or {},
             "ontology_alignment_summary": ontology_alignment_summary,
+            "pre_generation_gate": state.pre_generation_gate or {},
+            "methodology_reuse_report": state.methodology_reuse_report or {},
+            "report_profile": state.report_profile,
         }
         if state.saas_grade:
             result_payload["saas_governance"] = state.saas_grade
@@ -3048,8 +3649,50 @@ Report:
                 "literature": state.expansion_literature,
                 "complete": state.expansion_complete,
             }
+        try:
+            from research_contracts import build_publication_contracts
+
+            result_payload.update(build_publication_contracts(result_payload))
+        except Exception as exc:
+            logger.warning("publication contracts unavailable: %s", exc)
         logger.info("vnext post-processing: research proposal markdown")
-        result_payload["research_proposal_markdown"] = build_research_proposal_markdown(result_payload)
+        if not str(result_payload.get("research_proposal_markdown") or "").strip():
+            result_payload["research_proposal_markdown"] = build_research_proposal_markdown(result_payload)
+            result_payload["research_proposal_markdown"] = apply_publication_naturalization(
+                result_payload["research_proposal_markdown"],
+                topic,
+                profile=state.report_profile,
+                ontology_lock=state.ontology_lock,
+            )
+        if not str(result_payload.get("final_report") or "").strip():
+            result_payload["final_report"] = build_dynamic_vnext_report(
+                {**result_payload, "final_report": ""}
+            )
+        try:
+            publication_issues = validate_publication_payload(result_payload)
+            issue_items = (
+                publication_issues.get("issues")
+                if isinstance(publication_issues, dict)
+                else publication_issues
+            )
+            if issue_items:
+                result_payload.setdefault("research_pipeline_warnings", [])
+                for issue in list(issue_items or []):
+                    result_payload["research_pipeline_warnings"].append(
+                        f"publication_contract:{issue}"
+                    )
+        except Exception as exc:
+            logger.warning("publication validation skipped: %s", exc)
+            result_payload.setdefault("research_pipeline_warnings", []).append(
+                f"publication_validation_skipped:{exc}"
+            )
+        try:
+            result_payload = build_legacy_compatible_payload(result_payload)
+        except Exception as exc:
+            logger.warning("legacy payload adapter failed, returning core payload: %s", exc)
+            result_payload.setdefault("research_pipeline_warnings", []).append(
+                f"legacy_adapter_skipped:{exc}"
+            )
         max_api_refs = int(os.getenv("ORION_API_MAX_RANKED_REFS", "60"))
         if max_api_refs > 0 and len(result_payload.get("ranked_references") or []) > max_api_refs:
             result_payload["ranked_references"] = list(

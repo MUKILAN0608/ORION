@@ -35,6 +35,11 @@ def main() -> None:
         group_id=cfg.consumer_group,
         auto_offset_reset="earliest",
         enable_auto_commit=True,
+        auto_commit_interval_ms=cfg.kafka_auto_commit_interval_ms,
+        session_timeout_ms=cfg.kafka_session_timeout_ms,
+        heartbeat_interval_ms=cfg.kafka_heartbeat_interval_ms,
+        max_poll_interval_ms=cfg.kafka_max_poll_interval_ms,
+        request_timeout_ms=cfg.kafka_request_timeout_ms,
         value_deserializer=lambda v: v,
     )
     logger.info("Consuming %s from %s", WORKFLOW_EXECUTION, cfg.kafka_bootstrap)

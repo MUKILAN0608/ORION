@@ -1,6 +1,6 @@
 from benchmark_lineage import infer_mission_benchmark_ontology
 from config.orion_x_benchmark_firewall import classify_benchmark_family
-from config.orion_x_domain_registry import resolve_domain_family
+from config.orion_x_domain_registry import DOMAIN_ALIAS_GROUPS, resolve_domain_family
 from config.orion_x_ontology_first_execution import build_immutable_ontology_graph
 from config.orion_x_problem_native_locks import build_problem_native_lock_bundle, validate_problem_native_lock_bundle
 from config.orion_x_scientific_execution_core import build_mission_native_methodology_blueprint
@@ -65,6 +65,14 @@ def test_extended_domain_taxonomy_aliases_resolve_to_canonical_families() -> Non
     assert resolve_domain_family("Sports Biomechanics Performance Intelligence") == "sports_human_performance"
     assert resolve_domain_family("Federated Telecom Resource Optimization") == "telecom_systems"
     assert resolve_domain_family("Human-Centered Cognitive Workload Intelligence") == "human_systems"
+    assert resolve_domain_family("Autonomous AI-Based Underground Tunnel Stability Prediction System") == "construction_infrastructure"
+    assert resolve_domain_family("Geomechanical Tunnel Deformation Risk Modeling for Underground Excavation") == "construction_infrastructure"
+
+
+def test_domain_alias_groups_expand_toward_hundred_keywords() -> None:
+    assert len(DOMAIN_ALIAS_GROUPS["construction_infrastructure"]) >= 100
+    assert len(DOMAIN_ALIAS_GROUPS["legal_governance"]) >= 100
+    assert len(DOMAIN_ALIAS_GROUPS["agriculture_food"]) >= 100
 
 
 def test_new_domain_benchmark_cards_stay_family_isolated() -> None:

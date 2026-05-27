@@ -105,11 +105,16 @@ def score_ontology_native_entry(
     if ontology_lock:
         mission = ontology_lock.get("mission_ontology") or {}
         graph = ontology_lock.get("immutable_ontology_graph") or {}
+        domain_intelligence = (ontology_lock.get("domain_intelligence") or {}) if isinstance(ontology_lock, dict) else {}
+        mission_family = str(ontology_lock.get("registry_key") or "").strip()
         failure_lock = graph.get("failure_memory_lock") or ontology_lock.get("failure_memory_lock") or {}
         blocked_terms = list(failure_lock.get("blocked_terms") or [])[:12]
         for term in blocked_terms:
             if term and str(term).lower() in text:
                 penalty += 0.65
+        for term in list(domain_intelligence.get("blocked_terms") or [])[:10]:
+            if term and str(term).lower() in text:
+                penalty += 0.22
         if mission.get("forecasting") and not any(
             k in text for k in ("forecast", "time series", "temporal", "horizon", "streamflow")
         ):
@@ -127,6 +132,36 @@ def score_ontology_native_entry(
                 penalty += 0.55
         except Exception:
             pass
+        try:
+            from config.orion_x_domain_registry import UNRESOLVED_DOMAIN, resolve_domain_family
+
+            raw_mission_family = str(ontology_lock.get("registry_key") or "").strip()
+            mission_family = resolve_domain_family(raw_mission_family or tl)
+            entry_family = str(entry.get("entry_family") or "").strip() or resolve_domain_family(text)
+            if (
+                mission_family
+                and entry_family
+                and mission_family != UNRESOLVED_DOMAIN
+                and entry_family != UNRESOLVED_DOMAIN
+                and mission_family != entry_family
+            ):
+                penalty += 0.7
+        except Exception:
+            pass
+        label_blob = " ".join(
+            str(entry.get(key) or "")
+            for key in ("methodology_family", "dominant_benchmark_family", "methodology", "benchmark_family")
+        ).lower()
+        if any(
+            phrase in label_blob
+            for phrase in (
+                "mission-derived benchmark family",
+                "explicit dataset required",
+                "mission-native empirical methodology",
+                "aligned to operational environment",
+            )
+        ):
+            penalty += 0.45
     cred = 0.12 if str(entry.get("source") or "").lower() != "unknown" else 0.0
     return round(max(0.0, min(1.0, 0.55 * overlap + cred - penalty)), 4)
 

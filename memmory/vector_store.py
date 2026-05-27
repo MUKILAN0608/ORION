@@ -308,9 +308,16 @@ def store_research_cycle(
 		return False
 
 
-def retrieve_context(topic: str, top_k: int = 3, user_id: Optional[str] = None, domain_tag: Optional[str] = None) -> str:
+def retrieve_context(
+	topic: str,
+	top_k: int = 3,
+	user_id: Optional[str] = None,
+	domain_tag: Optional[str] = None,
+	report_window_id: Optional[str] = None,
+) -> str:
 	"""
 	Retrieve related historical context from Pinecone when available.
+	When report_window_id is provided, retrieval is scoped to that report window.
 	"""
 	index = _get_index()
 	if index is None:
@@ -319,6 +326,7 @@ def retrieve_context(topic: str, top_k: int = 3, user_id: Optional[str] = None, 
 	namespace = _resolve_namespace(user_id)
 	resolved_domain_tag = (domain_tag or _resolve_domain_tag(topic)).strip()
 	resolved_topic_scope = _resolve_topic_scope(topic)
+	window_id = str(report_window_id or "").strip()
 
 	try:
 		query_vector = _embed_text(topic)
@@ -328,7 +336,9 @@ def retrieve_context(topic: str, top_k: int = 3, user_id: Optional[str] = None, 
 			"include_metadata": True,
 			"namespace": namespace,
 		}
-		if resolved_domain_tag:
+		if window_id:
+			query_kwargs["filter"] = {"report_window_id": {"$eq": window_id}}
+		elif resolved_domain_tag:
 			if _STRICT_TOPIC_SCOPE_FILTER:
 				query_kwargs["filter"] = {
 					"$and": [
@@ -354,6 +364,8 @@ def retrieve_context(topic: str, top_k: int = 3, user_id: Optional[str] = None, 
 			if resolved_domain_tag and metadata.get("domain_tag") != resolved_domain_tag:
 				continue
 			if _STRICT_TOPIC_SCOPE_FILTER and metadata.get("topic_scope") != resolved_topic_scope:
+				continue
+			if window_id and metadata.get("report_window_id") != window_id:
 				continue
 			old_topic = _compact_text(metadata.get("topic", ""), 250)
 			old_literature = _compact_text(metadata.get("literature_summary", ""), 700)

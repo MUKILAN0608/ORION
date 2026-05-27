@@ -69,6 +69,7 @@ export function buildResearchBrief(
   );
 
   const gap =
+    pickString(result.research_gap_contract?.summary) ||
     pickString((result as { gap_dossier?: string }).gap_dossier) ||
     gapFromLit ||
     pickString(result.graph_intelligence, 1200);

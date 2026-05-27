@@ -936,14 +936,24 @@ def rank_literature_stabilized(
 ) -> List[Dict[str, Any]]:
     """Drop-in replacement path for rank_literature_relevance with full stabilization."""
     if os.getenv("ORION_LIT_STABILIZATION", "true").strip().lower() not in {"1", "true", "yes", "on"}:
-        from agents.scientific_intelligence import rank_literature_relevance
+        from agents.scientific_intelligence import _rank_literature_relevance_base
 
-        return rank_literature_relevance(topic, refs, strict=strict)  # type: ignore[arg-type]
+        return _rank_literature_relevance_base(
+            topic,
+            refs,
+            strict=strict,
+            ontology_lock=ontology_lock,
+        )  # type: ignore[arg-type]
 
     bundle = stabilize_literature_corpus(topic, refs, ontology_lock=ontology_lock, strict=strict)
     ranked = bundle.get("ranked_refs") or []
     if ranked:
         return ranked
-    from agents.scientific_intelligence import rank_literature_relevance
+    from agents.scientific_intelligence import _rank_literature_relevance_base
 
-    return rank_literature_relevance(topic, refs, strict=strict)  # type: ignore[arg-type]
+    return _rank_literature_relevance_base(
+        topic,
+        refs,
+        strict=strict,
+        ontology_lock=ontology_lock,
+    )  # type: ignore[arg-type]

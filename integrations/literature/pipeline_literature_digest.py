@@ -126,6 +126,7 @@ def fetch_and_summarize_from_pipeline(
     literature_intelligence: Optional[Dict[str, Any]] = None,
     past_context: str = "",
     max_results: Optional[int] = None,
+    include_historical_context: bool = False,
 ) -> str:
     """Step-4 literature without re-running retrieve_evidence_bundle."""
     cap = max_results
@@ -156,6 +157,6 @@ def fetch_and_summarize_from_pipeline(
             return literature_agent(topic, max_results=min(cap, 8))
         except Exception:
             pass
-    if past_context and past_context.strip():
+    if include_historical_context and past_context and past_context.strip():
         return f"Historical Context:\n{past_context}\n\nLatest Literature Summary:\n{digest}"
     return digest

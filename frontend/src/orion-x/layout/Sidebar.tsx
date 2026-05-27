@@ -1,4 +1,13 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import {
+  BookOpen,
+  Download,
+  FileText,
+  FlaskConical,
+  Gauge,
+  SearchCheck,
+  ShieldAlert,
+} from "lucide-react";
 import type { ResearchSession } from "../../hooks/useResearchSessions";
 import { WORKSPACE_SECTIONS, type WorkspaceSection } from "../navigation";
 
@@ -13,6 +22,18 @@ type Props = {
   onTogglePin: (id: string) => void;
   apiOk: boolean | null;
   loading: boolean;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+};
+
+const SECTION_ICONS: Record<WorkspaceSection, typeof FileText> = {
+  frontpage: FileText,
+  dashboard: Gauge,
+  literature: BookOpen,
+  methodology: FlaskConical,
+  summary: SearchCheck,
+  export: Download,
+  diagnostics: ShieldAlert,
 };
 
 function statusBadge(status: ResearchSession["status"]) {
@@ -54,18 +75,24 @@ export function Sidebar({
   onTogglePin,
   apiOk,
   loading,
+  mobileOpen = false,
+  onCloseMobile,
 }: Props) {
   const [pinnedOpen, setPinnedOpen] = useState(true);
   const [recentOpen, setRecentOpen] = useState(true);
   const pinned = sessions.filter((s) => pinnedIds.includes(s.id));
   const recent = sessions.filter((s) => !pinnedIds.includes(s.id));
+  const progress = useMemo(() => {
+    const idx = WORKSPACE_SECTIONS.findIndex((item) => item.id === activeSection);
+    return idx >= 0 ? ((idx + 1) / WORKSPACE_SECTIONS.length) * 100 : 0;
+  }, [activeSection]);
 
   const apiLabel =
     apiOk === false ? "Offline" : loading ? "Running" : apiOk ? "Online" : "Connecting";
   const apiClass = apiOk === false ? "offline" : loading ? "busy" : "";
 
   return (
-    <aside className="ox-sidebar">
+    <aside className={`ox-sidebar ${mobileOpen ? "mobile-open" : ""}`}>
       <div className="ox-sidebar-brand ox-sidebar-brand-hero">
         <img src="/orion_logo.png" alt="" className="ox-sidebar-logo" width={40} height={40} />
         <div className="ox-sidebar-brand-text">
@@ -76,6 +103,16 @@ export function Sidebar({
           <span className="dot" />
           {apiLabel}
         </span>
+        <button type="button" className="ox-sidebar-mobile-close" onClick={onCloseMobile}>
+          Close
+        </button>
+      </div>
+
+      <div className="ox-sidebar-progress">
+        <span>Research workspace progress</span>
+        <div className="ox-sidebar-progress-bar">
+          <div className="ox-sidebar-progress-fill" style={{ width: `${progress}%` }} />
+        </div>
       </div>
 
       <div className="ox-sidebar-scroll">
@@ -87,15 +124,24 @@ export function Sidebar({
         <nav className="ox-sidebar-section" aria-label="Workspace">
           <div className="ox-sidebar-section-title">Workspace</div>
           {WORKSPACE_SECTIONS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`ox-sidebar-nav-item ${activeSection === item.id ? "active" : ""}`}
-              onClick={() => onSectionChange(item.id)}
-              aria-current={activeSection === item.id ? "page" : undefined}
-            >
-              {item.label}
-            </button>
+            (() => {
+              const Icon = SECTION_ICONS[item.id];
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`ox-sidebar-nav-item ${activeSection === item.id ? "active" : ""}`}
+                  onClick={() => {
+                    onSectionChange(item.id);
+                    onCloseMobile?.();
+                  }}
+                  aria-current={activeSection === item.id ? "page" : undefined}
+                >
+                  <Icon size={15} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })()
           ))}
         </nav>
 
@@ -155,10 +201,14 @@ export function Sidebar({
       <div className="ox-sidebar-footer">
         <button
           type="button"
-          className={`ox-sidebar-item ox-sidebar-diagnostics ${activeSection === "activity" ? "active" : ""}`}
-          onClick={() => onSectionChange("activity")}
-          aria-current={activeSection === "activity" ? "page" : undefined}
+          className={`ox-sidebar-item ox-sidebar-diagnostics ${activeSection === "diagnostics" ? "active" : ""}`}
+          onClick={() => {
+            onSectionChange("diagnostics");
+            onCloseMobile?.();
+          }}
+          aria-current={activeSection === "diagnostics" ? "page" : undefined}
         >
+          <ShieldAlert size={15} />
           Diagnostics
         </button>
       </div>

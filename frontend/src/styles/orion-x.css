@@ -109,6 +109,7 @@ body {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  position: relative;
 }
 
 .ox-workspace-scroll {
@@ -334,6 +335,8 @@ body {
   border-right: 1px solid var(--ox-border);
   background: color-mix(in srgb, var(--ox-surface) 92%, transparent);
   backdrop-filter: blur(12px);
+  position: relative;
+  z-index: 3;
 }
 
 .ox-sidebar-brand {
@@ -362,7 +365,9 @@ body {
 }
 
 .ox-sidebar-nav-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
   padding: 8px 10px;
   margin-bottom: 2px;
@@ -559,6 +564,38 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.ox-sidebar-progress {
+  padding: 10px 14px 12px;
+  border-bottom: 1px solid var(--ox-border);
+}
+
+.ox-sidebar-progress span {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 10px;
+  color: var(--ox-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.ox-sidebar-progress-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ox-surface-hover);
+  overflow: hidden;
+}
+
+.ox-sidebar-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ox-accent), var(--ox-cyan));
+}
+
+.ox-sidebar-mobile-close,
+.ox-mobile-nav-toggle {
+  display: none;
 }
 
 /* Cards & modules */
@@ -4720,4 +4757,405 @@ body {
   gap: 10px;
   padding: 48px;
   color: var(--ox-text-muted);
+}
+
+/* Routed enterprise workspace pages */
+.ox-page-eyebrow,
+.ox-analytics-eyebrow,
+.ox-meth-eyebrow {
+  display: inline-block;
+  margin: 0 0 10px;
+  color: var(--ox-cyan);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ox-frontpage,
+.ox-export-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ox-frontpage-hero,
+.ox-export-hero {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 22px;
+  border: 1px solid var(--ox-border);
+  border-radius: 20px;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--ox-surface-raised) 88%, transparent), color-mix(in srgb, var(--ox-accent-soft) 32%, transparent)),
+    var(--ox-surface);
+  box-shadow: var(--ox-shadow);
+}
+
+.ox-frontpage-subtitle,
+.ox-export-hero p {
+  margin: 6px 0 0;
+  color: var(--ox-text-secondary);
+  line-height: 1.55;
+}
+
+.ox-frontpage-kpis,
+.ox-export-actions,
+.ox-export-card-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.ox-frontpage-kpi-card,
+.ox-kpi-card {
+  min-width: 132px;
+  padding: 14px 16px;
+  border: 1px solid var(--ox-border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ox-surface-raised) 92%, transparent);
+}
+
+.ox-frontpage-kpi-card span,
+.ox-kpi-label {
+  display: block;
+  color: var(--ox-text-muted);
+  font-size: 11px;
+}
+
+.ox-frontpage-kpi-card strong,
+.ox-kpi-value {
+  display: block;
+  margin-top: 8px;
+  font-size: 26px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.ox-frontpage-grid,
+.ox-export-grid,
+.ox-kpi-grid,
+.ox-analytics-grid,
+.ox-paper-card-grid,
+.ox-heatmap-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.ox-frontpage-grid {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.ox-frontpage-card,
+.ox-export-card,
+.ox-analytics-panel,
+.ox-paper-card,
+.ox-paper-card-section,
+.ox-export-preview {
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid var(--ox-border);
+  background: color-mix(in srgb, var(--ox-surface) 95%, transparent);
+  box-shadow: var(--ox-shadow-sm);
+}
+
+.ox-frontpage-card {
+  grid-column: span 4;
+}
+
+.ox-frontpage-card-wide,
+.ox-frontpage-card-critical {
+  grid-column: span 6;
+}
+
+.ox-frontpage-card-critical {
+  border-color: color-mix(in srgb, var(--ox-danger) 36%, var(--ox-border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ox-danger-soft) 48%, transparent), color-mix(in srgb, var(--ox-surface) 96%, transparent));
+}
+
+.ox-frontpage-card h2,
+.ox-export-card h3,
+.ox-analytics-panel h3,
+.ox-paper-card-title,
+.ox-export-preview-head h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+
+.ox-frontpage-list,
+.ox-paper-card-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ox-text-secondary);
+  line-height: 1.6;
+}
+
+.ox-frontpage-risk {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ox-frontpage-risk strong {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.ox-kpi-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.ox-analytics-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ox-analytics-panel-head,
+.ox-paper-card-head,
+.ox-export-preview-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.ox-heatmap-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ox-heatmap-card {
+  padding: 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ox-accent-soft) 32%, var(--ox-surface-raised));
+  border: 1px solid var(--ox-border);
+}
+
+.ox-heatmap-card span {
+  display: block;
+  color: var(--ox-text-muted);
+  font-size: 11px;
+}
+
+.ox-heatmap-card strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 24px;
+}
+
+.ox-paper-card-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ox-paper-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.ox-paper-card-venue,
+.ox-paper-card-score {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--ox-accent-soft);
+  color: var(--ox-text-secondary);
+  font-size: 11px;
+}
+
+.ox-paper-card-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ox-paper-card-title a:hover {
+  color: var(--ox-cyan);
+}
+
+.ox-export-preview-body {
+  margin: 0;
+  padding: 16px;
+  max-height: 420px;
+  overflow: auto;
+  border-radius: 14px;
+  background: var(--ox-bg-subtle);
+  border: 1px solid var(--ox-border);
+  color: var(--ox-text-secondary);
+  white-space: pre-wrap;
+  font: 12px/1.6 var(--ox-mono);
+}
+
+.ox-home-hero-enterprise {
+  min-height: 360px;
+}
+
+.ox-domain-classification-block {
+  display: grid;
+  gap: 10px;
+}
+
+.ox-domain-classification-row {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ox-accent-soft) 22%, var(--ox-surface-raised));
+  border: 1px solid var(--ox-border);
+}
+
+.ox-domain-classification-row span {
+  display: block;
+  color: var(--ox-text-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.ox-domain-classification-row strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ox-landscape-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ox-landscape-card {
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--ox-border);
+  background: color-mix(in srgb, var(--ox-surface-raised) 92%, transparent);
+}
+
+.ox-landscape-card h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.ox-methodology-complexity-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 280px;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.ox-methodology-complexity-card strong {
+  font-size: 42px;
+  line-height: 1;
+}
+
+.ox-methodology-complexity-card span {
+  color: var(--ox-cyan);
+  font-weight: 600;
+}
+
+.ox-methodology-complexity-card p {
+  margin: 0;
+  color: var(--ox-text-secondary);
+  line-height: 1.6;
+}
+
+.ox-mobile-sidebar-backdrop {
+  display: none;
+}
+
+@media (max-width: 1200px) {
+  .ox-frontpage-card,
+  .ox-frontpage-card-wide,
+  .ox-frontpage-card-critical {
+    grid-column: span 6;
+  }
+
+  .ox-paper-card-grid,
+  .ox-kpi-grid,
+  .ox-landscape-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .ox-frontpage-hero,
+  .ox-export-hero {
+    flex-direction: column;
+  }
+
+  .ox-frontpage-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ox-frontpage-card,
+  .ox-frontpage-card-wide,
+  .ox-frontpage-card-critical {
+    grid-column: span 1;
+  }
+
+  .ox-paper-card-grid,
+  .ox-kpi-grid,
+  .ox-heatmap-grid,
+  .ox-export-grid,
+  .ox-analytics-grid,
+  .ox-landscape-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ox-mobile-nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    position: sticky;
+    top: 12px;
+    z-index: 4;
+    align-self: flex-start;
+    margin: 0 0 10px 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--ox-border);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ox-surface-raised) 94%, transparent);
+    color: var(--ox-text);
+    box-shadow: var(--ox-shadow-sm);
+  }
+
+  .ox-mobile-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    border: none;
+    background: rgba(5, 8, 16, 0.58);
+    z-index: 2;
+  }
+
+  .ox-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    transition: transform 180ms var(--ox-ease);
+    box-shadow: var(--ox-shadow-lg);
+  }
+
+  .ox-sidebar.mobile-open {
+    transform: translateX(0);
+  }
+
+  .ox-sidebar-mobile-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--ox-border);
+    background: transparent;
+    color: var(--ox-text-secondary);
+    align-self: flex-start;
+  }
 }

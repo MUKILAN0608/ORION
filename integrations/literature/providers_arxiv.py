@@ -35,9 +35,19 @@ def fetch_arxiv_entries(topic: str, max_results: int, metrics: Any = None) -> Li
         return fetch_arxiv_entries_http(topic, max_results, metrics)
 
     per = max(1, min(max_results, 25))
+    try:
+        from config.pipeline_performance import pipeline_power_execution
+
+        power_mode = pipeline_power_execution()
+    except ImportError:
+        power_mode = False
     delay = max(3.0, float(os.getenv("ORION_ARXIV_DELAY_SECONDS", "3.1")))
+    if power_mode:
+        delay = max(0.4, float(os.getenv("ORION_POWER_ARXIV_DELAY_SECONDS", "0.8")))
     delay += random.uniform(0.0, min(0.75, delay * 0.15))
     retries = max(5, int(os.getenv("ORION_ARXIV_NUM_RETRIES", "5")))
+    if power_mode:
+        retries = max(1, int(os.getenv("ORION_POWER_ARXIV_NUM_RETRIES", "1")))
     page_size = max(5, min(per, 25))
 
     def _run() -> List[dict]:

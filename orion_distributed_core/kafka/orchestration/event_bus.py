@@ -128,6 +128,11 @@ class KafkaPythonEventBus:
                 group_id=f"{self._config.consumer_group}-{topic.replace('.', '-')}",
                 auto_offset_reset="earliest",
                 enable_auto_commit=True,
+                auto_commit_interval_ms=self._config.kafka_auto_commit_interval_ms,
+                session_timeout_ms=self._config.kafka_session_timeout_ms,
+                heartbeat_interval_ms=self._config.kafka_heartbeat_interval_ms,
+                max_poll_interval_ms=self._config.kafka_max_poll_interval_ms,
+                request_timeout_ms=self._config.kafka_request_timeout_ms,
                 consumer_timeout_ms=1000,
                 value_deserializer=lambda v: v,
             )
@@ -148,6 +153,7 @@ class KafkaPythonEventBus:
                                 await h(event)
                             except Exception as exc:
                                 logger.error("handler error: %s", exc)
+                        await asyncio.sleep(0)
                 await asyncio.sleep(0.05)
         except asyncio.CancelledError:
             pass

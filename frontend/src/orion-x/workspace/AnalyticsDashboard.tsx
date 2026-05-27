@@ -13,8 +13,6 @@ import {
   YAxis,
 } from "recharts";
 import type { OrionResult } from "../../types/orion";
-import { buildAnalyticsOutputSections } from "../../utils/extractOutputSections";
-import { FormattedResearchText } from "./FormattedResearchText";
 
 const CHART_COLORS = ["#6366f1", "#22d3ee", "#34d399", "#fbbf24", "#fb7185", "#a78bfa"];
 
@@ -105,120 +103,133 @@ function reproChecklist(result: OrionResult | null) {
 }
 
 export function AnalyticsDashboard({ result, topic, loading }: Props) {
-  const sections = useMemo(
-    () => (result ? buildAnalyticsOutputSections(result) : []),
-    [result]
+  const dashboard = result?.dashboard_contract;
+  const radarData = useMemo(
+    () => (dashboard?.radar?.length ? dashboard.radar : stressRadarData(result)),
+    [dashboard?.radar, result]
   );
-
-  const verdictScores = useMemo(() => scoreFromEvaluation(result), [result]);
-  const stressData = useMemo(() => stressRadarData(result), [result]);
-  const deployData = useMemo(() => deploymentBars(result), [result]);
-  const riskData = useMemo(() => riskBars(result), [result]);
-  const reproData = useMemo(() => reproChecklist(result), [result]);
-
-  const chartForSection = (id: string) => {
-    switch (id) {
-      case "stress":
-        return (
-          <ResponsiveContainer width="100%" height={200}>
-            <RadarChart data={stressData}>
-              <PolarGrid stroke="var(--ox-border-strong)" />
-              <PolarAngleAxis dataKey="subject" tick={{ fontSize: 9, fill: "var(--ox-text-muted)" }} />
-              <Radar dataKey="value" stroke="#22d3ee" fill="#22d3ee" fillOpacity={0.35} />
-              <Tooltip />
-            </RadarChart>
-          </ResponsiveContainer>
-        );
-      case "deployment":
-        return (
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={deployData} layout="vertical" margin={{ left: 8, right: 16 }}>
-              <XAxis type="number" domain={[0, 1]} hide />
-              <YAxis type="category" dataKey="name" width={88} tick={{ fontSize: 9 }} />
-              <Tooltip />
-              <Bar dataKey="value" radius={[0, 8, 8, 0]}>
-                {deployData.map((_, i) => (
-                  <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        );
-      case "risk":
-        return (
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={riskData}>
-              <XAxis dataKey="name" tick={{ fontSize: 9 }} />
-              <YAxis domain={[0, 1]} tick={{ fontSize: 9 }} />
-              <Tooltip />
-              <Bar dataKey="value" radius={[8, 8, 0, 0]}>
-                {riskData.map((_, i) => (
-                  <Cell key={i} fill={CHART_COLORS[(i + 2) % CHART_COLORS.length]} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        );
-      case "repro":
-        return (
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={reproData}>
-              <XAxis dataKey="name" tick={{ fontSize: 9 }} />
-              <YAxis domain={[0, 1]} hide />
-              <Tooltip />
-              <Bar dataKey="value" radius={[8, 8, 0, 0]}>
-                {reproData.map((_, i) => (
-                  <Cell key={i} fill={reproData[i].value > 0.5 ? "#34d399" : "#475569"} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        );
-      case "verdict":
-        return verdictScores.length > 0 ? (
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={verdictScores} layout="vertical" margin={{ left: 4, right: 12 }}>
-              <XAxis type="number" domain={[0, 1]} tick={{ fontSize: 9 }} />
-              <YAxis type="category" dataKey="name" width={100} tick={{ fontSize: 9 }} />
-              <Tooltip />
-              <Bar dataKey="score" fill="#6366f1" radius={[0, 8, 8, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        ) : (
-          <p className="ox-analytics-chart-fallback">Scores populate when evaluation completes.</p>
-        );
-      default:
-        return null;
-    }
-  };
+  const benchmarkData = useMemo(
+    () => (dashboard?.benchmark_bars?.length ? dashboard.benchmark_bars : deploymentBars(result)),
+    [dashboard?.benchmark_bars, result]
+  );
+  const heatmapData = useMemo(
+    () => (dashboard?.gap_heatmap?.length ? dashboard.gap_heatmap : riskBars(result)),
+    [dashboard?.gap_heatmap, result]
+  );
+  const fallbackScores = useMemo(() => scoreFromEvaluation(result), [result]);
+  const kpis = dashboard?.kpis?.length
+    ? dashboard.kpis
+    : fallbackScores.map((item, index) => ({
+        id: `score-${index}`,
+        label: item.name,
+        value: item.score,
+      }));
+  const methodologyComplexity = dashboard?.methodology_complexity ?? 0.45;
 
   return (
-    <div className="ox-analytics-dash ox-analytics-governance">
+    <div className="ox-analytics-dash ox-analytics-enterprise">
       <header className="ox-analytics-hero ox-analytics-hero-center">
-        <p className="ox-analytics-eyebrow">Governance analytics</p>
+        <p className="ox-analytics-eyebrow">Executive research analytics</p>
         <h2 className="ox-analytics-topic">{topic || "Research mission"}</h2>
         <p className="ox-analytics-desc">
-          Stress testing, deployment realism, risk, reproducibility, and scientific verdict — system-wide.
+          KPI-driven scientific readiness, deployment posture, and gap severity for the active mission.
         </p>
         {loading && <span className="ox-badge ox-badge-running">Updating</span>}
       </header>
 
       {!result ? (
-        <p className="ox-empty-hint ox-empty-center">Complete a research run to view governance analytics.</p>
-      ) : sections.length === 0 ? (
-        <p className="ox-empty-hint ox-empty-center">Governance sections will populate as the pipeline finishes.</p>
+        <p className="ox-empty-hint ox-empty-center">Complete a research run to view KPI analytics.</p>
       ) : (
-        <div className="ox-analytics-governance-grid">
-          {sections.map((sec) => (
-            <article key={sec.id} className="ox-analytics-gov-card">
-              <h3 className="ox-analytics-gov-title">{sec.title}</h3>
-              <div className="ox-analytics-gov-chart">{chartForSection(sec.id)}</div>
-              <div className="ox-analytics-gov-body">
-                <FormattedResearchText text={sec.body} className="ox-analytics-gov-text" />
+        <>
+          <section className="ox-kpi-grid">
+            {kpis.slice(0, 5).map((kpi) => (
+              <article key={kpi.id} className="ox-kpi-card">
+                <span className="ox-kpi-label">{kpi.label}</span>
+                <strong className="ox-kpi-value">{Math.round((kpi.value || 0) * 100)}%</strong>
+              </article>
+            ))}
+          </section>
+
+          <section className="ox-analytics-grid">
+            <article className="ox-analytics-panel">
+              <div className="ox-analytics-panel-head">
+                <h3>Scientific readiness radar</h3>
+              </div>
+              <ResponsiveContainer width="100%" height={280}>
+                <RadarChart data={radarData}>
+                  <PolarGrid stroke="var(--ox-border-strong)" />
+                  <PolarAngleAxis dataKey="subject" tick={{ fontSize: 10, fill: "var(--ox-text-muted)" }} />
+                  <Radar dataKey="value" stroke="#22d3ee" fill="#22d3ee" fillOpacity={0.32} />
+                  <Tooltip />
+                </RadarChart>
+              </ResponsiveContainer>
+            </article>
+
+            <article className="ox-analytics-panel">
+              <div className="ox-analytics-panel-head">
+                <h3>Benchmark comparison</h3>
+              </div>
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={benchmarkData}>
+                  <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                  <YAxis domain={[0, 1]} tick={{ fontSize: 10 }} />
+                  <Tooltip />
+                  <Bar dataKey="value" radius={[8, 8, 0, 0]}>
+                    {benchmarkData.map((_, i) => (
+                      <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </article>
+
+            <article className="ox-analytics-panel">
+              <div className="ox-analytics-panel-head">
+                <h3>Gap severity heatmap</h3>
+              </div>
+              <div className="ox-heatmap-grid">
+                {heatmapData.map((item) => (
+                  <div key={item.label} className="ox-heatmap-card">
+                    <span>{item.label}</span>
+                    <strong>{Math.round((item.value || 0) * 100)}%</strong>
+                  </div>
+                ))}
               </div>
             </article>
-          ))}
-        </div>
+
+            <article className="ox-analytics-panel">
+              <div className="ox-analytics-panel-head">
+                <h3>Deployment posture</h3>
+              </div>
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={deploymentBars(result)} layout="vertical" margin={{ left: 8, right: 16 }}>
+                  <XAxis type="number" domain={[0, 1]} hide />
+                  <YAxis type="category" dataKey="name" width={92} tick={{ fontSize: 10 }} />
+                  <Tooltip />
+                  <Bar dataKey="value" radius={[0, 8, 8, 0]}>
+                    {deploymentBars(result).map((_, i) => (
+                      <Cell key={i} fill={CHART_COLORS[(i + 1) % CHART_COLORS.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </article>
+
+            <article className="ox-analytics-panel">
+              <div className="ox-analytics-panel-head">
+                <h3>Methodology complexity</h3>
+              </div>
+              <div className="ox-methodology-complexity-card">
+                <strong>{Math.round(methodologyComplexity * 100)}%</strong>
+                <span>Complexity maturity</span>
+                <p>
+                  Captures how much the methodology covers data acquisition, reasoning, calibration,
+                  deployment coordination, OOD handling, and failure analysis.
+                </p>
+              </div>
+            </article>
+          </section>
+        </>
       )}
     </div>
   );
