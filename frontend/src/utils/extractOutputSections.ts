@@ -33,6 +33,13 @@ function missionIdentity(result: OrionResult, topic: string): string {
   const lines: string[] = [];
   const title = topic.trim() || str(result.mission, 400) || "Research mission";
   lines.push(`**Title:** ${title}`);
+  const domain = result.domain_intelligence;
+  if (domain?.primary_domain) {
+    lines.push(`**Primary domain:** ${domain.primary_domain}`);
+    if (domain.secondary_domain) lines.push(`**Secondary domain:** ${domain.secondary_domain}`);
+    if (domain.subdomain) lines.push(`**Subdomain:** ${domain.subdomain}`);
+    if (domain.application_domain) lines.push(`**Application domain:** ${domain.application_domain}`);
+  }
   const collapse = result.semantic_collapse as Record<string, unknown> | undefined;
   if (collapse?.collapsed_ontology) {
     lines.push(`**Mission ontology:** ${String(collapse.collapsed_ontology)}`);
@@ -45,60 +52,43 @@ function missionIdentity(result: OrionResult, topic: string): string {
 }
 
 function problemDefinition(result: OrionResult): string {
+  const locked = str(
+    (result.problem_statement_lock as { statement?: string } | undefined)?.statement,
+    2500
+  );
+  if (locked) return locked;
+  const overview = (result.overview_contract || {}) as Record<string, unknown>;
+  const fromOverview = str(overview.problem_statement, 2500);
+  if (fromOverview) return fromOverview;
   const lit = (result.literature_intelligence || {}) as Record<string, unknown>;
   const fromLit = str(lit.problem_statement ?? lit.mission_problem ?? lit.dominant_mission_reading);
-  const raw =
-    fromLit ||
-    str(result.executive_summary, 2000) ||
-    str(result.mission);
+  const raw = fromLit || str(result.executive_summary, 2000) || str(result.mission);
   return extractCoreProblemStatement(raw);
 }
 
 function evalScoresBlock(result: OrionResult): string {
-  const ev = result.evaluation;
-  if (!ev) return "";
-  if (typeof ev === "string") return str(ev);
-  const o = ev as Record<string, unknown>;
-  const lines: string[] = [];
-  const breakdown = o.score_breakdown || o.breakdown;
-  if (breakdown && typeof breakdown === "object") {
-    for (const [k, v] of Object.entries(breakdown as Record<string, unknown>)) {
-      lines.push(`${k.replace(/_/g, " ")}: ${typeof v === "number" ? v.toFixed(2) : v}`);
-    }
+  const summary = str((result as { output_summary_contract?: { conclusion_summary?: string } }).output_summary_contract?.conclusion_summary, 4000);
+  if (summary) return summary;
+  const nov = str(result.novelty || result.novelty_validation, 2500);
+  if (nov && !/novelty realism|architecture stacking|gap coverage score|field saturation/i.test(nov)) {
+    return nov;
   }
-  for (const key of [
-    "overall_score",
-    "total_score",
-    "feasibility_score",
-    "novelty_score",
-    "scientific_rigor_score",
-    "publication_readiness",
-  ]) {
-    if (o[key] != null) lines.push(`${key.replace(/_/g, " ")}: ${o[key]}`);
-  }
-  const nov = str(result.novelty_validation, 2000);
-  if (nov) lines.push(nov);
-  const ready = str(result.publication_readiness, 1500);
-  if (ready) lines.push(ready);
-  return lines.join("\n");
+  const exec = str(result.executive_summary, 3000);
+  if (exec) return exec;
+  return "";
 }
 
 function stressBlock(result: OrionResult): string {
-  const parts: string[] = [];
-  const ev = result.evaluation;
-  if (ev && typeof ev === "object") {
-    const o = ev as Record<string, unknown>;
-    const stress = o.stress_test || o.stress_testing || o.robustness;
-    if (stress) parts.push(str(stress, 3000));
-  }
+  const dedicated = str((result as { stress_testing_narrative?: string }).stress_testing_narrative, 2500);
+  if (dedicated) return dedicated;
   const refl = str(result.reflection, 2000);
-  if (refl && /stress|robust|ablation|sensitivity|ood/i.test(refl)) parts.push(refl);
-  const fail = str(result.failure_diagnostics, 2500);
-  if (fail) parts.push(fail);
-  return parts.join("\n\n");
+  if (refl && /stress|robust|ablation|sensitivity|ood/i.test(refl)) return refl;
+  return "";
 }
 
 function benchmarkGovernance(result: OrionResult): string {
+  const dedicated = str((result as { dataset_benchmark_narrative?: string }).dataset_benchmark_narrative, 3000);
+  if (dedicated) return dedicated;
   const bench = result.benchmark_intelligence;
   const lines: string[] = [];
   if (bench?.mandatory_baselines?.length) {
@@ -107,23 +97,13 @@ function benchmarkGovernance(result: OrionResult): string {
   if (bench?.benchmark_risks?.length) {
     lines.push("Benchmark risks:\n" + bench.benchmark_risks.map((b) => `• ${b}`).join("\n"));
   }
-  const council = str(result.scientific_council, 2000);
-  if (council) lines.push(council);
   return lines.join("\n\n");
 }
 
 function deploymentRealism(result: OrionResult): string {
-  const parts: string[] = [];
-  const ug = (result.universal_governance || result.universal_core || {}) as Record<string, unknown>;
-  const deploy = ug.deployment_realism as Record<string, unknown> | undefined;
-  if (deploy) parts.push(str(deploy, 2000));
-  const plan = str((result as { plan?: string }).plan, 4000);
-  if (plan && /latency|jetson|edge|fps|compute|throughput|deploy|quantiz/i.test(plan)) {
-    parts.push(plan);
-  }
-  const integrity = str(result.integrity_report, 2000);
-  if (integrity && /deploy|latency|operational/i.test(integrity)) parts.push(integrity);
-  return parts.join("\n\n");
+  const dedicated = str((result as { deployment_realism_narrative?: string }).deployment_realism_narrative, 3000);
+  if (dedicated) return dedicated;
+  return "";
 }
 
 function riskGovernance(result: OrionResult): string {
@@ -138,17 +118,9 @@ function riskGovernance(result: OrionResult): string {
 }
 
 function reproducibility(result: OrionResult): string {
-  const plan = str((result as { plan?: string }).plan, 4000);
-  const refl = str(result.reflection, 2000);
-  const parts: string[] = [];
-  if (plan && /reproduc|seed|artifact|version|dataset/i.test(plan)) parts.push(plan);
-  if (refl && /reproduc|seed|artifact/i.test(refl)) parts.push(refl);
-  if (!parts.length && plan) {
-    const slice = plan.split(/\n/).filter((l) => /reproduc|seed|artifact|version/i.test(l));
-    if (slice.length) parts.push(slice.join("\n"));
-    else parts.push(plan.slice(0, 2500));
-  }
-  return parts.join("\n\n");
+  const dedicated = str((result as { reproducibility_narrative?: string }).reproducibility_narrative, 2500);
+  if (dedicated) return dedicated;
+  return "";
 }
 
 function governanceSectionDefs(result: OrionResult): EnterpriseOutputSection[] {
@@ -160,14 +132,13 @@ function governanceSectionDefs(result: OrionResult): EnterpriseOutputSection[] {
     {
       id: "verdict",
       title: "11. Scientific Verdict",
-      body: [
-        evalScoresBlock(result),
-        str(result.publication_readiness, 1500),
-        str(result.executive_summary, 4000),
-        str(result.final_report, 6000),
-      ]
-        .filter(Boolean)
-        .join("\n\n"),
+      body: (() => {
+        const verdict = evalScoresBlock(result);
+        const readiness = str(result.publication_readiness, 1500);
+        const scoreDump =
+          readiness && /novelty_score|feasibility_score|overall_score|score_breakdown/i.test(readiness);
+        return [verdict, scoreDump ? "" : readiness].filter(Boolean).join("\n\n");
+      })(),
     },
   ];
 }
@@ -184,7 +155,7 @@ export function buildFullReportOutputSections(
     {
       id: "contribution",
       title: "4. Scientific Contribution",
-      body: [str(result.novelty, 8000), str(result.novelty_validation, 4000)].filter(Boolean).join("\n\n"),
+      body: str(result.novelty || result.novelty_validation, 8000),
     },
     {
       id: "architecture",

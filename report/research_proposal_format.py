@@ -202,7 +202,14 @@ def _refs_compact(refs: List[Dict[str, Any]], limit: int = 18) -> str:
     return "\n".join(lines) if lines else "_No ranked references available._"
 
 
-def _literature_review_text(refs: List[Dict[str, Any]], lit_intel: Dict[str, Any]) -> str:
+def _literature_review_text(
+    refs: List[Dict[str, Any]],
+    lit_intel: Dict[str, Any],
+    *,
+    dedicated: str = "",
+) -> str:
+    if dedicated.strip():
+        return _clean_visible_text(dedicated)
     venues = [str(r.get("venue", "")).strip() for r in refs if str(r.get("venue", "")).strip()]
     methods = [str(r.get("methodology_family", r.get("methodology", ""))).strip() for r in refs if str(r.get("methodology_family", r.get("methodology", ""))).strip()]
     benchmarks = [str(r.get("dominant_benchmark_family", "")).strip() for r in refs if str(r.get("dominant_benchmark_family", "")).strip()]
@@ -255,25 +262,7 @@ def _numbered_section(index: int, title: str, body: str) -> str:
 
 
 def _profile_preface_text(profile: str) -> str:
-    if profile == "nature":
-        return (
-            "This report is framed as a concise scientific manuscript emphasizing empirical evidence, "
-            "operational realism, and conservative interpretation of claims."
-        )
-    if profile == "ieee_systems":
-        return (
-            "This report is framed as a systems-oriented technical document emphasizing deployment context, "
-            "benchmark validity, and measurable engineering trade-offs."
-        )
-    if profile == "darpa":
-        return (
-            "This report is framed as a mission-oriented technical analysis emphasizing capability gaps, "
-            "operational constraints, and testable programmatic milestones."
-        )
-    return (
-        "This report is framed as an industrial R&D technical review emphasizing reproducibility, "
-        "benchmark grounding, and deployable systems reasoning."
-    )
+    return ""
 
 
 def _safe_int(value: Any) -> int:
@@ -399,7 +388,17 @@ def _dataset_benchmark_bullets(
     metrics = _ordered_unique(
         [str(item).strip() for ref in refs for item in list(ref.get("reported_metrics") or []) if str(item).strip()]
     )
-    baselines = _ordered_unique([str(x).strip() for x in list((benchmark_intelligence or {}).get("mandatory_baselines") or []) if str(x).strip()])
+    baselines = _ordered_unique(
+        [
+            str(x).strip()
+            for x in list((benchmark_intelligence or {}).get("mandatory_baselines") or [])
+            if str(x).strip()
+            and not any(
+                bad in str(x).lower()
+                for bad in ("networking", "queueing", "logistics", "throughput-only", "generic traffic")
+            )
+        ]
+    )
     risks = _ordered_unique([str(x).strip() for x in list((benchmark_intelligence or {}).get("benchmark_risks") or []) if str(x).strip()])
     bullets: List[str] = []
     if datasets:
@@ -411,8 +410,11 @@ def _dataset_benchmark_bullets(
     if risks:
         bullets.append("Benchmark risks requiring mitigation include " + "; ".join(risks[:4]) + ".")
     family = _clean_visible_text(benchmark_lock)
-    if family:
-        bullets.append(f"The benchmark family lock emphasizes {family}.")
+    if family and not any(
+        bad in family.lower()
+        for bad in ("networking", "queueing", "logistics", "mission native", "multimodal_ai", "unresolved")
+    ):
+        bullets.append(f"Evaluation should follow domain-native protocols aligned with {family}.")
     return bullets[:limit]
 
 
@@ -666,6 +668,25 @@ def build_research_proposal_markdown(result: Dict[str, Any]) -> str:
     literature_landscape = result.get("literature_landscape") or {}
     dashboard_contract = result.get("dashboard_contract") or {}
     evaluation = result.get("evaluation") or {}
+    literature_dedicated = _clean_visible_text(
+        str(result.get("literature_review_narrative") or ""), gap_fallback=gap_fallback
+    )
+    benchmark_dedicated = _clean_visible_text(
+        str(result.get("dataset_benchmark_narrative") or ""), gap_fallback=gap_fallback
+    )
+    deployment_dedicated = _clean_visible_text(
+        str(result.get("deployment_realism_narrative") or ""), gap_fallback=gap_fallback
+    )
+    stress_dedicated = _clean_visible_text(
+        str(result.get("stress_testing_narrative") or ""), gap_fallback=gap_fallback
+    )
+    repro_dedicated = _clean_visible_text(
+        str(result.get("reproducibility_narrative") or ""), gap_fallback=gap_fallback
+    )
+    verdict_dedicated = _clean_visible_text(
+        str((result.get("output_summary_contract") or {}).get("conclusion_summary") or ""),
+        gap_fallback=gap_fallback,
+    )
     profile = str(result.get("report_profile") or infer_publication_profile(topic, result.get("ontology_lock")))
     limitations = _limitations(result)
     preface = _profile_preface_text(profile)
@@ -689,6 +710,8 @@ def build_research_proposal_markdown(result: Dict[str, Any]) -> str:
         + _bullets_from_value([methodology_lock, deployment_lock, env_lock, infra_lock], limit=10, gap_fallback=gap_fallback)
     )[:12]
     benchmark_bullets = _dataset_benchmark_bullets(refs, bench, benchmark_lock, limit=10)
+    if benchmark_dedicated:
+        benchmark_bullets = [benchmark_dedicated] + [b for b in benchmark_bullets if b != benchmark_dedicated][:9]
     cluster_bullets = _cluster_bullets(refs, topic, limit=8)
     citation_bullets = _citation_intelligence_bullets(refs, limit=8)
     semantic_bullets = _semantic_concept_bullets(topic, problem_lock, result.get("scientific_gap_lock") or {}, refs, limit=8)
@@ -805,7 +828,7 @@ def build_research_proposal_markdown(result: Dict[str, Any]) -> str:
             _compose_section(
                 _first_paragraph(
                     (literature_landscape.get("literature_consensus") or ""),
-                    _literature_review_text(refs, lit_intel),
+                    _literature_review_text(refs, lit_intel, dedicated=literature_dedicated),
                     limit=1900,
                     gap_fallback=gap_fallback,
                 ),
@@ -876,7 +899,7 @@ def build_research_proposal_markdown(result: Dict[str, Any]) -> str:
         (
             14,
             "Literature Synthesis",
-            ((_literature_review_text(refs, lit_intel) + "\n\n" + _refs_compact(refs, limit=12)).strip()
+            ((_literature_review_text(refs, lit_intel, dedicated=literature_dedicated) + "\n\n" + _refs_compact(refs, limit=12)).strip()
              or "The literature synthesis should prioritize high-authority studies, methodology depth, and deployment-relevant findings."),
         ),
         (
@@ -1080,7 +1103,7 @@ def build_research_proposal_markdown(result: Dict[str, Any]) -> str:
             35,
             "Industrial / Real-World Applications",
             _compose_section(
-                _first_paragraph(env_lock, deployment_lock, goals, limit=1800, gap_fallback=gap_fallback),
+                deployment_dedicated or _first_paragraph(env_lock, deployment_lock, goals, limit=1800, gap_fallback=gap_fallback),
                 _ordered_unique(
                     _bullets_from_value([deployment_lock, env_lock, goals], limit=6, gap_fallback=gap_fallback)
                 )[:6],
@@ -1117,7 +1140,7 @@ def build_research_proposal_markdown(result: Dict[str, Any]) -> str:
             38,
             "Validation Strategy",
             _compose_section(
-                _first_paragraph(evaluation, bench, limit=1800, gap_fallback=gap_fallback),
+                stress_dedicated or _first_paragraph(evaluation, bench, limit=1800, gap_fallback=gap_fallback),
                 _ordered_unique(evaluation_bullets + benchmark_bullets[:4])[:8],
                 fallback="Validation should combine benchmark-native primary metrics, ablations, stress tests, and deployment diagnostics under leakage-safe evaluation protocols.",
             ),
@@ -1133,7 +1156,8 @@ def build_research_proposal_markdown(result: Dict[str, Any]) -> str:
         (
             40,
             "Final Conclusion",
-            f"The report concludes that {topic} should be pursued through a mission-native methodology, benchmark-valid evaluation design, and deployment-aware evidence strategy anchored in the identified scientific gaps and structured around {str(domain_intelligence.get('scientific_domain') or 'the target domain').lower()}.",
+            verdict_dedicated
+            or f"The report concludes that {topic} should be pursued through domain-native methodology, benchmark-valid evaluation, and deployment-aware evidence anchored in the identified scientific gaps within {str(domain_intelligence.get('primary_domain') or domain_intelligence.get('scientific_domain') or 'the target domain')}.",
         ),
         (
             41,
@@ -1144,9 +1168,10 @@ def build_research_proposal_markdown(result: Dict[str, Any]) -> str:
             42,
             "Appendix",
             _compose_section(
-                _first_paragraph(result.get("combined_constraints_profile"), result.get("domain_requirements"), limit=1600, gap_fallback=gap_fallback),
+                repro_dedicated
+                or _first_paragraph(result.get("combined_constraints_profile"), result.get("domain_requirements"), limit=1600, gap_fallback=gap_fallback),
                 appendix_bullets,
-                fallback="The appendix should archive additional constraints, evidence notes, and supporting methodological details that inform the main manuscript.",
+                fallback="The appendix should archive reproducibility configuration, constraints, and supporting methodological details that inform the main manuscript.",
             ),
         ),
         (

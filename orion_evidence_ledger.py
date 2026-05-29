@@ -280,48 +280,15 @@ def build_gap_dossier_from_evidence(topic: str, ledger: Optional[Dict[str, Any]]
 
 def build_novelty_from_evidence(topic: str, ledger: Optional[Dict[str, Any]]) -> str:
     data = ledger or {}
-    operational = list(data.get("operational_failures") or [])
-    benchmark = list(data.get("benchmark_failures") or [])
-    robustness = list(data.get("robustness_failures") or [])
-    anchors = list(data.get("credible_anchor_titles") or [])
-    methodology = ", ".join(list(data.get("methodology_families") or [])[:3]) or "mission-aligned methodology families"
-    novelty_lines = [
-        "1. Novelty Assessment",
-        "- Novelty Level: Moderate to High",
-        "- Innovation Type: Methodological and deployment-native",
-        "",
-        "2. Why This Is Novel",
-        f"- The proposed work for {topic} is grounded in explicit operational failures rather than generic benchmark gains.",
-        f"- The methodology is constrained by {str(data.get('deployment_family') or 'the target deployment').lower()} and {str(data.get('benchmark_family') or 'mission benchmarks').lower()}, which prevents generic solution drift.",
-        f"- The evidence ledger concentrates on {methodology}, enabling a focused rather than template-driven novelty claim.",
-        "",
-        "3. Research Impact Potential",
-        "- Academic Impact: High",
-        "- Practical Impact: High",
-        "",
-        "4. Feasibility Analysis",
-        "- Technical Difficulty: High",
-        "- Data Availability Risk: Moderate",
-        "- Implementation Complexity: High",
-        "",
-        "5. Publishability Estimate",
-        "- Journal Potential: Strong if the methodology closes the top-ranked operational and benchmark gaps.",
-        "- Required Validation Level: Cross-benchmark robustness plus deployment realism validation.",
-        "",
-        "6. Risk Factors",
-        f"- Operational risk remains tied to {_clean(operational[0], limit=180) if operational else 'field integration bottlenecks'}.",
-        f"- Benchmark risk remains tied to {_clean(benchmark[0], limit=180) if benchmark else 'weak benchmark lineage'}.",
-        f"- Robustness risk remains tied to {_clean(robustness[0], limit=180) if robustness else 'insufficient reproducibility evidence'}.",
-        "",
-        "7. Recommended Research Positioning",
-        "- Frame the work as an evidence-led method for closing deployment-critical and benchmark-critical failure modes under a strict ontology lock.",
-        "",
-        "8. Uniqueness Opportunities (exactly 3 bullets)",
-        f"- Tie deployment decisions to the validated failure modes extracted from {anchors[0] if anchors else 'the ranked evidence corpus'}.",
-        "- Differentiate through benchmark-faithful stress testing instead of generic accuracy claims.",
-        "- Show that the proposed methodology closes an operational bottleneck and not just a statistical gap.",
-    ]
-    return "\n".join(novelty_lines).strip()
+    gap_contract = {
+        "scientific_weakness": (list(data.get("robustness_failures") or [""]) or [""])[0],
+        "operational_consequence": (list(data.get("operational_failures") or [""]) or [""])[0],
+    }
+    domain = {"canonical_family": str(data.get("domain_family") or "")}
+    from orion_downstream_refinement import _resolve_gap_domain_profile, build_scientific_contribution_prose
+
+    profile = _resolve_gap_domain_profile(topic, domain)
+    return build_scientific_contribution_prose(topic, profile, gap_contract)
 
 
 def build_methodology_plan_from_evidence(

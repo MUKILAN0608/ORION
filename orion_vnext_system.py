@@ -1952,6 +1952,26 @@ Views:
         state.ranked_references = ensure_minimum_ranked_refs(
             topic, refs_raw, state.ranked_references or [], min_n=min_ranked
         )
+        if len(state.ranked_references or []) < min_ranked:
+            try:
+                from orion_literature_recovery import recover_ranked_literature
+
+                seed = str((state.ontology_lock or {}).get("registry_key") or "")
+                recovered = recover_ranked_literature(
+                    topic,
+                    refs_raw=refs_raw,
+                    ranked=state.ranked_references or [],
+                    ontology_lock=state.ontology_lock,
+                    seed_family=seed,
+                    min_n=min_ranked,
+                )
+                if len(recovered) > len(state.ranked_references or []):
+                    state.ranked_references = recovered
+                    state.research_pipeline_warnings.append(
+                        f"literature_recovery: pipeline boosted refs to {len(recovered)}"
+                    )
+            except Exception as exc:
+                state.research_pipeline_warnings.append(f"literature_recovery_failed:{exc}")
         state.ranked_references, yr_dropped = filter_refs_by_recency(state.ranked_references or [])
         if yr_dropped:
             state.research_pipeline_warnings.append(

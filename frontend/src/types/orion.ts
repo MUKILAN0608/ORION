@@ -110,6 +110,11 @@ export interface OrionResult {
   impact_estimate?: string;
   novelty_validation?: string;
   novelty?: string;
+  deployment_realism_narrative?: string;
+  dataset_benchmark_narrative?: string;
+  literature_review_narrative?: string;
+  stress_testing_narrative?: string;
+  reproducibility_narrative?: string;
   gap_dossier?: string;
   hypotheses?: string;
   evaluation?: Record<string, unknown> | string;

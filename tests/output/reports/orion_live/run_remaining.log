@@ -1,0 +1,1430 @@
+========== START industrial 04:55:45 ==========
+Running ORION vNext (live). This may take several minutes…
+  topic: Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors
+  output: /home/ammukilan06/orion/tests/output/reports/orion_live
+
+[ORION] Starting vNext pipeline for: Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors...
+2026-05-29 04:55:51,974 | INFO | Starting ORION vNext optimized pipeline | topic=Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors | mode=hybrid
+2026-05-29 04:55:51,974 | INFO | ==============================================================================
+2026-05-29 04:55:51,974 | INFO | [ORION PIPELINE] START — 12-stage vNext scientific orchestration
+2026-05-29 04:55:51,974 | INFO | [ORION PIPELINE] topic=Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors
+2026-05-29 04:55:51,975 | INFO | [ORION PIPELINE] agent_mode=hybrid profile=standard
+2026-05-29 04:55:51,975 | INFO | ==============================================================================
+2026-05-29 04:55:51,975 | INFO | ORION pipeline profile=lite bundle_k=32 ss_target=32 lit_cap=8
+2026-05-29 04:56:05,227 | INFO | Use pytorch device_name: cpu
+2026-05-29 04:56:05,227 | INFO | Load pretrained SentenceTransformer: sentence-transformers/all-MiniLM-L6-v2
+2026-05-29 04:56:06,413 | INFO | Loaded embedding model sentence-transformers/all-MiniLM-L6-v2
+2026-05-29 04:56:06,415 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:56:06,415 | INFO | [ORION STAGE 01/12] MISSION_AND_ROUTING — START
+2026-05-29 04:56:06,415 | INFO | [ORION STAGE 01] title: Mission & ontology routing
+2026-05-29 04:56:06,415 | INFO | [ORION STAGE 01] purpose: Lock mission ontology, benchmark lineage, domain agents, immutable execution graph.
+2026-05-29 04:56:06,415 | INFO | [ORION STAGE 01] strict_domain_lock=True
+2026-05-29 04:56:06,415 | INFO | [ORION STAGE 01] domains=1
+2026-05-29 04:56:06,415 | INFO | [ORION SUB 01] failure_memory_validation matches=0 | isolated=True
+2026-05-29 04:56:07,734 | INFO | [ORION SUB 01] ontology_lock registry=industrial_phm
+2026-05-29 04:56:08,169 | INFO | [ORION STAGE 01/12] MISSION_AND_ROUTING — DONE (1.75s)
+2026-05-29 04:56:08,169 | INFO | [ORION STAGE 01] result routed_agents=2
+2026-05-29 04:56:08,169 | INFO | [ORION STAGE 01] result registry=industrial_phm
+2026-05-29 04:56:08,169 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:56:08,169 | INFO | [STEP 01] mission_and_routing completed in 1.75s
+2026-05-29 04:56:08,170 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:56:08,170 | INFO | [ORION STAGE 02/12] MEMORY_WEB_QUANTUM — START
+2026-05-29 04:56:08,170 | INFO | [ORION STAGE 02] title: Memory, literature retrieval & QIPSR
+2026-05-29 04:56:08,170 | INFO | [ORION STAGE 02] purpose: Retrieve papers, stabilize corpus, ontology-native clusters, semantic session analysis.
+2026-05-29 04:56:08,170 | INFO | [ORION STAGE 02] bundle_k=32
+2026-05-29 04:56:08,498 | INFO | Pinecone memory enabled with index: orion-research-memory
+2026-05-29 04:56:08,505 | INFO | Use pytorch device_name: cpu
+2026-05-29 04:56:08,505 | INFO | Load pretrained SentenceTransformer: all-MiniLM-L6-v2
+2026-05-29 04:56:09,416 | INFO | Semantic embedding enabled with model: all-MiniLM-L6-v2
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 45.64it/s]
+2026-05-29 04:56:09,907 | INFO | OpenTelemetry tracing initialized for orion-distributed
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00,  5.39it/s]Batches: 100%|██████████| 1/1 [00:00<00:00,  5.38it/s]
+2026-05-29 04:56:20,308 | INFO | semmem.augment ok workflow=report-baa5c884092c8e3e0c52 aux_chars=1090 u=0.350
+2026-05-29 04:56:20,314 | INFO | [ORION SUB 02] parallel_retrieval_start providers=web+semantic_scholar+evidence_bundle
+2026-05-29 04:56:21,237 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=12&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:56:21,649 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 429 "
+2026-05-29 04:56:21,650 | WARNING | Semantic Scholar HTTP 429 attempt 1/3
+2026-05-29 04:56:21,676 | INFO | Requesting page (first: True, try: 0): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 04:56:22,311 | INFO | HTTP Request: GET https://api.springernature.com/openaccess/json?q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&p=22&api_key=ff2202a5cddc66d86f69cec54c72b6e8&sort=relevance&datefrom=2021 "HTTP/1.1 200 OK"
+2026-05-29 04:56:22,483 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 04:56:23,188 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 04:56:24,610 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&limit=22&offset=0 "HTTP/1.1 200 OK"
+{
+    "name": "orion.semmem.augment_context",
+    "context": {
+        "trace_id": "0xea9f01324e2ba02dd850ecef0d59f9ed",
+        "span_id": "0x344a996ed2810620",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": "0xf2a51ea2cc8c5ff1",
+    "start_time": "2026-05-29T04:56:09.943706Z",
+    "end_time": "2026-05-29T04:56:20.309000Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "report-baa5c884092c8e3e0c52"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+{
+    "name": "orion.hgfc.hybrid_retrieve",
+    "context": {
+        "trace_id": "0xea9f01324e2ba02dd850ecef0d59f9ed",
+        "span_id": "0xf2a51ea2cc8c5ff1",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": null,
+    "start_time": "2026-05-29T04:56:09.908242Z",
+    "end_time": "2026-05-29T04:56:20.310532Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "report-baa5c884092c8e3e0c52"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+2026-05-29 04:56:28,544 | INFO | HTTP Request: GET https://serpapi.com/search.json?engine=google_scholar&q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&api_key=c19841f4955ec09d67d0beea9bee1ed66c0bebb9829c9d47d22e0e95c1d64900&num=12&as_ylo=2021 "HTTP/1.1 200 OK"
+2026-05-29 04:56:29,486 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=10&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:56:30,953 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:56:31,874 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 429 "
+2026-05-29 04:56:31,875 | WARNING | Semantic Scholar HTTP 429 attempt 1/3
+2026-05-29 04:56:37,367 | INFO | Sleeping: 3.369749 seconds
+2026-05-29 04:56:40,740 | INFO | Requesting page (first: True, try: 1): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 04:56:40,879 | INFO | Sleeping: 3.369783 seconds
+2026-05-29 04:56:42,373 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=10&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:56:42,544 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 429 "
+2026-05-29 04:56:42,545 | WARNING | Semantic Scholar HTTP 429 attempt 1/3
+2026-05-29 04:56:44,252 | INFO | Requesting page (first: True, try: 2): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 04:56:50,928 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=10&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:57:30,556 | INFO | Sleeping: 3.369778 seconds
+2026-05-29 04:57:33,930 | INFO | Requesting page (first: True, try: 3): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 04:57:49,343 | INFO | Sleeping: 3.369777 seconds
+2026-05-29 04:57:52,716 | INFO | Requesting page (first: True, try: 4): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 04:58:23,344 | INFO | Sleeping: 3.369766 seconds
+2026-05-29 04:58:26,718 | INFO | Requesting page (first: True, try: 5): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 04:59:28,501 | WARNING | arXiv client retrieval failed: Page request resulted in HTTP 503 (https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22)
+2026-05-29 04:59:44,066 | INFO | HTTP Request: GET https://export.arxiv.org/api/query?search_query=all%3AReal-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&start=0&max_results=22&sortBy=relevance&sortOrder=descending "HTTP/1.1 429 Too Many Requests"
+2026-05-29 05:01:12,526 | INFO | literature_bundle topic_hash=aa870926ba6569d3ca1c472a papers=4 cache_hits=0 tier3=False
+2026-05-29 05:01:12,528 | INFO | [ORION SUB 02] parallel_retrieval_done ss=0 | bundle=4 | elapsed_sec=292.21
+2026-05-29 05:01:12,529 | INFO | literature_retrieved raw=4 ss=0 bundle=4
+2026-05-29 05:01:12,530 | INFO | [ORION SUB 02] qipsr_prime_parallel_with_literature_stabilize
+2026-05-29 05:01:35,778 | INFO | [ORION SUB 02] literature_stabilize_done ranked=4 | elapsed_sec=23.25
+2026-05-29 05:01:49,289 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:01:50,322 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:01:51,501 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:01:51,887 | INFO | Requesting page (first: True, try: 0): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:01:52,580 | INFO | HTTP Request: GET https://api.springernature.com/openaccess/json?q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&p=22&api_key=ff2202a5cddc66d86f69cec54c72b6e8&sort=relevance&datefrom=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:01:52,641 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:01:52,686 | INFO | HTTP Request: GET https://serpapi.com/search.json?engine=google_scholar&q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&api_key=c19841f4955ec09d67d0beea9bee1ed66c0bebb9829c9d47d22e0e95c1d64900&num=12&as_ylo=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:01:52,788 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:01:53,496 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:01:59,027 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&limit=22&offset=0 "HTTP/1.1 500 Internal Server Error"
+2026-05-29 05:02:05,732 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&limit=22&offset=0 "HTTP/1.1 500 Internal Server Error"
+2026-05-29 05:02:14,046 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&limit=22&offset=0 "HTTP/1.1 500 Internal Server Error"
+2026-05-29 05:02:14,047 | WARNING | CORE HTTP 500 after 3 attempts
+2026-05-29 05:02:22,703 | INFO | Sleeping: 3.221113 seconds
+2026-05-29 05:02:25,928 | INFO | Requesting page (first: True, try: 1): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:03:12,043 | INFO | Sleeping: 3.221113 seconds
+2026-05-29 05:03:15,268 | INFO | Requesting page (first: True, try: 2): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:03:15,399 | INFO | Sleeping: 3.221119 seconds
+2026-05-29 05:03:18,624 | INFO | Requesting page (first: True, try: 3): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:03:49,466 | INFO | Sleeping: 3.221113 seconds
+2026-05-29 05:03:52,691 | INFO | Requesting page (first: True, try: 4): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:04:08,059 | INFO | Sleeping: 3.221111 seconds
+2026-05-29 05:04:11,284 | INFO | Requesting page (first: True, try: 5): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:04:11,385 | WARNING | arXiv client retrieval failed: Page request resulted in HTTP 429 (https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22)
+2026-05-29 05:04:11,600 | INFO | HTTP Request: GET https://export.arxiv.org/api/query?search_query=all%3AReal-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&start=0&max_results=22&sortBy=relevance&sortOrder=descending "HTTP/1.1 429 Unknown Error"
+2026-05-29 05:05:44,169 | INFO | literature_bundle topic_hash=aa870926ba6569d3ca1c472a papers=4 cache_hits=0 tier3=False
+2026-05-29 05:05:44,534 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:06:18,577 | INFO | [ORION SUB 02] qipsr_prime_done elapsed_sec=0.01
+2026-05-29 05:06:18,577 | INFO | [ORION SUB 02] methodology_clustering_start backend=ontology_native | input_refs=4 | total_ranked=4
+2026-05-29 05:06:38,961 | INFO | [ORION SUB 02] methodology_clustering_done elapsed_sec=20.38 | literature_intelligence_refs=4
+2026-05-29 05:06:38,976 | INFO | [ORION STAGE 02/12] MEMORY_WEB_QUANTUM — DONE (630.81s)
+2026-05-29 05:06:38,977 | INFO | [ORION STAGE 02] result ranked_refs=4
+2026-05-29 05:06:38,977 | INFO | [ORION STAGE 02] result methodology_backend=ontology_native_clustering
+2026-05-29 05:06:38,977 | INFO | [ORION STAGE 02] result mean_cred=0.3765
+2026-05-29 05:06:38,977 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:06:38,977 | INFO | [STEP 02] memory_web_quantum completed in 630.81s
+2026-05-29 05:06:38,977 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:06:38,977 | INFO | [ORION STAGE 03/12] CORE_SEMANTIC_GRAPH_AGENTS — START
+2026-05-29 05:06:38,977 | INFO | [ORION STAGE 03] title: Core / semantic / graph intelligence
+2026-05-29 05:06:38,977 | INFO | [ORION STAGE 03] purpose: Web signals, citation trends, semantic alignment (compressed or specialist agents).
+2026-05-29 05:06:38,977 | INFO | [ORION STAGE 03] compress=False
+2026-05-29 05:06:38,978 | INFO | [STEP 03a] core reasoning specialists (4 agents)
+2026-05-29 05:06:40,900 | INFO | [STEP 03b] semantic specialists (5 agents)
+2026-05-29 05:06:42,843 | INFO | [STEP 03c] graph specialists (5 agents)
+2026-05-29 05:06:44,843 | INFO | [STEP 03d] specialist debate
+2026-05-29 05:06:51,894 | INFO | [ORION STAGE 03/12] CORE_SEMANTIC_GRAPH_AGENTS — DONE (12.92s)
+2026-05-29 05:06:51,895 | INFO | [ORION STAGE 03] result compressed=False
+2026-05-29 05:06:51,895 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:06:51,895 | INFO | [STEP 03] core_semantic_graph_agents completed in 12.92s
+2026-05-29 05:06:51,895 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:06:51,895 | INFO | [ORION STAGE 04/12] GOAL_AND_LITERATURE — START
+2026-05-29 05:06:51,895 | INFO | [ORION STAGE 04] title: Goal & literature synthesis
+2026-05-29 05:06:51,895 | INFO | [ORION STAGE 04] purpose: Research goal understanding and literature digest for gap/novelty (pipeline reuse when enabled).
+2026-05-29 05:06:51,896 | INFO | [ORION STAGE 04] reuse=True
+2026-05-29 05:06:56,350 | INFO | [ORION STAGE 04/12] GOAL_AND_LITERATURE — DONE (4.45s)
+2026-05-29 05:06:56,350 | INFO | [ORION STAGE 04] result literature_chars=7134
+2026-05-29 05:06:56,350 | INFO | [ORION STAGE 04] result reuse=True
+2026-05-29 05:06:56,350 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:06:56,350 | INFO | [STEP 04] goal_and_literature completed in 4.45s
+2026-05-29 05:06:56,350 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:06:56,350 | INFO | [ORION STAGE 05/12] GAP_AND_NOVELTY — START
+2026-05-29 05:06:56,350 | INFO | [ORION STAGE 05] title: Gap analysis & novelty
+2026-05-29 05:06:56,351 | INFO | [ORION STAGE 05] purpose: Scientific gap dossier, novelty assessment, ontology-native methodology context.
+2026-05-29 05:06:56,351 | INFO | [ORION SUB 05] gap_input_prepared input_chars=6500
+2026-05-29 05:06:56,369 | INFO | [ORION SUB 05] pre_gap_governance violations=2 | hard_fail=True
+2026-05-29 05:06:56,370 | INFO | [ORION SUB 05] gap_novelty_synthesis blocked=True | reason=graceful_degraded:
+2026-05-29 05:07:06,334 | INFO | [ORION STAGE 05/12] GAP_AND_NOVELTY — DONE (9.98s)
+2026-05-29 05:07:06,334 | INFO | [ORION STAGE 05] result gap_chars=2755
+2026-05-29 05:07:06,334 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:07:06,334 | INFO | [STEP 05] gap_and_novelty completed in 9.98s
+2026-05-29 05:07:06,334 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:07:06,334 | INFO | [ORION STAGE 06/12] DOMAIN_EXPERTS — START
+2026-05-29 05:07:06,334 | INFO | [ORION STAGE 06] title: Domain expert briefs
+2026-05-29 05:07:06,335 | INFO | [ORION STAGE 06] purpose: Routed domain specialists produce mission-aligned expert summaries.
+2026-05-29 05:07:06,335 | INFO | [ORION STAGE 06] expert_count=2
+2026-05-29 05:07:08,026 | INFO | [ORION STAGE 06/12] DOMAIN_EXPERTS — DONE (1.69s)
+2026-05-29 05:07:08,027 | INFO | [ORION STAGE 06] result agents=2
+2026-05-29 05:07:08,027 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:07:08,027 | INFO | [STEP 06] domain_experts completed in 1.69s
+2026-05-29 05:07:08,027 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:07:08,027 | INFO | [ORION STAGE 07/12] FUSION_AND_HYPOTHESES — START
+2026-05-29 05:07:08,027 | INFO | [ORION STAGE 07] title: Fusion & hypotheses
+2026-05-29 05:07:08,027 | INFO | [ORION STAGE 07] purpose: Interdisciplinary fusion and testable hypothesis generation.
+2026-05-29 05:07:08,027 | INFO | [ORION STAGE 07] compressed=False
+2026-05-29 05:07:10,564 | INFO | [ORION STAGE 07/12] FUSION_AND_HYPOTHESES — DONE (2.54s)
+2026-05-29 05:07:10,564 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:07:10,564 | INFO | [STEP 07] fusion_and_hypotheses completed in 2.54s
+2026-05-29 05:07:10,564 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:07:10,564 | INFO | [ORION STAGE 08/12] PLAN_EVALUATE_REFLECT — START
+2026-05-29 05:07:10,564 | INFO | [ORION STAGE 08] title: Plan, evaluate & reflect
+2026-05-29 05:07:10,564 | INFO | [ORION STAGE 08] purpose: Mission-native methodology plan, evaluation metrics, reflection loop.
+2026-05-29 05:07:20,017 | INFO | [ORION SUB 08] plan_synthesis blocked=True
+2026-05-29 05:07:30,132 | INFO | [ORION SUB 08] plan_evaluation
+2026-05-29 05:07:30,146 | INFO | [ORION SUB 08] reflection
+2026-05-29 05:07:34,009 | INFO | [ORION STAGE 08/12] PLAN_EVALUATE_REFLECT — DONE (23.44s)
+2026-05-29 05:07:34,009 | INFO | [ORION STAGE 08] result plan_chars=4921
+2026-05-29 05:07:34,009 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:07:34,009 | INFO | [STEP 08] plan_evaluate_reflect completed in 23.44s
+2026-05-29 05:07:34,010 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:07:34,010 | INFO | [ORION STAGE 09/12] INTEGRITY_AND_HALLUCINATION — START
+2026-05-29 05:07:34,010 | INFO | [ORION STAGE 09] title: Integrity & hallucination checks
+2026-05-29 05:07:34,010 | INFO | [ORION STAGE 09] purpose: Research integrity, hallucination prevention, scientific council (or power-mode skip).
+2026-05-29 05:07:34,011 | INFO | [ORION STAGE 09] skip_swarm=False
+2026-05-29 05:07:40,121 | INFO | [ORION STAGE 09/12] INTEGRITY_AND_HALLUCINATION — DONE (6.11s)
+2026-05-29 05:07:40,121 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:07:40,121 | INFO | [STEP 09] integrity_and_hallucination completed in 6.11s
+2026-05-29 05:07:40,128 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:07:40,128 | INFO | [ORION STAGE 10/12] REPORT_AND_GOVERNOR — START
+2026-05-29 05:07:40,128 | INFO | [ORION STAGE 10] title: Report generation & governor
+2026-05-29 05:07:40,128 | INFO | [ORION STAGE 10] purpose: Final scientific report, benchmark-native governor, validator-first gates.
+2026-05-29 05:07:40,128 | INFO | [ORION STAGE 10] fast_path=true
+2026-05-29 05:07:40,131 | INFO | [ORION SUB 10] report_generation_start halted=True
+2026-05-29 05:07:40,873 | INFO | [ORION STAGE 10/12] REPORT_AND_GOVERNOR — DONE (0.75s)
+2026-05-29 05:07:40,874 | INFO | [ORION STAGE 10] result report_chars=43353
+2026-05-29 05:07:40,874 | INFO | [ORION STAGE 10] result halted=True
+2026-05-29 05:07:40,874 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:07:40,874 | INFO | [STEP 10] report_and_governor completed in 0.75s
+2026-05-29 05:07:40,874 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:07:40,874 | INFO | [ORION STAGE 11/12] PUBLICATION_AGENTS — START
+2026-05-29 05:07:40,874 | INFO | [ORION STAGE 11] title: Publication readiness
+2026-05-29 05:07:40,875 | INFO | [ORION STAGE 11] purpose: Publication / impact / scopus agents (optional in power execution).
+2026-05-29 05:07:40,875 | INFO | [ORION STAGE 11] skip=False
+2026-05-29 05:07:40,875 | INFO | [ORION SUB 11] publication_skipped reason=synthesis_halted
+2026-05-29 05:07:40,876 | INFO | [ORION STAGE 11/12] PUBLICATION_AGENTS — DONE (0.00s)
+2026-05-29 05:07:40,876 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:07:40,876 | INFO | [STEP 11] publication_agents completed in 0.00s
+2026-05-29 05:07:40,876 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:07:40,876 | INFO | [ORION STAGE 12/12] MEMORY_STORE — START
+2026-05-29 05:07:40,876 | INFO | [ORION STAGE 12] title: Memory store & finalize
+2026-05-29 05:07:40,876 | INFO | [ORION STAGE 12] purpose: Persist research cycle to memory tiers; attach profiling and API payload.
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 15.20it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 18.88it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 18.78it/s]
+2026-05-29 05:07:41,852 | INFO | Loading faiss with AVX512 support.
+2026-05-29 05:07:41,919 | INFO | Successfully loaded faiss with AVX512 support.
+2026-05-29 05:07:44,654 | INFO | Neo4j connected: neo4j+s://cf432dec.databases.neo4j.io (user=cf432dec)
+2026-05-29 05:07:44,654 | INFO | Neo4j temporal graph enabled (ADSM)
+2026-05-29 05:07:45,223 | INFO | Using aiokafka event bus
+2026-05-29 05:07:45,356 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <connecting> [IPv4 ('127.0.0.1', 9092)]>: connecting to localhost:9092 [('127.0.0.1', 9092) IPv4]
+2026-05-29 05:07:45,361 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <checking_api_versions_recv> [IPv4 ('127.0.0.1', 9092)]>: Broker version identified as 2.6
+2026-05-29 05:07:45,361 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Connection complete.
+2026-05-29 05:07:45,373 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=1 host=kafka:9092 <connecting> [IPv4 ('127.0.0.1', 9092)]>: connecting to kafka:9092 [('127.0.0.1', 9092) IPv4]
+2026-05-29 05:07:45,374 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=1 host=kafka:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Connection complete.
+2026-05-29 05:07:45,374 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Closing connection. 
+2026-05-29 05:07:45,388 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=1 host=kafka:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Closing connection. 
+2026-05-29 05:07:45,397 | INFO | Aiokafka producer started: localhost:9092
+2026-05-29 05:07:45,397 | INFO | Updating subscribed topics to: frozenset({'orion.workflow.execution'})
+2026-05-29 05:07:45,409 | INFO | Discovered coordinator 1 for group orion-distributed-orion-workflow-execution
+2026-05-29 05:07:45,410 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-workflow-execution
+2026-05-29 05:07:45,410 | INFO | (Re-)joining group orion-distributed-orion-workflow-execution
+2026-05-29 05:07:55,719 | INFO | Joined group 'orion-distributed-orion-workflow-execution' (generation 94) with member_id aiokafka-0.14.0-2ca205e4-34b1-4662-9a8b-510d86e4521c
+2026-05-29 05:07:55,721 | INFO | Successfully synced group orion-distributed-orion-workflow-execution with generation 94
+2026-05-29 05:07:55,722 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.workflow.execution', partition=0), TopicPartition(topic='orion.workflow.execution', partition=2)} for group orion-distributed-orion-workflow-execution
+2026-05-29 05:07:55,722 | INFO | Aiokafka consumer started topic=orion.workflow.execution group=orion-distributed
+2026-05-29 05:07:55,723 | INFO | Updating subscribed topics to: frozenset({'orion.telemetry'})
+2026-05-29 05:07:55,736 | INFO | Discovered coordinator 1 for group orion-distributed-orion-telemetry
+2026-05-29 05:07:55,736 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-telemetry
+2026-05-29 05:07:55,736 | INFO | (Re-)joining group orion-distributed-orion-telemetry
+2026-05-29 05:08:03,951 | INFO | Joined group 'orion-distributed-orion-telemetry' (generation 113) with member_id aiokafka-0.14.0-895d5be6-8118-4955-8027-fa9e0d5c3fe8
+2026-05-29 05:08:03,953 | INFO | Successfully synced group orion-distributed-orion-telemetry with generation 113
+2026-05-29 05:08:03,953 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.telemetry', partition=1)} for group orion-distributed-orion-telemetry
+2026-05-29 05:08:03,954 | INFO | Aiokafka consumer started topic=orion.telemetry group=orion-distributed
+2026-05-29 05:08:03,954 | INFO | Updating subscribed topics to: frozenset({'orion.agent.outputs'})
+2026-05-29 05:08:03,969 | INFO | Discovered coordinator 1 for group orion-distributed-orion-agent-outputs
+2026-05-29 05:08:03,969 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-agent-outputs
+2026-05-29 05:08:03,969 | INFO | (Re-)joining group orion-distributed-orion-agent-outputs
+2026-05-29 05:08:15,951 | INFO | Joined group 'orion-distributed-orion-agent-outputs' (generation 113) with member_id aiokafka-0.14.0-9d7895e3-9f62-4fa6-83cc-35b283028090
+2026-05-29 05:08:15,953 | INFO | Successfully synced group orion-distributed-orion-agent-outputs with generation 113
+2026-05-29 05:08:15,953 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.agent.outputs', partition=1)} for group orion-distributed-orion-agent-outputs
+2026-05-29 05:08:15,954 | INFO | Aiokafka consumer started topic=orion.agent.outputs group=orion-distributed
+2026-05-29 05:08:15,954 | INFO | Updating subscribed topics to: frozenset({'orion.semantic.events'})
+2026-05-29 05:08:15,970 | INFO | Discovered coordinator 1 for group orion-distributed-orion-semantic-events
+2026-05-29 05:08:15,970 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-semantic-events
+2026-05-29 05:08:15,971 | INFO | (Re-)joining group orion-distributed-orion-semantic-events
+2026-05-29 05:08:28,067 | INFO | Joined group 'orion-distributed-orion-semantic-events' (generation 114) with member_id aiokafka-0.14.0-040373f5-3cb0-456b-817b-0d7e5904566c
+2026-05-29 05:08:28,069 | INFO | Successfully synced group orion-distributed-orion-semantic-events with generation 114
+2026-05-29 05:08:28,069 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.semantic.events', partition=2), TopicPartition(topic='orion.semantic.events', partition=0)} for group orion-distributed-orion-semantic-events
+2026-05-29 05:08:28,070 | INFO | Aiokafka consumer started topic=orion.semantic.events group=orion-distributed
+2026-05-29 05:08:28,076 | INFO | semmem.episode workflow=report-baa5c884092c8e3e0c52 episode=ep-eeac8c0302714155 u=1.000 registry=industrial_phm
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.90it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.13it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.21it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.17it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 30.63it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.70it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 26.52it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.61it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 30.02it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 24.55it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.69it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 30.34it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.37it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.46it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.57it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.41it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 30.87it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 24.39it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 27.04it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.05it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 29.36it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 29.67it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.52it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 28.19it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 26.13it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 26.70it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.12it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.72it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.25it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 28.27it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.51it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.10it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 28.42it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 18.97it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.22it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.84it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.48it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 26.81it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.76it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.11it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.00it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.11it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 27.74it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]{
+    "name": "orion.semmem.record_episode",
+    "context": {
+        "trace_id": "0xf789b7501ba69e60f17ae38e68b65ebd",
+        "span_id": "0x3978bf3a330c71fa",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": null,
+    "start_time": "2026-05-29T05:07:41.543262Z",
+    "end_time": "2026-05-29T05:08:28.077068Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "report-baa5c884092c8e3e0c52"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+{
+    "name": "orion.semmem.save_replay_snapshot",
+    "context": {
+        "trace_id": "0x1eb74a5caa9dade023136e134e12709c",
+        "span_id": "0x1bdb3499afed7cef",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": null,
+    "start_time": "2026-05-29T05:08:28.077870Z",
+    "end_time": "2026-05-29T05:08:28.086453Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "report-baa5c884092c8e3e0c52"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+Batches: 100%|██████████| 1/1 [00:00<00:00, 21.10it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 18.61it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 18.94it/s]
+2026-05-29 05:08:31,520 | INFO | [ORION STAGE 12/12] MEMORY_STORE — DONE (50.64s)
+2026-05-29 05:08:31,520 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:08:31,520 | INFO | [STEP 12] memory_store completed in 50.64s
+2026-05-29 05:08:31,622 | INFO | ==============================================================================
+2026-05-29 05:08:31,622 | INFO | [ORION PIPELINE] COMPLETE total=763.38s ranked_refs=4 warnings=48
+2026-05-29 05:08:31,622 | INFO | [ORION PIPELINE]   stage memory_web_quantum           630.81s
+2026-05-29 05:08:31,623 | INFO | [ORION PIPELINE]   stage memory_store                 50.64s
+2026-05-29 05:08:31,623 | INFO | [ORION PIPELINE]   stage plan_evaluate_reflect        23.44s
+2026-05-29 05:08:31,623 | INFO | [ORION PIPELINE]   stage core_semantic_graph_agents   12.92s
+2026-05-29 05:08:31,623 | INFO | [ORION PIPELINE]   stage gap_and_novelty              9.98s
+2026-05-29 05:08:31,623 | INFO | [ORION PIPELINE]   stage integrity_and_hallucination  6.11s
+2026-05-29 05:08:31,623 | INFO | [ORION PIPELINE]   stage goal_and_literature          4.45s
+2026-05-29 05:08:31,623 | INFO | [ORION PIPELINE]   stage fusion_and_hypotheses        2.54s
+2026-05-29 05:08:31,623 | INFO | [ORION PIPELINE]   stage mission_and_routing          1.75s
+2026-05-29 05:08:31,623 | INFO | [ORION PIPELINE]   stage domain_experts               1.69s
+2026-05-29 05:08:31,623 | INFO | [ORION PIPELINE]   stage report_and_governor          0.75s
+2026-05-29 05:08:31,623 | INFO | [ORION PIPELINE]   stage publication_agents           0.00s
+2026-05-29 05:08:31,623 | INFO | ==============================================================================
+2026-05-29 05:08:31,624 | INFO | [PROFILE] total=763.38s memory_mb=1344.7 cpu_percent=3.7 workers=8
+2026-05-29 05:08:32,032 | INFO | vnext post-processing: research proposal markdown
+2026-05-29 05:08:32,294 | INFO | vnext run payload ready | ranked_refs=4 | report_chars=43353
+2026-05-29 05:08:32,295 | INFO | vnext post-processing: structured synthesis
+2026-05-29 05:08:32,295 | INFO | vnext run_orion_vnext complete
+2026-05-29 05:08:34,135 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:08:35,327 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:08:36,487 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:08:36,917 | INFO | Requesting page (first: True, try: 0): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:08:37,196 | INFO | Sleeping: 3.131987 seconds
+2026-05-29 05:08:37,591 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:08:37,624 | INFO | HTTP Request: GET https://api.springernature.com/openaccess/json?q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&p=22&api_key=ff2202a5cddc66d86f69cec54c72b6e8&sort=relevance&datefrom=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:08:37,698 | INFO | HTTP Request: GET https://serpapi.com/search.json?engine=google_scholar&q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&api_key=c19841f4955ec09d67d0beea9bee1ed66c0bebb9829c9d47d22e0e95c1d64900&num=12&as_ylo=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:08:40,331 | INFO | Requesting page (first: True, try: 1): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:08:40,423 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:08:40,878 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&limit=22&offset=0 "HTTP/1.1 200 OK"
+2026-05-29 05:08:42,675 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:09:26,382 | INFO | Sleeping: 3.131976 seconds
+2026-05-29 05:09:29,517 | INFO | Requesting page (first: True, try: 2): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:09:44,894 | INFO | Sleeping: 3.131984 seconds
+2026-05-29 05:09:48,029 | INFO | Requesting page (first: True, try: 3): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:09:48,168 | INFO | Sleeping: 3.131988 seconds
+2026-05-29 05:09:51,303 | INFO | Requesting page (first: True, try: 4): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:09:51,413 | INFO | Sleeping: 3.131988 seconds
+2026-05-29 05:09:54,549 | INFO | Requesting page (first: True, try: 5): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:09:54,678 | WARNING | arXiv client retrieval failed: Page request resulted in HTTP 429 (https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22)
+2026-05-29 05:10:10,120 | INFO | HTTP Request: GET https://export.arxiv.org/api/query?search_query=all%3AReal-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&start=0&max_results=22&sortBy=relevance&sortOrder=descending "HTTP/1.1 429 Unknown Error"
+2026-05-29 05:12:07,061 | INFO | literature_bundle topic_hash=aa870926ba6569d3ca1c472a papers=9 cache_hits=0 tier3=False
+2026-05-29 05:12:07,373 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+[ORION] Pipeline finished in 1055s. warnings=49
+[ORION] Saved JSON: /home/ammukilan06/orion/tests/output/reports/orion_live/industrial_20260529_045546.json
+[ORION] Latest JSON: /home/ammukilan06/orion/tests/output/reports/orion_live/industrial_latest.json
+2026-05-29 05:13:21,496 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+2026-05-29 05:13:21,497 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+2026-05-29 05:13:21,497 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+2026-05-29 05:13:21,497 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+2026-05-29 05:13:22,123 | ERROR | Unclosed AIOKafkaProducer
+producer: <aiokafka.producer.producer.AIOKafkaProducer object at 0x7981caa404c0>
+2026-05-29 05:13:22,123 | ERROR | Unclosed AIOKafkaConsumer
+consumer: <aiokafka.consumer.consumer.AIOKafkaConsumer object at 0x7981ca669150>
+2026-05-29 05:13:22,124 | ERROR | Unclosed AIOKafkaConsumer
+consumer: <aiokafka.consumer.consumer.AIOKafkaConsumer object at 0x7981ca66ad10>
+2026-05-29 05:13:22,124 | ERROR | Unclosed AIOKafkaConsumer
+consumer: <aiokafka.consumer.consumer.AIOKafkaConsumer object at 0x7981ca6692a0>
+2026-05-29 05:13:22,125 | ERROR | Unclosed AIOKafkaConsumer
+consumer: <aiokafka.consumer.consumer.AIOKafkaConsumer object at 0x7981ca9da560>
+========== START cyber 05:13:25 ==========
+Running ORION vNext (live). This may take several minutes…
+  topic: Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion
+  output: /home/ammukilan06/orion/tests/output/reports/orion_live
+
+Traceback (most recent call last):
+  File "/home/ammukilan06/orion/scripts/run_orion_live_report.py", line 214, in <module>
+    raise SystemExit(main())
+  File "/home/ammukilan06/orion/scripts/run_orion_live_report.py", line 196, in main
+    save_json=not args.no_save_json,
+AttributeError: 'Namespace' object has no attribute 'no_save_json'
+========== START cyber 05:13:37 ==========
+Running ORION vNext (live). This may take several minutes…
+  topic: Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion
+  output: /home/ammukilan06/orion/tests/output/reports/orion_live
+
+[ORION] Starting vNext pipeline for: Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion...
+2026-05-29 05:13:43,870 | INFO | Starting ORION vNext optimized pipeline | topic=Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion | mode=hybrid
+2026-05-29 05:13:43,870 | INFO | ==============================================================================
+2026-05-29 05:13:43,871 | INFO | [ORION PIPELINE] START — 12-stage vNext scientific orchestration
+2026-05-29 05:13:43,871 | INFO | [ORION PIPELINE] topic=Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion
+2026-05-29 05:13:43,871 | INFO | [ORION PIPELINE] agent_mode=hybrid profile=standard
+2026-05-29 05:13:43,871 | INFO | ==============================================================================
+2026-05-29 05:13:43,871 | INFO | ORION pipeline profile=lite bundle_k=32 ss_target=32 lit_cap=8
+2026-05-29 05:13:57,115 | INFO | Use pytorch device_name: cpu
+2026-05-29 05:13:57,116 | INFO | Load pretrained SentenceTransformer: sentence-transformers/all-MiniLM-L6-v2
+2026-05-29 05:13:58,323 | INFO | Loaded embedding model sentence-transformers/all-MiniLM-L6-v2
+2026-05-29 05:13:58,324 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:13:58,324 | INFO | [ORION STAGE 01/12] MISSION_AND_ROUTING — START
+2026-05-29 05:13:58,324 | INFO | [ORION STAGE 01] title: Mission & ontology routing
+2026-05-29 05:13:58,324 | INFO | [ORION STAGE 01] purpose: Lock mission ontology, benchmark lineage, domain agents, immutable execution graph.
+2026-05-29 05:13:58,325 | INFO | [ORION STAGE 01] strict_domain_lock=True
+2026-05-29 05:13:58,325 | INFO | [ORION STAGE 01] domains=1
+2026-05-29 05:13:58,325 | INFO | [ORION SUB 01] failure_memory_validation matches=0 | isolated=True
+2026-05-29 05:13:59,718 | INFO | [ORION SUB 01] ontology_lock registry=cybersecurity
+2026-05-29 05:14:00,171 | INFO | [ORION STAGE 01/12] MISSION_AND_ROUTING — DONE (1.85s)
+2026-05-29 05:14:00,171 | INFO | [ORION STAGE 01] result routed_agents=2
+2026-05-29 05:14:00,171 | INFO | [ORION STAGE 01] result registry=cybersecurity
+2026-05-29 05:14:00,171 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:14:00,171 | INFO | [STEP 01] mission_and_routing completed in 1.85s
+2026-05-29 05:14:00,171 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:14:00,171 | INFO | [ORION STAGE 02/12] MEMORY_WEB_QUANTUM — START
+2026-05-29 05:14:00,171 | INFO | [ORION STAGE 02] title: Memory, literature retrieval & QIPSR
+2026-05-29 05:14:00,172 | INFO | [ORION STAGE 02] purpose: Retrieve papers, stabilize corpus, ontology-native clusters, semantic session analysis.
+2026-05-29 05:14:00,172 | INFO | [ORION STAGE 02] bundle_k=32
+2026-05-29 05:14:00,457 | INFO | Pinecone memory enabled with index: orion-research-memory
+2026-05-29 05:14:00,464 | INFO | Use pytorch device_name: cpu
+2026-05-29 05:14:00,465 | INFO | Load pretrained SentenceTransformer: all-MiniLM-L6-v2
+2026-05-29 05:14:01,376 | INFO | Semantic embedding enabled with model: all-MiniLM-L6-v2
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 41.69it/s]
+2026-05-29 05:14:01,800 | INFO | OpenTelemetry tracing initialized for orion-distributed
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00,  6.07it/s]Batches: 100%|██████████| 1/1 [00:00<00:00,  6.05it/s]
+2026-05-29 05:14:12,071 | INFO | semmem.augment ok workflow=report-70f28330fb63698f4c45 aux_chars=1090 u=0.350
+2026-05-29 05:14:12,075 | INFO | [ORION SUB 02] parallel_retrieval_start providers=web+semantic_scholar+evidence_bundle
+2026-05-29 05:14:13,374 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&limit=12&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:14:13,845 | INFO | Requesting page (first: True, try: 0): https://export.arxiv.org/api/query?search_query=Enterprise+SOC+Threat+Correlation+with+EDR+and+Network+Telemetry+Fusion&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:14:13,861 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:14:14,527 | INFO | HTTP Request: GET https://api.springernature.com/openaccess/json?q=Enterprise+SOC+Threat+Correlation+with+EDR+and+Network+Telemetry+Fusion&p=22&api_key=ff2202a5cddc66d86f69cec54c72b6e8&sort=relevance&datefrom=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:14:14,956 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:14:15,865 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&limit=20&offset=20&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 429 "
+2026-05-29 05:14:15,866 | WARNING | Semantic Scholar HTTP 429 attempt 1/3
+{
+    "name": "orion.semmem.augment_context",
+    "context": {
+        "trace_id": "0xa987d430c87681e7fc47010f13224752",
+        "span_id": "0x4eea71a8326f9203",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": "0x1aa34a46da490bcf",
+    "start_time": "2026-05-29T05:14:01.839145Z",
+    "end_time": "2026-05-29T05:14:12.071653Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "report-70f28330fb63698f4c45"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+{
+    "name": "orion.hgfc.hybrid_retrieve",
+    "context": {
+        "trace_id": "0xa987d430c87681e7fc47010f13224752",
+        "span_id": "0x1aa34a46da490bcf",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": null,
+    "start_time": "2026-05-29T05:14:01.801412Z",
+    "end_time": "2026-05-29T05:14:12.072657Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "report-70f28330fb63698f4c45"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+2026-05-29 05:14:17,051 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Enterprise+SOC+Threat+Correlation+with+EDR+and+Network+Telemetry+Fusion&limit=22&offset=0 "HTTP/1.1 200 OK"
+2026-05-29 05:14:21,025 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:14:22,483 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&limit=10&offset=20&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CexternalIds%2Cjournal "HTTP/1.1 400 Bad Request"
+2026-05-29 05:14:23,690 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:14:24,583 | INFO | Sleeping: 3.485118 seconds
+2026-05-29 05:14:24,680 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 429 "
+2026-05-29 05:14:24,681 | WARNING | Semantic Scholar HTTP 429 attempt 1/3
+2026-05-29 05:14:24,834 | INFO | HTTP Request: GET https://serpapi.com/search.json?engine=google_scholar&q=Enterprise+SOC+Threat+Correlation+with+EDR+and+Network+Telemetry+Fusion&api_key=c19841f4955ec09d67d0beea9bee1ed66c0bebb9829c9d47d22e0e95c1d64900&num=12&as_ylo=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:14:26,246 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Enterprise+SOC+Threat+Correlation+with+EDR+and+Network+Telemetry+Fusion&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:14:28,072 | INFO | Requesting page (first: True, try: 1): https://export.arxiv.org/api/query?search_query=Enterprise+SOC+Threat+Correlation+with+EDR+and+Network+Telemetry+Fusion&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:14:33,216 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&limit=10&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CexternalIds%2Cjournal "HTTP/1.1 429 "
+2026-05-29 05:14:33,217 | WARNING | Semantic Scholar HTTP 429 attempt 2/3
+2026-05-29 05:14:43,280 | INFO | Sleeping: 3.485142 seconds
+2026-05-29 05:14:46,768 | INFO | Requesting page (first: True, try: 2): https://export.arxiv.org/api/query?search_query=Enterprise+SOC+Threat+Correlation+with+EDR+and+Network+Telemetry+Fusion&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:14:46,858 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&limit=5&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:14:54,613 | INFO | Got first page: 22 of 558781 total results
+2026-05-29 05:17:49,861 | INFO | literature_bundle topic_hash=167238d69b106abeab33de91 papers=11 cache_hits=0 tier3=False
+2026-05-29 05:17:49,862 | INFO | [ORION SUB 02] parallel_retrieval_done ss=0 | bundle=11 | elapsed_sec=217.79
+2026-05-29 05:17:49,864 | INFO | literature_retrieved raw=11 ss=0 bundle=11
+2026-05-29 05:17:49,865 | INFO | [ORION SUB 02] qipsr_prime_parallel_with_literature_stabilize
+2026-05-29 05:18:31,831 | INFO | [ORION SUB 02] literature_stabilize_done ranked=5 | elapsed_sec=41.97
+2026-05-29 05:19:21,142 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:19:22,072 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&limit=20&offset=20&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 400 Bad Request"
+2026-05-29 05:19:23,111 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 429 "
+2026-05-29 05:19:23,112 | WARNING | Semantic Scholar HTTP 429 attempt 1/3
+2026-05-29 05:19:32,096 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&limit=10&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:19:33,318 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:19:33,743 | INFO | Requesting page (first: True, try: 0): https://export.arxiv.org/api/query?search_query=Enterprise+SOC+Threat+Correlation+with+EDR+and+Network+Telemetry+Fusion&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:19:34,007 | INFO | Got first page: 22 of 558781 total results
+2026-05-29 05:19:34,105 | INFO | HTTP Request: GET https://serpapi.com/search.json?engine=google_scholar&q=Enterprise+SOC+Threat+Correlation+with+EDR+and+Network+Telemetry+Fusion&api_key=c19841f4955ec09d67d0beea9bee1ed66c0bebb9829c9d47d22e0e95c1d64900&num=12&as_ylo=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:19:34,480 | INFO | HTTP Request: GET https://api.springernature.com/openaccess/json?q=Enterprise+SOC+Threat+Correlation+with+EDR+and+Network+Telemetry+Fusion&p=22&api_key=ff2202a5cddc66d86f69cec54c72b6e8&sort=relevance&datefrom=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:19:34,567 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:19:36,569 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Enterprise+SOC+Threat+Correlation+with+EDR+and+Network+Telemetry+Fusion&limit=22&offset=0 "HTTP/1.1 200 OK"
+2026-05-29 05:19:37,761 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Enterprise+SOC+Threat+Correlation+EDR+Network+Telemetry+Fusion&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:19:39,127 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Enterprise+SOC+Threat+Correlation+with+EDR+and+Network+Telemetry+Fusion&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:22:52,936 | INFO | literature_bundle topic_hash=167238d69b106abeab33de91 papers=11 cache_hits=0 tier3=False
+2026-05-29 05:24:21,489 | INFO | [ORION SUB 02] qipsr_prime_done elapsed_sec=0.01
+2026-05-29 05:24:21,489 | INFO | [ORION SUB 02] methodology_clustering_start backend=ontology_native | input_refs=12 | total_ranked=12
+2026-05-29 05:25:58,292 | INFO | [ORION SUB 02] methodology_clustering_done elapsed_sec=96.8 | literature_intelligence_refs=12
+2026-05-29 05:25:58,327 | INFO | [ORION STAGE 02/12] MEMORY_WEB_QUANTUM — DONE (718.16s)
+2026-05-29 05:25:58,328 | INFO | [ORION STAGE 02] result ranked_refs=12
+2026-05-29 05:25:58,328 | INFO | [ORION STAGE 02] result methodology_backend=ontology_native_clustering
+2026-05-29 05:25:58,328 | INFO | [ORION STAGE 02] result mean_cred=0.3698
+2026-05-29 05:25:58,328 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:25:58,328 | INFO | [STEP 02] memory_web_quantum completed in 718.16s
+2026-05-29 05:25:58,328 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:25:58,328 | INFO | [ORION STAGE 03/12] CORE_SEMANTIC_GRAPH_AGENTS — START
+2026-05-29 05:25:58,328 | INFO | [ORION STAGE 03] title: Core / semantic / graph intelligence
+2026-05-29 05:25:58,328 | INFO | [ORION STAGE 03] purpose: Web signals, citation trends, semantic alignment (compressed or specialist agents).
+2026-05-29 05:25:58,328 | INFO | [ORION STAGE 03] compress=False
+2026-05-29 05:25:58,330 | INFO | [STEP 03a] core reasoning specialists (4 agents)
+2026-05-29 05:26:00,304 | INFO | [STEP 03b] semantic specialists (5 agents)
+2026-05-29 05:26:02,224 | INFO | [STEP 03c] graph specialists (5 agents)
+2026-05-29 05:26:04,285 | INFO | [STEP 03d] specialist debate
+2026-05-29 05:26:11,150 | INFO | [ORION STAGE 03/12] CORE_SEMANTIC_GRAPH_AGENTS — DONE (12.82s)
+2026-05-29 05:26:11,150 | INFO | [ORION STAGE 03] result compressed=False
+2026-05-29 05:26:11,150 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:26:11,151 | INFO | [STEP 03] core_semantic_graph_agents completed in 12.82s
+2026-05-29 05:26:11,151 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:26:11,151 | INFO | [ORION STAGE 04/12] GOAL_AND_LITERATURE — START
+2026-05-29 05:26:11,151 | INFO | [ORION STAGE 04] title: Goal & literature synthesis
+2026-05-29 05:26:11,151 | INFO | [ORION STAGE 04] purpose: Research goal understanding and literature digest for gap/novelty (pipeline reuse when enabled).
+2026-05-29 05:26:11,151 | INFO | [ORION STAGE 04] reuse=True
+2026-05-29 05:26:15,529 | INFO | [ORION STAGE 04/12] GOAL_AND_LITERATURE — DONE (4.38s)
+2026-05-29 05:26:15,529 | INFO | [ORION STAGE 04] result literature_chars=14189
+2026-05-29 05:26:15,529 | INFO | [ORION STAGE 04] result reuse=True
+2026-05-29 05:26:15,529 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:26:15,529 | INFO | [STEP 04] goal_and_literature completed in 4.38s
+2026-05-29 05:26:15,529 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:26:15,529 | INFO | [ORION STAGE 05/12] GAP_AND_NOVELTY — START
+2026-05-29 05:26:15,530 | INFO | [ORION STAGE 05] title: Gap analysis & novelty
+2026-05-29 05:26:15,530 | INFO | [ORION STAGE 05] purpose: Scientific gap dossier, novelty assessment, ontology-native methodology context.
+2026-05-29 05:26:15,530 | INFO | [ORION SUB 05] gap_input_prepared input_chars=6500
+2026-05-29 05:26:15,576 | INFO | [ORION SUB 05] pre_gap_governance violations=1 | hard_fail=True
+2026-05-29 05:26:15,576 | INFO | [ORION SUB 05] gap_novelty_synthesis blocked=True | reason=graceful_degraded:
+2026-05-29 05:27:05,371 | INFO | [ORION STAGE 05/12] GAP_AND_NOVELTY — DONE (49.84s)
+2026-05-29 05:27:05,371 | INFO | [ORION STAGE 05] result gap_chars=2725
+2026-05-29 05:27:05,371 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:27:05,371 | INFO | [STEP 05] gap_and_novelty completed in 49.84s
+2026-05-29 05:27:05,372 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:27:05,372 | INFO | [ORION STAGE 06/12] DOMAIN_EXPERTS — START
+2026-05-29 05:27:05,372 | INFO | [ORION STAGE 06] title: Domain expert briefs
+2026-05-29 05:27:05,372 | INFO | [ORION STAGE 06] purpose: Routed domain specialists produce mission-aligned expert summaries.
+2026-05-29 05:27:05,372 | INFO | [ORION STAGE 06] expert_count=2
+2026-05-29 05:27:07,474 | INFO | [ORION STAGE 06/12] DOMAIN_EXPERTS — DONE (2.10s)
+2026-05-29 05:27:07,474 | INFO | [ORION STAGE 06] result agents=2
+2026-05-29 05:27:07,474 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:27:07,475 | INFO | [STEP 06] domain_experts completed in 2.10s
+2026-05-29 05:27:07,475 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:27:07,475 | INFO | [ORION STAGE 07/12] FUSION_AND_HYPOTHESES — START
+2026-05-29 05:27:07,475 | INFO | [ORION STAGE 07] title: Fusion & hypotheses
+2026-05-29 05:27:07,475 | INFO | [ORION STAGE 07] purpose: Interdisciplinary fusion and testable hypothesis generation.
+2026-05-29 05:27:07,475 | INFO | [ORION STAGE 07] compressed=False
+2026-05-29 05:27:09,823 | INFO | [ORION STAGE 07/12] FUSION_AND_HYPOTHESES — DONE (2.35s)
+2026-05-29 05:27:09,823 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:27:09,823 | INFO | [STEP 07] fusion_and_hypotheses completed in 2.35s
+2026-05-29 05:27:09,823 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:27:09,823 | INFO | [ORION STAGE 08/12] PLAN_EVALUATE_REFLECT — START
+2026-05-29 05:27:09,824 | INFO | [ORION STAGE 08] title: Plan, evaluate & reflect
+2026-05-29 05:27:09,824 | INFO | [ORION STAGE 08] purpose: Mission-native methodology plan, evaluation metrics, reflection loop.
+2026-05-29 05:27:57,949 | INFO | [ORION SUB 08] plan_synthesis blocked=True
+2026-05-29 05:28:08,972 | INFO | [ORION SUB 08] plan_evaluation
+2026-05-29 05:28:08,987 | INFO | [ORION SUB 08] reflection
+2026-05-29 05:28:12,879 | INFO | [ORION STAGE 08/12] PLAN_EVALUATE_REFLECT — DONE (63.06s)
+2026-05-29 05:28:12,879 | INFO | [ORION STAGE 08] result plan_chars=5294
+2026-05-29 05:28:12,879 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:28:12,880 | INFO | [STEP 08] plan_evaluate_reflect completed in 63.06s
+2026-05-29 05:28:12,880 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:28:12,881 | INFO | [ORION STAGE 09/12] INTEGRITY_AND_HALLUCINATION — START
+2026-05-29 05:28:12,881 | INFO | [ORION STAGE 09] title: Integrity & hallucination checks
+2026-05-29 05:28:12,881 | INFO | [ORION STAGE 09] purpose: Research integrity, hallucination prevention, scientific council (or power-mode skip).
+2026-05-29 05:28:12,881 | INFO | [ORION STAGE 09] skip_swarm=False
+2026-05-29 05:28:19,481 | INFO | [ORION STAGE 09/12] INTEGRITY_AND_HALLUCINATION — DONE (6.60s)
+2026-05-29 05:28:19,481 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:28:19,481 | INFO | [STEP 09] integrity_and_hallucination completed in 6.60s
+2026-05-29 05:28:19,488 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:28:19,489 | INFO | [ORION STAGE 10/12] REPORT_AND_GOVERNOR — START
+2026-05-29 05:28:19,489 | INFO | [ORION STAGE 10] title: Report generation & governor
+2026-05-29 05:28:19,489 | INFO | [ORION STAGE 10] purpose: Final scientific report, benchmark-native governor, validator-first gates.
+2026-05-29 05:28:19,489 | INFO | [ORION STAGE 10] fast_path=true
+2026-05-29 05:28:19,492 | INFO | [ORION SUB 10] report_generation_start halted=True
+2026-05-29 05:28:20,308 | INFO | [ORION STAGE 10/12] REPORT_AND_GOVERNOR — DONE (0.82s)
+2026-05-29 05:28:20,308 | INFO | [ORION STAGE 10] result report_chars=46595
+2026-05-29 05:28:20,308 | INFO | [ORION STAGE 10] result halted=True
+2026-05-29 05:28:20,308 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:28:20,308 | INFO | [STEP 10] report_and_governor completed in 0.82s
+2026-05-29 05:28:20,308 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:28:20,308 | INFO | [ORION STAGE 11/12] PUBLICATION_AGENTS — START
+2026-05-29 05:28:20,308 | INFO | [ORION STAGE 11] title: Publication readiness
+2026-05-29 05:28:20,308 | INFO | [ORION STAGE 11] purpose: Publication / impact / scopus agents (optional in power execution).
+2026-05-29 05:28:20,308 | INFO | [ORION STAGE 11] skip=False
+2026-05-29 05:28:20,309 | INFO | [ORION SUB 11] publication_skipped reason=synthesis_halted
+2026-05-29 05:28:20,309 | INFO | [ORION STAGE 11/12] PUBLICATION_AGENTS — DONE (0.00s)
+2026-05-29 05:28:20,309 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:28:20,309 | INFO | [STEP 11] publication_agents completed in 0.00s
+2026-05-29 05:28:20,310 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:28:20,310 | INFO | [ORION STAGE 12/12] MEMORY_STORE — START
+2026-05-29 05:28:20,310 | INFO | [ORION STAGE 12] title: Memory store & finalize
+2026-05-29 05:28:20,310 | INFO | [ORION STAGE 12] purpose: Persist research cycle to memory tiers; attach profiling and API payload.
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.81it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 16.98it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 15.68it/s]
+2026-05-29 05:28:21,386 | INFO | Loading faiss with AVX512 support.
+2026-05-29 05:28:21,464 | INFO | Successfully loaded faiss with AVX512 support.
+2026-05-29 05:28:24,313 | INFO | Neo4j connected: neo4j+s://cf432dec.databases.neo4j.io (user=cf432dec)
+2026-05-29 05:28:24,313 | INFO | Neo4j temporal graph enabled (ADSM)
+2026-05-29 05:28:24,878 | INFO | Using aiokafka event bus
+2026-05-29 05:28:25,013 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <connecting> [IPv4 ('127.0.0.1', 9092)]>: connecting to localhost:9092 [('127.0.0.1', 9092) IPv4]
+2026-05-29 05:28:25,017 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <checking_api_versions_recv> [IPv4 ('127.0.0.1', 9092)]>: Broker version identified as 2.6
+2026-05-29 05:28:25,017 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Connection complete.
+2026-05-29 05:28:25,028 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=1 host=kafka:9092 <connecting> [IPv4 ('127.0.0.1', 9092)]>: connecting to kafka:9092 [('127.0.0.1', 9092) IPv4]
+2026-05-29 05:28:25,029 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=1 host=kafka:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Connection complete.
+2026-05-29 05:28:25,029 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Closing connection. 
+2026-05-29 05:28:25,043 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=1 host=kafka:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Closing connection. 
+2026-05-29 05:28:25,051 | INFO | Aiokafka producer started: localhost:9092
+2026-05-29 05:28:25,052 | INFO | Updating subscribed topics to: frozenset({'orion.workflow.execution'})
+2026-05-29 05:28:25,061 | INFO | Discovered coordinator 1 for group orion-distributed-orion-workflow-execution
+2026-05-29 05:28:25,062 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-workflow-execution
+2026-05-29 05:28:25,062 | INFO | (Re-)joining group orion-distributed-orion-workflow-execution
+2026-05-29 05:28:33,896 | INFO | Joined group 'orion-distributed-orion-workflow-execution' (generation 96) with member_id aiokafka-0.14.0-017e0928-39c8-4f93-949d-b2549cec62e9
+2026-05-29 05:28:33,898 | INFO | Successfully synced group orion-distributed-orion-workflow-execution with generation 96
+2026-05-29 05:28:33,899 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.workflow.execution', partition=0), TopicPartition(topic='orion.workflow.execution', partition=2)} for group orion-distributed-orion-workflow-execution
+2026-05-29 05:28:33,899 | INFO | Aiokafka consumer started topic=orion.workflow.execution group=orion-distributed
+2026-05-29 05:28:33,900 | INFO | Updating subscribed topics to: frozenset({'orion.telemetry'})
+2026-05-29 05:28:33,914 | INFO | Discovered coordinator 1 for group orion-distributed-orion-telemetry
+2026-05-29 05:28:33,914 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-telemetry
+2026-05-29 05:28:33,914 | INFO | (Re-)joining group orion-distributed-orion-telemetry
+2026-05-29 05:28:42,068 | INFO | Joined group 'orion-distributed-orion-telemetry' (generation 115) with member_id aiokafka-0.14.0-78aeb241-1023-4c1b-8fa2-85ca836b8c77
+2026-05-29 05:28:42,070 | INFO | Successfully synced group orion-distributed-orion-telemetry with generation 115
+2026-05-29 05:28:42,070 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.telemetry', partition=1)} for group orion-distributed-orion-telemetry
+2026-05-29 05:28:42,071 | INFO | Aiokafka consumer started topic=orion.telemetry group=orion-distributed
+2026-05-29 05:28:42,071 | INFO | Updating subscribed topics to: frozenset({'orion.agent.outputs'})
+2026-05-29 05:28:42,082 | INFO | Discovered coordinator 1 for group orion-distributed-orion-agent-outputs
+2026-05-29 05:28:42,083 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-agent-outputs
+2026-05-29 05:28:42,083 | INFO | (Re-)joining group orion-distributed-orion-agent-outputs
+2026-05-29 05:28:54,067 | INFO | Joined group 'orion-distributed-orion-agent-outputs' (generation 115) with member_id aiokafka-0.14.0-978ac28f-8dad-4e8b-bf68-d352c75013b3
+2026-05-29 05:28:54,069 | INFO | Successfully synced group orion-distributed-orion-agent-outputs with generation 115
+2026-05-29 05:28:54,069 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.agent.outputs', partition=1)} for group orion-distributed-orion-agent-outputs
+2026-05-29 05:28:54,070 | INFO | Aiokafka consumer started topic=orion.agent.outputs group=orion-distributed
+2026-05-29 05:28:54,070 | INFO | Updating subscribed topics to: frozenset({'orion.semantic.events'})
+2026-05-29 05:28:54,095 | INFO | Discovered coordinator 1 for group orion-distributed-orion-semantic-events
+2026-05-29 05:28:54,095 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-semantic-events
+2026-05-29 05:28:54,095 | INFO | (Re-)joining group orion-distributed-orion-semantic-events
+2026-05-29 05:29:06,068 | INFO | Joined group 'orion-distributed-orion-semantic-events' (generation 116) with member_id aiokafka-0.14.0-2812dfed-d52c-45f3-9e9b-46c8b505897a
+2026-05-29 05:29:06,070 | INFO | Successfully synced group orion-distributed-orion-semantic-events with generation 116
+2026-05-29 05:29:06,070 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.semantic.events', partition=1)} for group orion-distributed-orion-semantic-events
+2026-05-29 05:29:06,071 | INFO | Aiokafka consumer started topic=orion.semantic.events group=orion-distributed
+2026-05-29 05:29:06,078 | INFO | semmem.episode workflow=report-70f28330fb63698f4c45 episode=ep-62b0048fe9d04ae6 u=1.000 registry=cybersecurity
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.79it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.28it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 24.25it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.72it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 24.58it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.79it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.21it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.25it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.69it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.07it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.30it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 24.09it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 25.83it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 24.08it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.52it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 30.07it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.63it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 24.53it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.48it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.43it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.84it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.13it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.69it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.25it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 24.33it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.84it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.51it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.78it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 24.04it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.76it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]{
+    "name": "orion.semmem.record_episode",
+    "context": {
+        "trace_id": "0xafdeea6dd0ada0be65e9b61c87470b06",
+        "span_id": "0xc035bc0f069824d5",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": null,
+    "start_time": "2026-05-29T05:28:21.004843Z",
+    "end_time": "2026-05-29T05:29:06.079017Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "report-70f28330fb63698f4c45"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+{
+    "name": "orion.semmem.save_replay_snapshot",
+    "context": {
+        "trace_id": "0x7dcb49b66db864113725d60e36bff592",
+        "span_id": "0xb11963650dc71823",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": null,
+    "start_time": "2026-05-29T05:29:06.079929Z",
+    "end_time": "2026-05-29T05:29:06.088012Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "report-70f28330fb63698f4c45"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+Batches: 100%|██████████| 1/1 [00:00<00:00, 21.06it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.47it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.46it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.69it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.23it/s]
+2026-05-29 05:29:08,812 | INFO | [ORION STAGE 12/12] MEMORY_STORE — DONE (48.50s)
+2026-05-29 05:29:08,812 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:29:08,812 | INFO | [STEP 12] memory_store completed in 48.50s
+2026-05-29 05:29:08,915 | INFO | ==============================================================================
+2026-05-29 05:29:08,915 | INFO | [ORION PIPELINE] COMPLETE total=928.55s ranked_refs=12 warnings=35
+2026-05-29 05:29:08,915 | INFO | [ORION PIPELINE]   stage memory_web_quantum           718.16s
+2026-05-29 05:29:08,915 | INFO | [ORION PIPELINE]   stage plan_evaluate_reflect        63.06s
+2026-05-29 05:29:08,915 | INFO | [ORION PIPELINE]   stage gap_and_novelty              49.84s
+2026-05-29 05:29:08,915 | INFO | [ORION PIPELINE]   stage memory_store                 48.50s
+2026-05-29 05:29:08,915 | INFO | [ORION PIPELINE]   stage core_semantic_graph_agents   12.82s
+2026-05-29 05:29:08,915 | INFO | [ORION PIPELINE]   stage integrity_and_hallucination  6.60s
+2026-05-29 05:29:08,915 | INFO | [ORION PIPELINE]   stage goal_and_literature          4.38s
+2026-05-29 05:29:08,915 | INFO | [ORION PIPELINE]   stage fusion_and_hypotheses        2.35s
+2026-05-29 05:29:08,915 | INFO | [ORION PIPELINE]   stage domain_experts               2.10s
+2026-05-29 05:29:08,916 | INFO | [ORION PIPELINE]   stage mission_and_routing          1.85s
+2026-05-29 05:29:08,916 | INFO | [ORION PIPELINE]   stage report_and_governor          0.82s
+2026-05-29 05:29:08,916 | INFO | [ORION PIPELINE]   stage publication_agents           0.00s
+2026-05-29 05:29:08,916 | INFO | ==============================================================================
+2026-05-29 05:29:08,916 | INFO | [PROFILE] total=928.55s memory_mb=1346.38 cpu_percent=30.4 workers=8
+2026-05-29 05:29:09,359 | INFO | vnext post-processing: research proposal markdown
+2026-05-29 05:29:09,629 | INFO | vnext run payload ready | ranked_refs=12 | report_chars=46595
+2026-05-29 05:29:09,630 | INFO | vnext post-processing: structured synthesis
+2026-05-29 05:29:09,630 | INFO | vnext run_orion_vnext complete
+[ORION] Pipeline finished in 932s. warnings=35
+[ORION] Saved JSON: /home/ammukilan06/orion/tests/output/reports/orion_live/cyber_20260529_051338.json
+[ORION] Latest JSON: /home/ammukilan06/orion/tests/output/reports/orion_live/cyber_latest.json
+2026-05-29 05:29:11,611 | ERROR | Unclosed AIOKafkaProducer
+producer: <aiokafka.producer.producer.AIOKafkaProducer object at 0x7a24d3d4ac80>
+2026-05-29 05:29:11,611 | ERROR | Unclosed AIOKafkaConsumer
+consumer: <aiokafka.consumer.consumer.AIOKafkaConsumer object at 0x7a240f553a90>
+2026-05-29 05:29:11,611 | ERROR | Unclosed AIOKafkaConsumer
+consumer: <aiokafka.consumer.consumer.AIOKafkaConsumer object at 0x7a240f5c8490>
+2026-05-29 05:29:11,612 | ERROR | Unclosed AIOKafkaConsumer
+consumer: <aiokafka.consumer.consumer.AIOKafkaConsumer object at 0x7a240f5c8790>
+2026-05-29 05:29:11,612 | ERROR | Unclosed AIOKafkaConsumer
+consumer: <aiokafka.consumer.consumer.AIOKafkaConsumer object at 0x7a240f8bece0>
+========== START medical 05:29:15 ==========
+Running ORION vNext (live). This may take several minutes…
+  topic: Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment
+  output: /home/ammukilan06/orion/tests/output/reports/orion_live
+
+[ORION] Starting vNext pipeline for: Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment...
+2026-05-29 05:29:21,424 | INFO | Starting ORION vNext optimized pipeline | topic=Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment | mode=hybrid
+2026-05-29 05:29:21,424 | INFO | ==============================================================================
+2026-05-29 05:29:21,424 | INFO | [ORION PIPELINE] START — 12-stage vNext scientific orchestration
+2026-05-29 05:29:21,424 | INFO | [ORION PIPELINE] topic=Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment
+2026-05-29 05:29:21,424 | INFO | [ORION PIPELINE] agent_mode=hybrid profile=standard
+2026-05-29 05:29:21,424 | INFO | ==============================================================================
+2026-05-29 05:29:21,425 | INFO | ORION pipeline profile=lite bundle_k=32 ss_target=32 lit_cap=8
+2026-05-29 05:29:34,774 | INFO | Use pytorch device_name: cpu
+2026-05-29 05:29:34,775 | INFO | Load pretrained SentenceTransformer: sentence-transformers/all-MiniLM-L6-v2
+2026-05-29 05:29:35,964 | INFO | Loaded embedding model sentence-transformers/all-MiniLM-L6-v2
+2026-05-29 05:29:35,965 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:29:35,965 | INFO | [ORION STAGE 01/12] MISSION_AND_ROUTING — START
+2026-05-29 05:29:35,966 | INFO | [ORION STAGE 01] title: Mission & ontology routing
+2026-05-29 05:29:35,966 | INFO | [ORION STAGE 01] purpose: Lock mission ontology, benchmark lineage, domain agents, immutable execution graph.
+2026-05-29 05:29:35,966 | INFO | [ORION STAGE 01] strict_domain_lock=True
+2026-05-29 05:29:35,966 | INFO | [ORION STAGE 01] domains=1
+2026-05-29 05:29:35,966 | INFO | [ORION SUB 01] failure_memory_validation matches=0 | isolated=True
+2026-05-29 05:29:37,201 | INFO | [ORION SUB 01] ontology_lock registry=medical_imaging
+2026-05-29 05:29:37,599 | INFO | [ORION STAGE 01/12] MISSION_AND_ROUTING — DONE (1.63s)
+2026-05-29 05:29:37,599 | INFO | [ORION STAGE 01] result routed_agents=2
+2026-05-29 05:29:37,599 | INFO | [ORION STAGE 01] result registry=medical_imaging
+2026-05-29 05:29:37,599 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:29:37,599 | INFO | [STEP 01] mission_and_routing completed in 1.63s
+2026-05-29 05:29:37,599 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:29:37,600 | INFO | [ORION STAGE 02/12] MEMORY_WEB_QUANTUM — START
+2026-05-29 05:29:37,600 | INFO | [ORION STAGE 02] title: Memory, literature retrieval & QIPSR
+2026-05-29 05:29:37,600 | INFO | [ORION STAGE 02] purpose: Retrieve papers, stabilize corpus, ontology-native clusters, semantic session analysis.
+2026-05-29 05:29:37,600 | INFO | [ORION STAGE 02] bundle_k=32
+2026-05-29 05:29:37,921 | INFO | Pinecone memory enabled with index: orion-research-memory
+2026-05-29 05:29:37,928 | INFO | Use pytorch device_name: cpu
+2026-05-29 05:29:37,928 | INFO | Load pretrained SentenceTransformer: all-MiniLM-L6-v2
+2026-05-29 05:29:38,858 | INFO | Semantic embedding enabled with model: all-MiniLM-L6-v2
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 44.20it/s]
+2026-05-29 05:29:40,436 | INFO | OpenTelemetry tracing initialized for orion-distributed
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00,  5.82it/s]Batches: 100%|██████████| 1/1 [00:00<00:00,  5.81it/s]
+2026-05-29 05:29:50,938 | INFO | semmem.augment ok workflow=report-638e6f4e65972058fb5a aux_chars=1090 u=0.350
+2026-05-29 05:29:50,943 | INFO | [ORION SUB 02] parallel_retrieval_start providers=web+semantic_scholar+evidence_bundle
+2026-05-29 05:29:51,953 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=12&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:29:52,373 | INFO | Requesting page (first: True, try: 0): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:29:52,622 | INFO | Sleeping: 3.208318 seconds
+2026-05-29 05:29:52,639 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:29:53,069 | INFO | HTTP Request: GET https://api.springernature.com/openaccess/json?q=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&p=22&api_key=ff2202a5cddc66d86f69cec54c72b6e8&sort=relevance&datefrom=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:29:53,985 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:29:54,152 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:29:54,303 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&limit=22&offset=0 "HTTP/1.1 200 OK"
+2026-05-29 05:29:54,466 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:29:54,532 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=20&offset=20&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 429 "
+2026-05-29 05:29:54,533 | WARNING | Semantic Scholar HTTP 429 attempt 1/3
+{
+    "name": "orion.semmem.augment_context",
+    "context": {
+        "trace_id": "0x3b28075122cd07907ff0162311f3ba4c",
+        "span_id": "0x36e712613dfb4a24",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": "0x097389a8e9c0e391",
+    "start_time": "2026-05-29T05:29:40.472661Z",
+    "end_time": "2026-05-29T05:29:50.938791Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "report-638e6f4e65972058fb5a"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+{
+    "name": "orion.hgfc.hybrid_retrieve",
+    "context": {
+        "trace_id": "0x3b28075122cd07907ff0162311f3ba4c",
+        "span_id": "0x097389a8e9c0e391",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": null,
+    "start_time": "2026-05-29T05:29:40.437519Z",
+    "end_time": "2026-05-29T05:29:50.940041Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "report-638e6f4e65972058fb5a"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+2026-05-29 05:29:55,833 | INFO | Requesting page (first: True, try: 1): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:29:59,698 | INFO | HTTP Request: GET https://serpapi.com/search.json?engine=google_scholar&q=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&api_key=c19841f4955ec09d67d0beea9bee1ed66c0bebb9829c9d47d22e0e95c1d64900&num=12&as_ylo=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:30:03,783 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=10&offset=20&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CexternalIds%2Cjournal "HTTP/1.1 400 Bad Request"
+2026-05-29 05:30:05,042 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:30:41,926 | INFO | Sleeping: 3.208329 seconds
+2026-05-29 05:30:45,137 | INFO | Requesting page (first: True, try: 2): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:31:00,330 | INFO | Sleeping: 3.208334 seconds
+2026-05-29 05:31:03,542 | INFO | Requesting page (first: True, try: 3): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:31:03,681 | INFO | Sleeping: 3.208340 seconds
+2026-05-29 05:31:06,892 | INFO | Requesting page (first: True, try: 4): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:31:07,049 | INFO | Sleeping: 3.208322 seconds
+2026-05-29 05:31:10,261 | INFO | Requesting page (first: True, try: 5): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:31:10,398 | WARNING | arXiv client retrieval failed: Page request resulted in HTTP 429 (https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22)
+2026-05-29 05:31:10,617 | INFO | HTTP Request: GET https://export.arxiv.org/api/query?search_query=all%3AMulti-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&start=0&max_results=22&sortBy=relevance&sortOrder=descending "HTTP/1.1 429 Unknown Error"
+2026-05-29 05:33:25,145 | INFO | literature_bundle topic_hash=7948ebc3a874d29237d8131f papers=8 cache_hits=0 tier3=False
+2026-05-29 05:33:25,146 | INFO | [ORION SUB 02] parallel_retrieval_done ss=0 | bundle=8 | elapsed_sec=214.2
+2026-05-29 05:33:25,147 | INFO | literature_retrieved raw=8 ss=0 bundle=8
+2026-05-29 05:33:25,150 | INFO | [ORION SUB 02] qipsr_prime_parallel_with_literature_stabilize
+2026-05-29 05:34:33,859 | INFO | [ORION SUB 02] literature_stabilize_done ranked=4 | elapsed_sec=68.71
+2026-05-29 05:35:24,458 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:35:25,365 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=20&offset=20&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 429 "
+2026-05-29 05:35:25,366 | WARNING | Semantic Scholar HTTP 429 attempt 1/3
+2026-05-29 05:35:32,367 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=10&offset=20&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CexternalIds%2Cjournal "HTTP/1.1 400 Bad Request"
+2026-05-29 05:35:34,336 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:35:34,703 | INFO | Requesting page (first: True, try: 0): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:35:35,236 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:35:35,353 | INFO | HTTP Request: GET https://serpapi.com/search.json?engine=google_scholar&q=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&api_key=c19841f4955ec09d67d0beea9bee1ed66c0bebb9829c9d47d22e0e95c1d64900&num=12&as_ylo=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:35:35,562 | INFO | HTTP Request: GET https://api.springernature.com/openaccess/json?q=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&p=22&api_key=ff2202a5cddc66d86f69cec54c72b6e8&sort=relevance&datefrom=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:35:35,997 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:35:36,595 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:35:37,321 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&limit=22&offset=0 "HTTP/1.1 200 OK"
+2026-05-29 05:35:50,348 | INFO | Sleeping: 3.506083 seconds
+2026-05-29 05:35:53,858 | INFO | Requesting page (first: True, try: 1): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:36:54,962 | INFO | Sleeping: 3.506072 seconds
+2026-05-29 05:36:58,472 | INFO | Requesting page (first: True, try: 2): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:37:29,590 | INFO | Sleeping: 3.506093 seconds
+2026-05-29 05:37:33,100 | INFO | Requesting page (first: True, try: 3): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:38:19,163 | INFO | Sleeping: 3.506068 seconds
+2026-05-29 05:38:22,672 | INFO | Requesting page (first: True, try: 4): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:38:38,073 | INFO | Sleeping: 3.506091 seconds
+2026-05-29 05:38:41,583 | INFO | Requesting page (first: True, try: 5): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:38:41,684 | WARNING | arXiv client retrieval failed: Page request resulted in HTTP 429 (https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22)
+2026-05-29 05:39:26,799 | WARNING | arXiv HTTP fallback failed: The read operation timed out
+2026-05-29 05:41:58,100 | INFO | literature_bundle topic_hash=7948ebc3a874d29237d8131f papers=8 cache_hits=0 tier3=False
+2026-05-29 05:41:58,626 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:43:56,874 | INFO | [ORION SUB 02] qipsr_prime_done elapsed_sec=0.0
+2026-05-29 05:43:56,874 | INFO | [ORION SUB 02] methodology_clustering_start backend=ontology_native | input_refs=10 | total_ranked=10
+2026-05-29 05:45:31,798 | INFO | [ORION SUB 02] methodology_clustering_done elapsed_sec=94.92 | literature_intelligence_refs=10
+2026-05-29 05:45:31,834 | INFO | [ORION STAGE 02/12] MEMORY_WEB_QUANTUM — DONE (954.23s)
+2026-05-29 05:45:31,835 | INFO | [ORION STAGE 02] result ranked_refs=10
+2026-05-29 05:45:31,835 | INFO | [ORION STAGE 02] result methodology_backend=ontology_native_clustering
+2026-05-29 05:45:31,835 | INFO | [ORION STAGE 02] result mean_cred=0.3247
+2026-05-29 05:45:31,835 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:45:31,835 | INFO | [STEP 02] memory_web_quantum completed in 954.23s
+2026-05-29 05:45:31,835 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:45:31,835 | INFO | [ORION STAGE 03/12] CORE_SEMANTIC_GRAPH_AGENTS — START
+2026-05-29 05:45:31,836 | INFO | [ORION STAGE 03] title: Core / semantic / graph intelligence
+2026-05-29 05:45:31,836 | INFO | [ORION STAGE 03] purpose: Web signals, citation trends, semantic alignment (compressed or specialist agents).
+2026-05-29 05:45:31,836 | INFO | [ORION STAGE 03] compress=False
+2026-05-29 05:45:31,837 | INFO | [STEP 03a] core reasoning specialists (4 agents)
+2026-05-29 05:45:34,065 | INFO | [STEP 03b] semantic specialists (5 agents)
+2026-05-29 05:45:37,954 | INFO | [STEP 03c] graph specialists (5 agents)
+2026-05-29 05:45:40,002 | INFO | [STEP 03d] specialist debate
+2026-05-29 05:45:47,869 | INFO | [ORION STAGE 03/12] CORE_SEMANTIC_GRAPH_AGENTS — DONE (16.03s)
+2026-05-29 05:45:47,869 | INFO | [ORION STAGE 03] result compressed=False
+2026-05-29 05:45:47,869 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:45:47,870 | INFO | [STEP 03] core_semantic_graph_agents completed in 16.03s
+2026-05-29 05:45:47,870 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:45:47,870 | INFO | [ORION STAGE 04/12] GOAL_AND_LITERATURE — START
+2026-05-29 05:45:47,870 | INFO | [ORION STAGE 04] title: Goal & literature synthesis
+2026-05-29 05:45:47,870 | INFO | [ORION STAGE 04] purpose: Research goal understanding and literature digest for gap/novelty (pipeline reuse when enabled).
+2026-05-29 05:45:47,870 | INFO | [ORION STAGE 04] reuse=True
+2026-05-29 05:45:52,650 | INFO | [ORION STAGE 04/12] GOAL_AND_LITERATURE — DONE (4.78s)
+2026-05-29 05:45:52,650 | INFO | [ORION STAGE 04] result literature_chars=13692
+2026-05-29 05:45:52,650 | INFO | [ORION STAGE 04] result reuse=True
+2026-05-29 05:45:52,650 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:45:52,650 | INFO | [STEP 04] goal_and_literature completed in 4.78s
+2026-05-29 05:45:52,650 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:45:52,650 | INFO | [ORION STAGE 05/12] GAP_AND_NOVELTY — START
+2026-05-29 05:45:52,651 | INFO | [ORION STAGE 05] title: Gap analysis & novelty
+2026-05-29 05:45:52,651 | INFO | [ORION STAGE 05] purpose: Scientific gap dossier, novelty assessment, ontology-native methodology context.
+2026-05-29 05:45:52,651 | INFO | [ORION SUB 05] gap_input_prepared input_chars=6500
+2026-05-29 05:45:52,693 | INFO | [ORION SUB 05] pre_gap_governance violations=5 | hard_fail=True
+2026-05-29 05:45:52,693 | INFO | [ORION SUB 05] gap_novelty_synthesis blocked=True | reason=graceful_degraded:
+2026-05-29 05:46:40,364 | INFO | [ORION STAGE 05/12] GAP_AND_NOVELTY — DONE (47.71s)
+2026-05-29 05:46:40,364 | INFO | [ORION STAGE 05] result gap_chars=2741
+2026-05-29 05:46:40,364 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:46:40,364 | INFO | [STEP 05] gap_and_novelty completed in 47.71s
+2026-05-29 05:46:40,365 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:46:40,365 | INFO | [ORION STAGE 06/12] DOMAIN_EXPERTS — START
+2026-05-29 05:46:40,365 | INFO | [ORION STAGE 06] title: Domain expert briefs
+2026-05-29 05:46:40,365 | INFO | [ORION STAGE 06] purpose: Routed domain specialists produce mission-aligned expert summaries.
+2026-05-29 05:46:40,365 | INFO | [ORION STAGE 06] expert_count=2
+2026-05-29 05:46:42,220 | INFO | [ORION STAGE 06/12] DOMAIN_EXPERTS — DONE (1.86s)
+2026-05-29 05:46:42,220 | INFO | [ORION STAGE 06] result agents=2
+2026-05-29 05:46:42,220 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:46:42,220 | INFO | [STEP 06] domain_experts completed in 1.86s
+2026-05-29 05:46:42,220 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:46:42,220 | INFO | [ORION STAGE 07/12] FUSION_AND_HYPOTHESES — START
+2026-05-29 05:46:42,221 | INFO | [ORION STAGE 07] title: Fusion & hypotheses
+2026-05-29 05:46:42,221 | INFO | [ORION STAGE 07] purpose: Interdisciplinary fusion and testable hypothesis generation.
+2026-05-29 05:46:42,221 | INFO | [ORION STAGE 07] compressed=False
+2026-05-29 05:46:44,761 | INFO | [ORION STAGE 07/12] FUSION_AND_HYPOTHESES — DONE (2.54s)
+2026-05-29 05:46:44,761 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:46:44,762 | INFO | [STEP 07] fusion_and_hypotheses completed in 2.54s
+2026-05-29 05:46:44,762 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:46:44,762 | INFO | [ORION STAGE 08/12] PLAN_EVALUATE_REFLECT — START
+2026-05-29 05:46:44,762 | INFO | [ORION STAGE 08] title: Plan, evaluate & reflect
+2026-05-29 05:46:44,762 | INFO | [ORION STAGE 08] purpose: Mission-native methodology plan, evaluation metrics, reflection loop.
+2026-05-29 05:47:30,574 | INFO | [ORION SUB 08] plan_synthesis blocked=True
+2026-05-29 05:47:40,159 | INFO | [ORION SUB 08] plan_evaluation
+2026-05-29 05:47:40,174 | INFO | [ORION SUB 08] reflection
+2026-05-29 05:47:44,006 | INFO | [ORION STAGE 08/12] PLAN_EVALUATE_REFLECT — DONE (59.24s)
+2026-05-29 05:47:44,007 | INFO | [ORION STAGE 08] result plan_chars=4955
+2026-05-29 05:47:44,007 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:47:44,007 | INFO | [STEP 08] plan_evaluate_reflect completed in 59.24s
+2026-05-29 05:47:44,008 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:47:44,008 | INFO | [ORION STAGE 09/12] INTEGRITY_AND_HALLUCINATION — START
+2026-05-29 05:47:44,008 | INFO | [ORION STAGE 09] title: Integrity & hallucination checks
+2026-05-29 05:47:44,008 | INFO | [ORION STAGE 09] purpose: Research integrity, hallucination prevention, scientific council (or power-mode skip).
+2026-05-29 05:47:44,008 | INFO | [ORION STAGE 09] skip_swarm=False
+2026-05-29 05:47:51,942 | INFO | [ORION STAGE 09/12] INTEGRITY_AND_HALLUCINATION — DONE (7.93s)
+2026-05-29 05:47:51,942 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:47:51,942 | INFO | [STEP 09] integrity_and_hallucination completed in 7.93s
+2026-05-29 05:47:51,949 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:47:51,950 | INFO | [ORION STAGE 10/12] REPORT_AND_GOVERNOR — START
+2026-05-29 05:47:51,950 | INFO | [ORION STAGE 10] title: Report generation & governor
+2026-05-29 05:47:51,950 | INFO | [ORION STAGE 10] purpose: Final scientific report, benchmark-native governor, validator-first gates.
+2026-05-29 05:47:51,950 | INFO | [ORION STAGE 10] fast_path=true
+2026-05-29 05:47:51,953 | INFO | [ORION SUB 10] report_generation_start halted=True
+2026-05-29 05:47:52,693 | INFO | [ORION STAGE 10/12] REPORT_AND_GOVERNOR — DONE (0.74s)
+2026-05-29 05:47:52,694 | INFO | [ORION STAGE 10] result report_chars=44320
+2026-05-29 05:47:52,694 | INFO | [ORION STAGE 10] result halted=True
+2026-05-29 05:47:52,694 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:47:52,694 | INFO | [STEP 10] report_and_governor completed in 0.74s
+2026-05-29 05:47:52,694 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:47:52,694 | INFO | [ORION STAGE 11/12] PUBLICATION_AGENTS — START
+2026-05-29 05:47:52,694 | INFO | [ORION STAGE 11] title: Publication readiness
+2026-05-29 05:47:52,694 | INFO | [ORION STAGE 11] purpose: Publication / impact / scopus agents (optional in power execution).
+2026-05-29 05:47:52,694 | INFO | [ORION STAGE 11] skip=False
+2026-05-29 05:47:52,695 | INFO | [ORION SUB 11] publication_skipped reason=synthesis_halted
+2026-05-29 05:47:52,695 | INFO | [ORION STAGE 11/12] PUBLICATION_AGENTS — DONE (0.00s)
+2026-05-29 05:47:52,695 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:47:52,695 | INFO | [STEP 11] publication_agents completed in 0.00s
+2026-05-29 05:47:52,696 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:47:52,696 | INFO | [ORION STAGE 12/12] MEMORY_STORE — START
+2026-05-29 05:47:52,696 | INFO | [ORION STAGE 12] title: Memory store & finalize
+2026-05-29 05:47:52,696 | INFO | [ORION STAGE 12] purpose: Persist research cycle to memory tiers; attach profiling and API payload.
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 16.15it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 18.50it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 17.98it/s]
+2026-05-29 05:47:53,643 | INFO | Loading faiss with AVX512 support.
+2026-05-29 05:47:53,711 | INFO | Successfully loaded faiss with AVX512 support.
+2026-05-29 05:47:56,829 | INFO | Neo4j connected: neo4j+s://cf432dec.databases.neo4j.io (user=cf432dec)
+2026-05-29 05:47:56,829 | INFO | Neo4j temporal graph enabled (ADSM)
+2026-05-29 05:47:57,156 | INFO | Using aiokafka event bus
+2026-05-29 05:47:57,283 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <connecting> [IPv4 ('127.0.0.1', 9092)]>: connecting to localhost:9092 [('127.0.0.1', 9092) IPv4]
+2026-05-29 05:47:57,288 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <checking_api_versions_recv> [IPv4 ('127.0.0.1', 9092)]>: Broker version identified as 2.6
+2026-05-29 05:47:57,288 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Connection complete.
+2026-05-29 05:47:57,300 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=1 host=kafka:9092 <connecting> [IPv4 ('127.0.0.1', 9092)]>: connecting to kafka:9092 [('127.0.0.1', 9092) IPv4]
+2026-05-29 05:47:57,301 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=1 host=kafka:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Connection complete.
+2026-05-29 05:47:57,301 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Closing connection. 
+2026-05-29 05:47:57,314 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=1 host=kafka:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Closing connection. 
+2026-05-29 05:47:57,323 | INFO | Aiokafka producer started: localhost:9092
+2026-05-29 05:47:57,324 | INFO | Updating subscribed topics to: frozenset({'orion.workflow.execution'})
+2026-05-29 05:47:57,336 | INFO | Discovered coordinator 1 for group orion-distributed-orion-workflow-execution
+2026-05-29 05:47:57,336 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-workflow-execution
+2026-05-29 05:47:57,336 | INFO | (Re-)joining group orion-distributed-orion-workflow-execution
+2026-05-29 05:48:00,957 | INFO | Joined group 'orion-distributed-orion-workflow-execution' (generation 98) with member_id aiokafka-0.14.0-0c0adc4e-5bf4-4056-bbb0-d66d69001bb8
+2026-05-29 05:48:00,959 | INFO | Successfully synced group orion-distributed-orion-workflow-execution with generation 98
+2026-05-29 05:48:00,959 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.workflow.execution', partition=0), TopicPartition(topic='orion.workflow.execution', partition=2)} for group orion-distributed-orion-workflow-execution
+2026-05-29 05:48:00,960 | INFO | Aiokafka consumer started topic=orion.workflow.execution group=orion-distributed
+2026-05-29 05:48:00,960 | INFO | Updating subscribed topics to: frozenset({'orion.telemetry'})
+2026-05-29 05:48:00,973 | INFO | Discovered coordinator 1 for group orion-distributed-orion-telemetry
+2026-05-29 05:48:00,973 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-telemetry
+2026-05-29 05:48:00,973 | INFO | (Re-)joining group orion-distributed-orion-telemetry
+2026-05-29 05:48:09,126 | INFO | Joined group 'orion-distributed-orion-telemetry' (generation 117) with member_id aiokafka-0.14.0-329f66bd-cb8c-4653-8e5b-f9f746df7bc4
+2026-05-29 05:48:09,127 | INFO | Successfully synced group orion-distributed-orion-telemetry with generation 117
+2026-05-29 05:48:09,128 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.telemetry', partition=0), TopicPartition(topic='orion.telemetry', partition=2)} for group orion-distributed-orion-telemetry
+2026-05-29 05:48:09,128 | INFO | Aiokafka consumer started topic=orion.telemetry group=orion-distributed
+2026-05-29 05:48:09,129 | INFO | Updating subscribed topics to: frozenset({'orion.agent.outputs'})
+2026-05-29 05:48:09,141 | INFO | Discovered coordinator 1 for group orion-distributed-orion-agent-outputs
+2026-05-29 05:48:09,141 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-agent-outputs
+2026-05-29 05:48:09,141 | INFO | (Re-)joining group orion-distributed-orion-agent-outputs
+2026-05-29 05:48:21,126 | INFO | Joined group 'orion-distributed-orion-agent-outputs' (generation 117) with member_id aiokafka-0.14.0-a2a873ab-2d2e-4728-a958-4aeaf8b769d9
+2026-05-29 05:48:21,128 | INFO | Successfully synced group orion-distributed-orion-agent-outputs with generation 117
+2026-05-29 05:48:21,128 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.agent.outputs', partition=1)} for group orion-distributed-orion-agent-outputs
+2026-05-29 05:48:21,129 | INFO | Aiokafka consumer started topic=orion.agent.outputs group=orion-distributed
+2026-05-29 05:48:21,129 | INFO | Updating subscribed topics to: frozenset({'orion.semantic.events'})
+2026-05-29 05:48:21,152 | INFO | Discovered coordinator 1 for group orion-distributed-orion-semantic-events
+2026-05-29 05:48:21,152 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-semantic-events
+2026-05-29 05:48:21,152 | INFO | (Re-)joining group orion-distributed-orion-semantic-events
+2026-05-29 05:48:33,126 | INFO | Joined group 'orion-distributed-orion-semantic-events' (generation 118) with member_id aiokafka-0.14.0-7d271e6e-10c8-4d83-ad9f-c0930855fd45
+2026-05-29 05:48:33,128 | INFO | Successfully synced group orion-distributed-orion-semantic-events with generation 118
+2026-05-29 05:48:33,128 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.semantic.events', partition=1)} for group orion-distributed-orion-semantic-events
+2026-05-29 05:48:33,129 | INFO | Aiokafka consumer started topic=orion.semantic.events group=orion-distributed
+2026-05-29 05:48:33,137 | INFO | semmem.episode workflow=report-638e6f4e65972058fb5a episode=ep-c702075d1451405b u=1.000 registry=medical_imaging
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 17.67it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.68it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.70it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.92it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.83it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.93it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 24.26it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.10it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.86it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 17.41it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.07it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 25.63it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 25.70it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 29.13it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 31.46it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 30.24it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.74it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.97it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.85it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.97it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.67it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 18.70it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.25it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 24.14it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 24.21it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.85it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.81it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.73it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.29it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.09it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 29.34it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 29.88it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 25.13it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 29.42it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.81it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.90it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.43it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.80it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.95it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.48it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 31.48it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.84it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.64it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 25.03it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.75it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 27.61it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 25.24it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.26it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.42it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 25.70it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 25.22it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.46it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.76it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.70it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 29.65it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.00it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.44it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.97it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.19it/s]
+{
+    "name": "orion.semmem.record_episode",
+    "context": {
+        "trace_id": "0xbfc28e77b7890b7bf9301a94a8692235",
+        "span_id": "0xb3a866226a063356",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": null,
+    "start_time": "2026-05-29T05:47:53.268739Z",
+    "end_time": "2026-05-29T05:48:33.138028Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "report-638e6f4e65972058fb5a"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+{
+    "name": "orion.semmem.save_replay_snapshot",
+    "context": {
+        "trace_id": "0x2fdb6d3c1f76ba013709f7c7e37ea7f0",
+        "span_id": "0x44709150c08ab316",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": null,
+    "start_time": "2026-05-29T05:48:33.138768Z",
+    "end_time": "2026-05-29T05:48:33.143797Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "report-638e6f4e65972058fb5a"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+2026-05-29 05:48:37,322 | INFO | [ORION STAGE 12/12] MEMORY_STORE — DONE (44.63s)
+2026-05-29 05:48:37,322 | INFO | ------------------------------------------------------------------------------
+2026-05-29 05:48:37,322 | INFO | [STEP 12] memory_store completed in 44.63s
+2026-05-29 05:48:37,424 | INFO | ==============================================================================
+2026-05-29 05:48:37,424 | INFO | [ORION PIPELINE] COMPLETE total=1159.80s ranked_refs=10 warnings=66
+2026-05-29 05:48:37,425 | INFO | [ORION PIPELINE]   stage memory_web_quantum           954.24s
+2026-05-29 05:48:37,425 | INFO | [ORION PIPELINE]   stage plan_evaluate_reflect        59.24s
+2026-05-29 05:48:37,425 | INFO | [ORION PIPELINE]   stage gap_and_novelty              47.71s
+2026-05-29 05:48:37,425 | INFO | [ORION PIPELINE]   stage memory_store                 44.63s
+2026-05-29 05:48:37,425 | INFO | [ORION PIPELINE]   stage core_semantic_graph_agents   16.03s
+2026-05-29 05:48:37,425 | INFO | [ORION PIPELINE]   stage integrity_and_hallucination  7.93s
+2026-05-29 05:48:37,425 | INFO | [ORION PIPELINE]   stage goal_and_literature          4.78s
+2026-05-29 05:48:37,425 | INFO | [ORION PIPELINE]   stage fusion_and_hypotheses        2.54s
+2026-05-29 05:48:37,425 | INFO | [ORION PIPELINE]   stage domain_experts               1.86s
+2026-05-29 05:48:37,425 | INFO | [ORION PIPELINE]   stage mission_and_routing          1.63s
+2026-05-29 05:48:37,425 | INFO | [ORION PIPELINE]   stage report_and_governor          0.74s
+2026-05-29 05:48:37,425 | INFO | [ORION PIPELINE]   stage publication_agents           0.00s
+2026-05-29 05:48:37,426 | INFO | ==============================================================================
+2026-05-29 05:48:37,426 | INFO | [PROFILE] total=1159.80s memory_mb=1344.0 cpu_percent=2.5 workers=8
+2026-05-29 05:48:37,795 | INFO | vnext post-processing: research proposal markdown
+2026-05-29 05:48:38,050 | INFO | vnext run payload ready | ranked_refs=10 | report_chars=44320
+2026-05-29 05:48:38,051 | INFO | vnext post-processing: structured synthesis
+2026-05-29 05:48:38,051 | INFO | vnext run_orion_vnext complete
+2026-05-29 05:48:40,082 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:48:40,942 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=20&offset=20&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 400 Bad Request"
+2026-05-29 05:48:42,201 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:48:42,597 | INFO | Requesting page (first: True, try: 0): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:48:43,372 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:48:43,528 | INFO | HTTP Request: GET https://serpapi.com/search.json?engine=google_scholar&q=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&api_key=c19841f4955ec09d67d0beea9bee1ed66c0bebb9829c9d47d22e0e95c1d64900&num=12&as_ylo=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:48:43,570 | INFO | HTTP Request: GET https://api.springernature.com/openaccess/json?q=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&p=22&api_key=ff2202a5cddc66d86f69cec54c72b6e8&sort=relevance&datefrom=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:48:43,813 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Multi-Site+Mammography+Screening+Clinician-Calibrated+Lesion+Assessment&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:48:44,310 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:48:46,750 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&limit=22&offset=0 "HTTP/1.1 200 OK"
+2026-05-29 05:49:28,836 | INFO | Sleeping: 3.529280 seconds
+2026-05-29 05:49:32,369 | INFO | Requesting page (first: True, try: 1): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:50:03,118 | INFO | Sleeping: 3.529276 seconds
+2026-05-29 05:50:06,651 | INFO | Requesting page (first: True, try: 2): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:50:37,420 | INFO | Sleeping: 3.529303 seconds
+2026-05-29 05:50:40,953 | INFO | Requesting page (first: True, try: 3): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:50:56,188 | INFO | Sleeping: 3.529295 seconds
+2026-05-29 05:50:59,721 | INFO | Requesting page (first: True, try: 4): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:50:59,843 | INFO | Sleeping: 3.529302 seconds
+2026-05-29 05:51:03,375 | INFO | Requesting page (first: True, try: 5): https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:51:18,755 | WARNING | arXiv client retrieval failed: Page request resulted in HTTP 429 (https://export.arxiv.org/api/query?search_query=Multi-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22)
+2026-05-29 05:51:34,196 | INFO | HTTP Request: GET https://export.arxiv.org/api/query?search_query=all%3AMulti-Site+Mammography+Screening+with+Clinician-Calibrated+Lesion+Assessment&start=0&max_results=22&sortBy=relevance&sortOrder=descending "HTTP/1.1 429 Unknown Error"
+2026-05-29 05:54:32,862 | INFO | literature_bundle topic_hash=7948ebc3a874d29237d8131f papers=13 cache_hits=0 tier3=False
+[ORION] Pipeline finished in 1681s. warnings=67
+[ORION] Saved JSON: /home/ammukilan06/orion/tests/output/reports/orion_live/medical_20260529_052915.json
+[ORION] Latest JSON: /home/ammukilan06/orion/tests/output/reports/orion_live/medical_latest.json
+2026-05-29 05:57:17,218 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+2026-05-29 05:57:17,219 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+2026-05-29 05:57:17,219 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+2026-05-29 05:57:17,220 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+2026-05-29 05:57:17,900 | ERROR | Unclosed AIOKafkaProducer
+producer: <aiokafka.producer.producer.AIOKafkaProducer object at 0x7597cbf79c90>
+2026-05-29 05:57:17,900 | ERROR | Unclosed AIOKafkaConsumer
+consumer: <aiokafka.consumer.consumer.AIOKafkaConsumer object at 0x75975100f520>
+2026-05-29 05:57:17,900 | ERROR | Unclosed AIOKafkaConsumer
+consumer: <aiokafka.consumer.consumer.AIOKafkaConsumer object at 0x75975109c0a0>
+2026-05-29 05:57:17,900 | ERROR | Unclosed AIOKafkaConsumer
+consumer: <aiokafka.consumer.consumer.AIOKafkaConsumer object at 0x75975109c340>
+2026-05-29 05:57:17,901 | ERROR | Unclosed AIOKafkaConsumer
+consumer: <aiokafka.consumer.consumer.AIOKafkaConsumer object at 0x759751386770>
+2026-05-29 05:57:24,304 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 429 "
+2026-05-29 05:57:24,305 | WARNING | Semantic Scholar HTTP 429 attempt 1/3
+2026-05-29 05:57:31,207 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=10&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:57:32,632 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:57:33,274 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 429 "
+2026-05-29 05:57:33,275 | WARNING | Semantic Scholar HTTP 429 attempt 1/3
+2026-05-29 05:57:41,911 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=10&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:57:42,661 | INFO | Requesting page (first: True, try: 0): https://export.arxiv.org/api/query?search_query=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 05:57:43,015 | INFO | HTTP Request: GET https://api.springernature.com/openaccess/json?q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&p=22&api_key=ff2202a5cddc66d86f69cec54c72b6e8&sort=relevance&datefrom=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:57:43,104 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 05:57:43,340 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:57:43,818 | INFO | Got first page: 22 of 362794 total results
+2026-05-29 05:57:43,841 | INFO | HTTP Request: GET https://serpapi.com/search.json?engine=google_scholar&q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&api_key=c19841f4955ec09d67d0beea9bee1ed66c0bebb9829c9d47d22e0e95c1d64900&num=12&as_ylo=2021 "HTTP/1.1 200 OK"
+2026-05-29 05:57:43,896 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 05:57:45,761 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&limit=22&offset=0 "HTTP/1.1 500 Internal Server Error"
+2026-05-29 05:57:51,752 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&limit=22&offset=0 "HTTP/1.1 500 Internal Server Error"
+2026-05-29 05:57:58,872 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Real-Time+PPE+Compliance+and+Hazard+Detection+on+Multi-Camera+Factory+Floors&limit=22&offset=0 "HTTP/1.1 200 OK"
+2026-05-29 06:00:22,730 | INFO | literature_bundle topic_hash=aa870926ba6569d3ca1c472a papers=9 cache_hits=0 tier3=False
+2026-05-29 06:00:22,956 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 429 "
+2026-05-29 06:00:22,957 | WARNING | Semantic Scholar HTTP 429 attempt 1/3
+2026-05-29 06:00:32,706 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+PPE+Compliance+Hazard+Detection+Multi-Camera+Factory+Floors&limit=10&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+Wrote /home/ammukilan06/orion/tests/output/reports/orion_live/ALL_DOMAINS_FULL_REPORT.md (36567 bytes)
+ALL DONE 06:01:45

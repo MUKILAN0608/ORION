@@ -245,7 +245,7 @@ def _resolve_gap_domain_profile(topic: str, domain: Dict[str, Any]) -> str:
         k in blob for k in ("ppe", "factory", "worker safety", "industrial", "hazard", "manufacturing", "osha")
     ):
         return "industrial"
-    if family in {"cybersecurity", "networking"} or any(
+    if family == "cybersecurity" or any(
         k in blob for k in ("soc", "edr", "threat", "intrusion", "malware", "siem", "xdr", "mitre")
     ):
         return "cyber"
@@ -1758,7 +1758,7 @@ def build_publication_contracts(result: Dict[str, Any]) -> Dict[str, Any]:
     overview = build_overview_contract({**seeded, "research_gap_contract": gap_contract})
     output_summary = build_output_summary_contract({**seeded, "research_gap_contract": gap_contract})
     domain_testing = build_domain_testing_contract(result)
-    return {
+    payload = {
         "evidence_ledger": evidence_ledger,
         "domain_testing_contract": domain_testing,
         "research_gap_contract": gap_contract,
@@ -1769,3 +1769,6 @@ def build_publication_contracts(result: Dict[str, Any]) -> Dict[str, Any]:
         "overview_contract": overview,
         "output_summary_contract": output_summary,
     }
+    from orion_downstream_refinement import refine_publication_payload
+
+    return refine_publication_payload({**result, **payload})

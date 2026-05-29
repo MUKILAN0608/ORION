@@ -118,7 +118,7 @@ def _fallback_cluster_names(topic: str, domain_family: str = "") -> List[str]:
             "Factory Floor Vision and Risk Detection",
             "Edge-Deployed Occupational Safety Systems",
         ]
-    if family in {"cybersecurity", "networking"} or any(
+    if family == "cybersecurity" or any(
         k in t for k in ("soc", "edr", "threat", "intrusion", "siem", "xdr", "mitre")
     ):
         return [
@@ -167,29 +167,13 @@ def _extract_cluster_names(payload: Dict[str, Any], topic: str) -> List[str]:
 
 
 def _normalize_plan_from_problem_gap_constraints(payload: Dict[str, Any]) -> str:
-    topic = str(payload.get("topic") or "").strip()
     plan = str(payload.get("plan") or "").strip()
-    problem = str(((payload.get("problem_statement_lock") or {}).get("statement")) or "").strip()
-    gap = str(payload.get("gap_dossier") or ((payload.get("scientific_gap_lock") or {}).get("summary")) or "").strip()
-    gap = _humanize_contract_text(gap)
-    constraints = _humanize_contract_text(str(payload.get("constraints") or "").strip())
-
-    if not problem:
-        problem = topic
-
-    header = (
-        "Problem-Driven Methodology (from problem statement, gap, and constraints)\n"
-        f"- Problem statement: {problem}\n"
-        f"- Scientific gap: {gap or 'Operational and benchmark bottlenecks remain unresolved.'}\n"
-        f"- Active constraints: {constraints or 'Apply deployment-safe and benchmark-native constraints.'}"
-    ).strip()
-
-    base = plan or str(payload.get("research_proposal_markdown") or "")
-    if "Problem-Driven Methodology (from problem statement, gap, and constraints)" in base:
-        parts = base.split("\n\n", 1)
-        base = parts[1].strip() if len(parts) > 1 else ""
-
-    return (header + ("\n\n" + base if base else "")).strip()
+    if plan and "problem-driven methodology" not in plan.lower():
+        return plan
+    base = str(payload.get("research_proposal_markdown") or "").strip()
+    if base and "problem-driven methodology" not in base.lower():
+        return base[:5200]
+    return plan
 
 
 def _normalize_gap_from_literature(payload: Dict[str, Any]) -> str:
@@ -381,4 +365,7 @@ def build_legacy_compatible_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
         "research_proposal_markdown": payload.get("research_proposal_markdown") or final_report,
         "publication_issues": audit_publication_contracts(payload),
     }
-    return {**payload, **legacy}
+    from orion_downstream_refinement import refine_publication_payload
+
+    merged = {**payload, **legacy}
+    return refine_publication_payload(merged)

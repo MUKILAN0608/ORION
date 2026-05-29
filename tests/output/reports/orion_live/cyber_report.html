@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ORION X Report — Cyber</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --text: #e8ecf1;
+      --muted: #8b9cb3;
+      --accent: #3d8bfd;
+      --border: #2d3a4f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(15, 20, 25, 0.95);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.5rem;
+    }
+    header h1 { margin: 0 0 0.35rem; font-size: 1.25rem; }
+    header p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+    }
+    nav a { color: var(--accent); text-decoration: none; }
+    nav a:hover { text-decoration: underline; }
+    main { max-width: 52rem; margin: 0 auto; padding: 1.5rem; }
+    .report-section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .report-section h2 {
+      margin: 0 0 1rem;
+      font-size: 1.05rem;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+    .body p { margin: 0 0 0.75rem; }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+      padding: 2rem 1rem 3rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ORION X — Publication Report Preview</h1>
+    <p>Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion</p>
+    <p>Source: <strong>Cyber</strong> · ORION vNext live pipeline + downstream refinement</p>
+    <nav><a href="#section-0">1. Research Identity</a><a href="#section-1">2. Problem Definition</a><a href="#section-2">3. Research Gap</a><a href="#section-3">4. Scientific Contribution</a><a href="#section-4">5. Technical Architecture</a><a href="#section-5">6. Benchmark Governance</a><a href="#section-6">7. Stress Testing</a><a href="#section-7">8. Deployment Realism</a><a href="#section-8">9. Risk Governance</a><a href="#section-9">10. Reproducibility</a><a href="#section-10">11. Scientific Verdict</a></nav>
+  </header>
+  <main>
+    <section id="section-0" class="report-section"><h2>1. Research Identity</h2><div class="body"><p><strong>Title:</strong> Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion</p><p><strong>Primary domain:</strong> Cybersecurity Operations Intelligence</p><p><strong>Secondary domain:</strong> SOC Threat Detection and Response</p><p><strong>Subdomain:</strong> EDR and Network Telemetry Correlation</p><p><strong>Application domain:</strong> Enterprise-Scale Analyst Triage and Containment</p></div></section><section id="section-1" class="report-section"><h2>2. Problem Definition</h2><div class="body"><p>The operational problem is to preserve analyst-trustworthy threat correlation when EDR, network-flow, and identity telemetry are evaluated under sub-minute correlation latency, analyst triage budgets, schema-robust parsers. The deployment challenge is containing attack-chain progression before triage queues saturate and containment decisions lag behind lateral movement.</p></div></section><section id="section-2" class="report-section"><h2>3. Research Gap</h2><div class="body"><p>SOC analytics for Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion now ingest EDR, flow, and identity telemetry at scale, yet the operational question is whether correlation remains decision grade when dwell time stretches and MITRE ATT&amp;CK progression spans multiple control planes. In practice, early signals that appear low risk in isolation can compound into campaign level exposure; triage queues saturate, lateral movement windows widen, and containment actions arrive after coordination quality has already degraded. The failure mechanism is systems level. Graph based telemetry fusion is often too shallow to preserve attack path continuity, calibration drifts under adversarial change, and detection to investigation latency budgets are misaligned with how analysts actually clear queues under sustained load. Sub minute alert requirements, cross site residency, stream throughput limits, and 24/7 reliability further tighten the design space, forcing trade offs between freshness, fidelity, and auditability that many pipelines only partially satisfy. DEEP LEARNING AND GRAPH NEURAL NETWORKS FOR REAL TIME CYBERSECURITY THREAT DETECTION illustrates how modern platforms can raise detection sensitivity on enterprise telemetry, though end to end attack chain behavior and analyst queue stability are still evaluated too narrowly. Work along the lines of AI optimized SOC playbook for Ransomware Investigation further shows channel specific gains, while cross schema generalization and live SOC triage constraints remain open. What the evidence collectively suggests is stronger channel level performance than unified, deployment stable reasoning across EDR, network telemetry, and analyst workflow under realistic enterprise conditions. Closing the gap likely requires a SOC intelligence stack that unifies EDR behavior, network flow dependencies, MITRE aligned progression modeling, and triage state into one uncertainty aware prioritization loop. The emphasis should be on scalable, auditable stability as telemetry schemas and attack campaigns evolve—not on incremental alert volume.</p></div></section><section id="section-3" class="report-section"><h2>4. Scientific Contribution</h2><div class="body"><p>The contribution unifies EDR, network-flow, and analyst-triage reasoning into one attack-progression model with uncertainty-aware alert prioritization. Deployment novelty is enterprise-scale correlation within sub-minute latency budgets. Robustness contribution targets novel TTP generalization, schema drift, and analyst-queue stability under sustained campaigns.</p></div></section><section id="section-4" class="report-section"><h2>5. Technical Architecture</h2><div class="body"><p>Systems workflow for Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion: telemetry ingestion into normalized schemas → attack-sequence correlation across EDR and flow logs → lateral movement propagation modeling → analyst prioritization within SOC queues → containment orchestration through SIEM/XDR playbooks → remediation coordination with tenant-isolated audit trails. Binding constraints: sub-minute correlation latency; analyst triage budgets; schema-robust parsers.</p></div></section><section id="section-5" class="report-section"><h2>6. Benchmark Governance</h2><div class="body"><p>Evaluation should use MITRE ATT&amp;CK-aligned campaign replay, EDR-labeled intrusion sets, and analyst-centric metrics (time-to-triage, containment delay, alert precision under volume stress) instead of generic throughput baselines. Required baselines: classical flow baseline, temporal deep baseline, published IDS/threat baseline.</p></div></section><section id="section-6" class="report-section"><h2>7. Stress Testing</h2><div class="body"><p>Operational stress for Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion must exercise campaign-scale lateral movement, SIEM queue overflow, telemetry schema poisoning, attack-path escalation under parser drift, and distributed containment delay. Scenarios should reflect analyst triage saturation rather than offline corpus accuracy alone.</p></div></section><section id="section-7" class="report-section"><h2>8. Deployment Realism</h2><div class="body"><p>Deployment topology for Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion places correlation engines adjacent to SIEM/XDR ingestion with Kafka-style telemetry brokers. Parsers hot-swap under schema drift; inference schedulers prioritize chains before analyst queues overflow. Hybrid cloud analytics respect tenant isolation while regional failover preserves correlation during campaign-scale alert spikes. Core infrastructure elements include SIEM/XDR orchestration; telemetry stream normalization; SOC remediation workflows; attack-path correlation pipelines. Documented site assumptions: siem_or_log_pipeline, reroute and ground-delay coordination hooks.</p></div></section><section id="section-8" class="report-section"><h2>9. Risk Governance</h2><div class="body"><p>Operational risk for Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion tracks schema drift, SIEM queue saturation, and containment delay during campaigns. Diagnostics should correlate parser health, analyst triage depth, and lateral-movement timelines—not channel accuracy alone.</p></div></section><section id="section-9" class="report-section"><h2>10. Reproducibility</h2><div class="body"><p>Reproducibility package: document dataset sources and preprocessing configuration; record model architecture, hyperparameters, random seeds, and training schedule; capture hardware specifications (CPU/GPU, memory), measured inference latency, and deployment assumptions including sub-minute correlation latency; analyst triage budgets; schema-robust parsers. Publish experiment protocols for train/validation splits, OOD stress suites, and ablation settings. Anchor literature datasets include DEEP LEARNING AND GRAPH NEURAL NETWORKS FOR REAL-TIME CYBERS, AI-optimized SOC playbook for Ransomware Investigation, Unified Threat Detection Platform with AI, SIEM, and XDR.</p></div></section><section id="section-10" class="report-section"><h2>11. Scientific Verdict</h2><div class="body"><p>Deployment readiness is plausible when correlation latency and analyst workflows are co-evaluated with containment outcomes. Infrastructure feasibility requires schema-robust parsers and tenant-isolated brokers sized for campaign volume.</p><p>Scientific contribution maturity is competitive for security venues if attack-chain reasoning is validated holistically. Translational potential is significant for SOCs with mature SIEM/XDR plumbing; publication potential depends on campaign-replay transparency.</p><p>Robustness under schema drift and queue saturation should be treated as a release gate, not an afterthought.</p></div></section>
+  </main>
+  <footer>Generated by scripts/render_downstream_report.py — not live pipeline output</footer>
+</body>
+</html>

@@ -125,25 +125,8 @@ def _rewrite_headings(text: str) -> str:
 
 
 def _profile_preface(profile: str) -> str:
-    if profile == "nature":
-        return (
-            "This report is framed as a concise scientific manuscript emphasizing empirical evidence, "
-            "operational realism, and conservative interpretation of claims."
-        )
-    if profile == "ieee_systems":
-        return (
-            "This report is framed as a systems-oriented technical document emphasizing deployment context, "
-            "benchmark validity, and measurable engineering trade-offs."
-        )
-    if profile == "darpa":
-        return (
-            "This report is framed as a mission-oriented technical analysis emphasizing capability gaps, "
-            "operational constraints, and testable programmatic milestones."
-        )
-    return (
-        "This report is framed as an industrial R&D technical review emphasizing reproducibility, "
-        "benchmark grounding, and deployable systems reasoning."
-    )
+    """Intentionally empty — section memory and domain prose replace generic report framing."""
+    return ""
 
 
 def apply_publication_naturalization(
@@ -162,6 +145,11 @@ def apply_publication_naturalization(
     if not out:
         return out
     preface = _profile_preface(chosen)
-    if preface.lower() not in out.lower():
+    if preface and preface.lower() not in out.lower():
         out = f"{preface}\n\n{out}"
+    out = re.sub(
+        r"(?im)^this report is framed as[^\n]*\n?",
+        "",
+        out,
+    )
     return out.strip()

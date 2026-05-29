@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ORION X Report — Medical</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --text: #e8ecf1;
+      --muted: #8b9cb3;
+      --accent: #3d8bfd;
+      --border: #2d3a4f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(15, 20, 25, 0.95);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.5rem;
+    }
+    header h1 { margin: 0 0 0.35rem; font-size: 1.25rem; }
+    header p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+    }
+    nav a { color: var(--accent); text-decoration: none; }
+    nav a:hover { text-decoration: underline; }
+    main { max-width: 52rem; margin: 0 auto; padding: 1.5rem; }
+    .report-section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .report-section h2 {
+      margin: 0 0 1rem;
+      font-size: 1.05rem;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+    .body p { margin: 0 0 0.75rem; }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+      padding: 2rem 1rem 3rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ORION X — Publication Report Preview</h1>
+    <p>Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment</p>
+    <p>Source: <strong>Medical</strong> · ORION vNext live pipeline + downstream refinement</p>
+    <nav><a href="#section-0">1. Research Identity</a><a href="#section-1">2. Problem Definition</a><a href="#section-2">3. Research Gap</a><a href="#section-3">4. Scientific Contribution</a><a href="#section-4">5. Technical Architecture</a><a href="#section-5">6. Benchmark Governance</a><a href="#section-6">7. Stress Testing</a><a href="#section-7">8. Deployment Realism</a><a href="#section-8">10. Reproducibility</a><a href="#section-9">11. Scientific Verdict</a></nav>
+  </header>
+  <main>
+    <section id="section-0" class="report-section"><h2>1. Research Identity</h2><div class="body"><p><strong>Title:</strong> Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment</p><p><strong>Primary domain:</strong> Clinical Imaging Intelligence</p><p><strong>Secondary domain:</strong> Diagnostic Decision Support</p><p><strong>Subdomain:</strong> Multi-Site Screening Deployment</p><p><strong>Application domain:</strong> Radiology Workflow-Integrated Lesion Assessment</p></div></section><section id="section-1" class="report-section"><h2>2. Problem Definition</h2><div class="body"><p>The operational problem is to deliver calibrated diagnostic support when acquisition variability and screening workload shift across institutions under DICOM/PACS integration, reader workflow latency, prevalence-aware calibration. The deployment challenge is maintaining clinician-trustworthy behavior as scanner ecosystems and prevalence profiles evolve.</p></div></section><section id="section-2" class="report-section"><h2>3. Research Gap</h2><div class="body"><p>Clinical AI for Multi Site Mammography Screening with Clinician Calibrated Lesion Assessment has progressed where acquisition parameters, annotation density, and reader protocols are stabilized. In live radiology pathways, however, the inference problem is coupled to workflow tempo: lesion conspicuity changes with scanner generation, breast density mix, and compression technique, while radiologist triage depends on calibrated confidence rather than ranking scores alone. The limiting factor is therefore not only sensitivity on benchmark sets, but whether model behavior remains stable as institutional priors and prevalence shift across sites.<br>
+Failure propagation is clinical and operational. A miscalibrated boundary case can increase false callbacks, extend reading queues, and defer confident diagnosis in screening programs that must balance throughput with safety. Technically, the gap is driven by weak domain shift adaptation, insufficient spatial reasoning for subtle findings, and uncertainty estimates that do not remain reliable when class imbalance and acquisition noise co occur. Deployment tightens the loop further—PACS/RIS integration, inference latency in reading sessions, auditability requirements, and regulatory traceability mean that models validated offline can still degrade when runtime conditions diverge from training assumptions.<br>
+Studies such as Multi Site Mammography Generalization under Acquisition Shift demonstrate strong lesion level metrics on curated cohorts, but evaluation protocols seldom stress institution shift, reader variability, or longitudinal screening drift. Collectively, the literature advances benchmark performance more convincingly than it establishes institution stable, clinician trustworthy behavior under realistic screening volume and quality assurance constraints.<br>
+A credible research direction is a clinical imaging stack that couples acquisition aware representation learning, spatial lesion context, and uncertainty calibrated reporting within multi site validation and workflow integrated deployment. The objective is dependable decision support under evolving scanner ecosystems—not incremental leaderboard gains on isolated datasets.</p></div></section><section id="section-3" class="report-section"><h2>4. Scientific Contribution</h2><div class="body"><p>The proposed work advances Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment by closing Key bottlenecks are OOD robustness across sites, unstable calibration under class imbalance, and weak reproducibility across longitudinal evaluation protocols. while improving Clinically, this increases false callbacks, delays diagnostic confidence, and raises risk in high-stakes screening pathways. under realistic deployment constraints.</p></div></section><section id="section-4" class="report-section"><h2>5. Technical Architecture</h2><div class="body"><p>Operational workflow for Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment:<br>
+1. Harmonize acquisition protocols and intensity normalization across screening sites.<br>
+2. Train lesion detectors with prevalence-aware calibration and reader-uncertainty targets.<br>
+3. Integrate outputs into radiology worklists with clinician override and audit capture.<br>
+4. Validate on multi-site holdouts with scanner-shift and workload perturbation suites.<br>
+5. Release under hospital IT governance with latency-bounded inference and drift monitoring.<br>
+Runtime constraints: DICOM/PACS integration; reader workflow latency; prevalence-aware calibration.</p></div></section><section id="section-5" class="report-section"><h2>6. Benchmark Governance</h2><div class="body"><p>Evaluation should use multi-site screening holdouts with AUC/sensitivity at fixed specificity, calibration error, and reader-workflow latency—not generic ImageNet-style transfer claims. Dataset anchors: CBIS-DDSM, INbreast. Operational metrics: AUC, sensitivity at fixed specificity. Required baselines: ResNet screening baseline.</p></div></section><section id="section-6" class="report-section"><h2>7. Stress Testing</h2><div class="body"><p>Stress evaluation should include distribution shift, rare-event regimes, infrastructure overload, synchronization failure, and runtime instability under sustained operational load.</p></div></section><section id="section-7" class="report-section"><h2>8. Deployment Realism</h2><div class="body"><p>Production deployment for Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment must document edge/cloud partitioning, measured inference latency, failover paths, and operational reliability constraints under realistic load. Documented infrastructure: PACS gateway, GPU inference node, audit logging.</p></div></section><section id="section-8" class="report-section"><h2>10. Reproducibility</h2><div class="body"><p>Reproducibility package: document dataset sources and preprocessing configuration; record model architecture, hyperparameters, random seeds, and training schedule; capture hardware specifications (CPU/GPU, memory), measured inference latency, and deployment assumptions including DICOM/PACS integration; reader workflow latency; prevalence-aware calibration. Publish experiment protocols for train/validation splits, OOD stress suites, and ablation settings. Anchor literature datasets include Multi-Site Mammography Generalization under Acquisition Shif.</p></div></section><section id="section-9" class="report-section"><h2>11. Scientific Verdict</h2><div class="body"><p>Clinical AI for Multi Site Mammography Screening with Clinician Calibrated Lesion Assessment has progressed where acquisition parameters, annotation density, and reader protocols are stabilized. In live radiology pathways, however, the inference problem is coupled to workflow tempo: lesion conspicuity changes with scanner generation, breast density mix, and compression technique, while radiologist triage depends on calibrated confidence rather than ranking scores alone. The limiting factor is therefore not only sensitivity on benchmark sets, but whether model behavior remains stable as institutional priors and prevalence shift across sites. Failure propagation is clinical and operational. A miscalibrated boundary case can increase false callbacks, extend reading queues, and defer confident diagnosis in screening programs that must balance throughput with safety. Technically, the gap i...</p><p>Scientifically, the proposal is strongest when benchmark gains translate into deployment-stable behavior. Operational impact depends on closing coordination and latency bottlenecks under realistic infrastructure limits.</p></div></section>
+  </main>
+  <footer>Generated by scripts/render_downstream_report.py — not live pipeline output</footer>
+</body>
+</html>

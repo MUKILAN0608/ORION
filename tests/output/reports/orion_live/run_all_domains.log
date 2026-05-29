@@ -1,0 +1,507 @@
+
+=== Live ORION: aviation ===
+
+[ORION] Starting vNext pipeline for: Real-Time Air Traffic Congestion Prediction with Weather-Aware Rerouting and Multi-Airport ATC Coord...
+2026-05-29 04:15:17,889 | INFO | Using aiokafka event bus
+2026-05-29 04:15:17,935 | INFO | MCP agent registry: gap_agent, planner_agent
+2026-05-29 04:15:21,337 | INFO | Starting ORION vNext optimized pipeline | topic=Real-Time Air Traffic Congestion Prediction with Weather-Aware Rerouting and Multi-Airport ATC Coordination | mode=hybrid
+2026-05-29 04:15:21,337 | INFO | ==============================================================================
+2026-05-29 04:15:21,338 | INFO | [ORION PIPELINE] START — 12-stage vNext scientific orchestration
+2026-05-29 04:15:21,338 | INFO | [ORION PIPELINE] topic=Real-Time Air Traffic Congestion Prediction with Weather-Aware Rerouting and Multi-Airport ATC Coordination
+2026-05-29 04:15:21,338 | INFO | [ORION PIPELINE] agent_mode=hybrid profile=standard
+2026-05-29 04:15:21,338 | INFO | ==============================================================================
+2026-05-29 04:15:21,338 | INFO | ORION pipeline profile=lite bundle_k=32 ss_target=32 lit_cap=8
+2026-05-29 04:15:21,547 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <connecting> [IPv4 ('127.0.0.1', 9092)]>: connecting to localhost:9092 [('127.0.0.1', 9092) IPv4]
+2026-05-29 04:15:21,553 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <checking_api_versions_recv> [IPv4 ('127.0.0.1', 9092)]>: Broker version identified as 2.6
+2026-05-29 04:15:21,553 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Connection complete.
+2026-05-29 04:15:21,564 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=1 host=kafka:9092 <connecting> [IPv4 ('127.0.0.1', 9092)]>: connecting to kafka:9092 [('127.0.0.1', 9092) IPv4]
+2026-05-29 04:15:21,565 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=1 host=kafka:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Connection complete.
+2026-05-29 04:15:21,565 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=bootstrap-0 host=localhost:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Closing connection. 
+2026-05-29 04:15:21,579 | INFO | <BrokerConnection client_id=orion-topic-admin, node_id=1 host=kafka:9092 <connected> [IPv4 ('127.0.0.1', 9092)]>: Closing connection. 
+2026-05-29 04:15:21,587 | INFO | Aiokafka producer started: localhost:9092
+2026-05-29 04:15:21,588 | INFO | Updating subscribed topics to: frozenset({'orion.workflow.execution'})
+2026-05-29 04:15:21,601 | INFO | Discovered coordinator 1 for group orion-distributed-orion-workflow-execution
+2026-05-29 04:15:21,601 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-workflow-execution
+2026-05-29 04:15:21,601 | INFO | (Re-)joining group orion-distributed-orion-workflow-execution
+2026-05-29 04:15:25,190 | INFO | Joined group 'orion-distributed-orion-workflow-execution' (generation 90) with member_id aiokafka-0.14.0-b49b43bb-68e1-4796-8216-b9018ded1eed
+2026-05-29 04:15:25,192 | INFO | Successfully synced group orion-distributed-orion-workflow-execution with generation 90
+2026-05-29 04:15:25,192 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.workflow.execution', partition=0), TopicPartition(topic='orion.workflow.execution', partition=2)} for group orion-distributed-orion-workflow-execution
+2026-05-29 04:15:25,193 | INFO | Aiokafka consumer started topic=orion.workflow.execution group=orion-distributed
+2026-05-29 04:15:25,193 | INFO | Updating subscribed topics to: frozenset({'orion.telemetry'})
+2026-05-29 04:15:25,204 | INFO | Discovered coordinator 1 for group orion-distributed-orion-telemetry
+2026-05-29 04:15:25,205 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-telemetry
+2026-05-29 04:15:25,205 | INFO | (Re-)joining group orion-distributed-orion-telemetry
+2026-05-29 04:15:35,451 | INFO | Joined group 'orion-distributed-orion-telemetry' (generation 109) with member_id aiokafka-0.14.0-af3cd565-793e-400b-bffe-522a712dd6d3
+2026-05-29 04:15:35,453 | INFO | Successfully synced group orion-distributed-orion-telemetry with generation 109
+2026-05-29 04:15:35,454 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.telemetry', partition=1)} for group orion-distributed-orion-telemetry
+2026-05-29 04:15:35,454 | INFO | Aiokafka consumer started topic=orion.telemetry group=orion-distributed
+2026-05-29 04:15:35,454 | INFO | Updating subscribed topics to: frozenset({'orion.agent.outputs'})
+2026-05-29 04:15:35,466 | INFO | Discovered coordinator 1 for group orion-distributed-orion-agent-outputs
+2026-05-29 04:15:35,466 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-agent-outputs
+2026-05-29 04:15:35,466 | INFO | (Re-)joining group orion-distributed-orion-agent-outputs
+2026-05-29 04:15:47,449 | INFO | Joined group 'orion-distributed-orion-agent-outputs' (generation 109) with member_id aiokafka-0.14.0-c164fd5a-3751-4e96-8457-4a0febb782ff
+2026-05-29 04:15:47,451 | INFO | Successfully synced group orion-distributed-orion-agent-outputs with generation 109
+2026-05-29 04:15:47,451 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.agent.outputs', partition=1)} for group orion-distributed-orion-agent-outputs
+2026-05-29 04:15:47,452 | INFO | Aiokafka consumer started topic=orion.agent.outputs group=orion-distributed
+2026-05-29 04:15:47,452 | INFO | Updating subscribed topics to: frozenset({'orion.semantic.events'})
+2026-05-29 04:15:47,464 | INFO | Discovered coordinator 1 for group orion-distributed-orion-semantic-events
+2026-05-29 04:15:47,464 | INFO | Revoking previously assigned partitions set() for group orion-distributed-orion-semantic-events
+2026-05-29 04:15:47,464 | INFO | (Re-)joining group orion-distributed-orion-semantic-events
+2026-05-29 04:15:59,584 | INFO | Joined group 'orion-distributed-orion-semantic-events' (generation 110) with member_id aiokafka-0.14.0-0131b77b-96e1-464e-9136-582ad7a2841d
+2026-05-29 04:15:59,586 | INFO | Successfully synced group orion-distributed-orion-semantic-events with generation 110
+2026-05-29 04:15:59,587 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.semantic.events', partition=2), TopicPartition(topic='orion.semantic.events', partition=0)} for group orion-distributed-orion-semantic-events
+2026-05-29 04:15:59,587 | INFO | Aiokafka consumer started topic=orion.semantic.events group=orion-distributed
+2026-05-29 04:16:13,362 | INFO | Use pytorch device_name: cpu
+2026-05-29 04:16:13,362 | INFO | Load pretrained SentenceTransformer: sentence-transformers/all-MiniLM-L6-v2
+2026-05-29 04:16:14,624 | INFO | Loaded embedding model sentence-transformers/all-MiniLM-L6-v2
+2026-05-29 04:16:14,625 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:16:14,625 | INFO | [ORION STAGE 01/12] MISSION_AND_ROUTING — START
+2026-05-29 04:16:14,625 | INFO | [ORION STAGE 01] title: Mission & ontology routing
+2026-05-29 04:16:14,625 | INFO | [ORION STAGE 01] purpose: Lock mission ontology, benchmark lineage, domain agents, immutable execution graph.
+2026-05-29 04:16:14,626 | INFO | [ORION STAGE 01] strict_domain_lock=True
+2026-05-29 04:16:14,626 | INFO | [ORION STAGE 01] domains=1
+2026-05-29 04:16:14,626 | INFO | [ORION SUB 01] failure_memory_validation matches=0 | isolated=True
+2026-05-29 04:16:16,511 | INFO | [ORION SUB 01] ontology_lock registry=unresolved_domain
+2026-05-29 04:16:17,153 | INFO | [ORION STAGE 01/12] MISSION_AND_ROUTING — DONE (2.53s)
+2026-05-29 04:16:17,153 | INFO | [ORION STAGE 01] result routed_agents=6
+2026-05-29 04:16:17,153 | INFO | [ORION STAGE 01] result registry=unresolved_domain
+2026-05-29 04:16:17,153 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:16:17,153 | INFO | [STEP 01] mission_and_routing completed in 2.53s
+2026-05-29 04:16:17,153 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:16:17,153 | INFO | [ORION STAGE 02/12] MEMORY_WEB_QUANTUM — START
+2026-05-29 04:16:17,154 | INFO | [ORION STAGE 02] title: Memory, literature retrieval & QIPSR
+2026-05-29 04:16:17,154 | INFO | [ORION STAGE 02] purpose: Retrieve papers, stabilize corpus, ontology-native clusters, semantic session analysis.
+2026-05-29 04:16:17,154 | INFO | [ORION STAGE 02] bundle_k=32
+2026-05-29 04:16:17,446 | INFO | Pinecone memory enabled with index: orion-research-memory
+2026-05-29 04:16:17,454 | INFO | Use pytorch device_name: cpu
+2026-05-29 04:16:17,454 | INFO | Load pretrained SentenceTransformer: all-MiniLM-L6-v2
+2026-05-29 04:16:18,368 | INFO | Semantic embedding enabled with model: all-MiniLM-L6-v2
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 44.51it/s]
+2026-05-29 04:16:18,853 | INFO | OpenTelemetry tracing initialized for orion-distributed
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00,  5.53it/s]Batches: 100%|██████████| 1/1 [00:00<00:00,  5.52it/s]
+2026-05-29 04:16:29,447 | INFO | semmem.augment ok workflow=ed0d06b2-27bc-48a3-ae65-b2b7eb937d7f aux_chars=1090 u=0.350
+2026-05-29 04:16:29,469 | INFO | [ORION SUB 02] parallel_retrieval_start providers=web+semantic_scholar+evidence_bundle
+2026-05-29 04:16:30,678 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=12&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:16:31,246 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:16:31,330 | INFO | Requesting page (first: True, try: 0): https://export.arxiv.org/api/query?search_query=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 04:16:31,956 | INFO | HTTP Request: GET https://api.springernature.com/openaccess/json?q=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&p=22&api_key=ff2202a5cddc66d86f69cec54c72b6e8&sort=relevance&datefrom=2021 "HTTP/1.1 200 OK"
+2026-05-29 04:16:32,090 | INFO | HTTP Request: GET https://serpapi.com/search.json?engine=google_scholar&q=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&api_key=c19841f4955ec09d67d0beea9bee1ed66c0bebb9829c9d47d22e0e95c1d64900&num=12&as_ylo=2021 "HTTP/1.1 200 OK"
+2026-05-29 04:16:32,263 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 04:16:32,316 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:16:32,891 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 04:16:33,300 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&limit=22&offset=0 "HTTP/1.1 200 OK"
+2026-05-29 04:16:33,391 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=20&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 400 Bad Request"
+{
+    "name": "orion.semmem.augment_context",
+    "context": {
+        "trace_id": "0xcc95c3708691be44d12c40781290bc79",
+        "span_id": "0x4426173e5beb78c4",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": "0x04933fdc1e9a938e",
+    "start_time": "2026-05-29T04:16:18.893707Z",
+    "end_time": "2026-05-29T04:16:29.448042Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "ed0d06b2-27bc-48a3-ae65-b2b7eb937d7f"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+{
+    "name": "orion.hgfc.hybrid_retrieve",
+    "context": {
+        "trace_id": "0xcc95c3708691be44d12c40781290bc79",
+        "span_id": "0x04933fdc1e9a938e",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": null,
+    "start_time": "2026-05-29T04:16:18.854443Z",
+    "end_time": "2026-05-29T04:16:29.449583Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "ed0d06b2-27bc-48a3-ae65-b2b7eb937d7f"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+2026-05-29 04:16:34,590 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:16:35,868 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:17:17,206 | INFO | Sleeping: 3.434215 seconds
+2026-05-29 04:17:20,641 | INFO | Requesting page (first: True, try: 1): https://export.arxiv.org/api/query?search_query=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 04:17:50,632 | INFO | Got first page: 22 of 487780 total results
+2026-05-29 04:19:44,352 | INFO | literature_bundle topic_hash=e43f1bef42d6964be2a96e0d papers=1 cache_hits=0 tier3=False
+2026-05-29 04:19:44,354 | INFO | [ORION SUB 02] parallel_retrieval_done ss=0 | bundle=1 | elapsed_sec=194.88
+2026-05-29 04:19:44,355 | INFO | literature_retrieved raw=1 ss=0 bundle=1
+2026-05-29 04:19:44,357 | INFO | [ORION SUB 02] qipsr_prime_parallel_with_literature_stabilize
+2026-05-29 04:19:48,502 | INFO | [ORION SUB 02] literature_stabilize_done ranked=1 | elapsed_sec=4.15
+2026-05-29 04:19:54,442 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:19:55,566 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=20&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 400 Bad Request"
+2026-05-29 04:19:56,668 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:19:57,786 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:19:58,358 | INFO | Requesting page (first: True, try: 0): https://export.arxiv.org/api/query?search_query=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 04:19:58,632 | INFO | Got first page: 22 of 487780 total results
+2026-05-29 04:19:58,727 | INFO | HTTP Request: GET https://serpapi.com/search.json?engine=google_scholar&q=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&api_key=c19841f4955ec09d67d0beea9bee1ed66c0bebb9829c9d47d22e0e95c1d64900&num=12&as_ylo=2021 "HTTP/1.1 200 OK"
+2026-05-29 04:19:59,031 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:19:59,085 | INFO | HTTP Request: GET https://api.springernature.com/openaccess/json?q=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&p=22&api_key=ff2202a5cddc66d86f69cec54c72b6e8&sort=relevance&datefrom=2021 "HTTP/1.1 200 OK"
+2026-05-29 04:19:59,564 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 04:20:00,145 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 04:20:00,365 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&limit=22&offset=0 "HTTP/1.1 200 OK"
+2026-05-29 04:22:05,756 | INFO | literature_bundle topic_hash=e43f1bef42d6964be2a96e0d papers=1 cache_hits=0 tier3=False
+2026-05-29 04:22:05,943 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 429 "
+2026-05-29 04:22:05,944 | WARNING | Semantic Scholar HTTP 429 attempt 1/3
+2026-05-29 04:22:12,332 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=10&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:22:24,660 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+2026-05-29 04:22:24,660 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+2026-05-29 04:22:24,661 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+2026-05-29 04:22:24,661 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+2026-05-29 04:22:24,661 | WARNING | Unable to request metadata from node with id 1: KafkaConnectionError('Connection at kafka:9092 closed')
+2026-05-29 04:22:24,662 | ERROR | Unable to update metadata from [1]
+2026-05-29 04:22:24,662 | WARNING | Unable to request metadata from node with id 1: KafkaConnectionError('Connection at kafka:9092 closed')
+2026-05-29 04:22:24,662 | ERROR | Unable to update metadata from [1]
+2026-05-29 04:22:24,663 | WARNING | Unable to request metadata from node with id 1: KafkaConnectionError('Connection at kafka:9092 closed')
+2026-05-29 04:22:24,663 | ERROR | Unable to update metadata from [1]
+2026-05-29 04:22:24,663 | WARNING | Unable to request metadata from node with id 1: KafkaConnectionError('Connection at kafka:9092 closed')
+2026-05-29 04:22:24,663 | ERROR | Unable to update metadata from [1]
+2026-05-29 04:22:24,665 | INFO | [ORION SUB 02] qipsr_prime_done elapsed_sec=0.02
+2026-05-29 04:22:24,665 | ERROR | OffsetCommit failed for group orion-distributed-orion-agent-outputs due to group error ([Error 25] UnknownMemberIdError: orion-distributed-orion-agent-outputs), will rejoin
+2026-05-29 04:22:24,666 | WARNING | Auto offset commit failed: [Error 25] UnknownMemberIdError: orion-distributed-orion-agent-outputs
+2026-05-29 04:22:24,667 | WARNING | Heartbeat failed: local member_id was not recognized; resetting and re-joining group
+2026-05-29 04:22:24,667 | ERROR | Heartbeat session expired - marking coordinator dead
+2026-05-29 04:22:24,667 | WARNING | Marking the coordinator dead (node 1)for group orion-distributed-orion-agent-outputs.
+2026-05-29 04:22:24,667 | ERROR | OffsetCommit failed for group orion-distributed-orion-workflow-execution due to group error ([Error 25] UnknownMemberIdError: orion-distributed-orion-workflow-execution), will rejoin
+2026-05-29 04:22:24,667 | ERROR | OffsetCommit failed for group orion-distributed-orion-workflow-execution due to group error ([Error 25] UnknownMemberIdError: orion-distributed-orion-workflow-execution), will rejoin
+2026-05-29 04:22:24,667 | WARNING | Auto offset commit failed: [Error 25] UnknownMemberIdError: orion-distributed-orion-workflow-execution
+2026-05-29 04:22:24,668 | WARNING | Heartbeat failed: local member_id was not recognized; resetting and re-joining group
+2026-05-29 04:22:24,668 | ERROR | Heartbeat session expired - marking coordinator dead
+2026-05-29 04:22:24,668 | WARNING | Marking the coordinator dead (node 1)for group orion-distributed-orion-workflow-execution.
+2026-05-29 04:22:24,668 | ERROR | OffsetCommit failed for group orion-distributed-orion-telemetry due to group error ([Error 25] UnknownMemberIdError: orion-distributed-orion-telemetry), will rejoin
+2026-05-29 04:22:24,668 | WARNING | Auto offset commit failed: [Error 25] UnknownMemberIdError: orion-distributed-orion-telemetry
+2026-05-29 04:22:24,669 | WARNING | Heartbeat failed: local member_id was not recognized; resetting and re-joining group
+2026-05-29 04:22:24,669 | ERROR | Heartbeat session expired - marking coordinator dead
+2026-05-29 04:22:24,669 | WARNING | Marking the coordinator dead (node 1)for group orion-distributed-orion-telemetry.
+2026-05-29 04:22:24,669 | ERROR | OffsetCommit failed for group orion-distributed-orion-semantic-events due to group error ([Error 25] UnknownMemberIdError: orion-distributed-orion-semantic-events), will rejoin
+2026-05-29 04:22:24,669 | ERROR | OffsetCommit failed for group orion-distributed-orion-semantic-events due to group error ([Error 25] UnknownMemberIdError: orion-distributed-orion-semantic-events), will rejoin
+2026-05-29 04:22:24,669 | WARNING | Auto offset commit failed: [Error 25] UnknownMemberIdError: orion-distributed-orion-semantic-events
+2026-05-29 04:22:24,669 | WARNING | Heartbeat failed: local member_id was not recognized; resetting and re-joining group
+2026-05-29 04:22:24,669 | ERROR | Heartbeat session expired - marking coordinator dead
+2026-05-29 04:22:24,669 | WARNING | Marking the coordinator dead (node 1)for group orion-distributed-orion-semantic-events.
+2026-05-29 04:22:24,685 | INFO | Discovered coordinator 1 for group orion-distributed-orion-agent-outputs
+2026-05-29 04:22:24,685 | INFO | Discovered coordinator 1 for group orion-distributed-orion-telemetry
+2026-05-29 04:22:24,686 | INFO | Discovered coordinator 1 for group orion-distributed-orion-semantic-events
+2026-05-29 04:22:24,687 | INFO | Discovered coordinator 1 for group orion-distributed-orion-workflow-execution
+2026-05-29 04:22:24,688 | ERROR | OffsetCommit failed for group orion-distributed-orion-agent-outputs due to group error ([Error 25] UnknownMemberIdError: orion-distributed-orion-agent-outputs), will rejoin
+2026-05-29 04:22:24,688 | ERROR | OffsetCommit failed for group orion-distributed-orion-telemetry due to group error ([Error 25] UnknownMemberIdError: orion-distributed-orion-telemetry), will rejoin
+2026-05-29 04:22:24,689 | ERROR | OffsetCommit failed before join, ignoring: CommitFailedError: ('Commit cannot be completed since the group has already\n            rebalanced and assigned the partitions to another member.\n            This means that the time between subsequent calls to poll()\n            was longer than the configured max_poll_interval_ms, which\n            typically implies that the poll loop is spending too much\n            time message processing. You can address this either by\n            increasing the rebalance timeout with max_poll_interval_ms,\n            or by reducing the maximum size of batches returned in poll()\n            with max_poll_records.\n            ', 'Commit cannot be completed since the group has already rebalanced and may have assigned the partitions to another member')
+2026-05-29 04:22:24,690 | INFO | Revoking previously assigned partitions frozenset({TopicPartition(topic='orion.agent.outputs', partition=1)}) for group orion-distributed-orion-agent-outputs
+2026-05-29 04:22:24,690 | INFO | (Re-)joining group orion-distributed-orion-agent-outputs
+2026-05-29 04:22:24,690 | ERROR | OffsetCommit failed before join, ignoring: CommitFailedError: ('Commit cannot be completed since the group has already\n            rebalanced and assigned the partitions to another member.\n            This means that the time between subsequent calls to poll()\n            was longer than the configured max_poll_interval_ms, which\n            typically implies that the poll loop is spending too much\n            time message processing. You can address this either by\n            increasing the rebalance timeout with max_poll_interval_ms,\n            or by reducing the maximum size of batches returned in poll()\n            with max_poll_records.\n            ', 'Commit cannot be completed since the group has already rebalanced and may have assigned the partitions to another member')
+2026-05-29 04:22:24,690 | INFO | Revoking previously assigned partitions frozenset({TopicPartition(topic='orion.telemetry', partition=1)}) for group orion-distributed-orion-telemetry
+2026-05-29 04:22:24,691 | INFO | (Re-)joining group orion-distributed-orion-telemetry
+2026-05-29 04:22:24,691 | ERROR | OffsetCommit failed for group orion-distributed-orion-semantic-events due to group error ([Error 25] UnknownMemberIdError: orion-distributed-orion-semantic-events), will rejoin
+2026-05-29 04:22:24,691 | ERROR | OffsetCommit failed for group orion-distributed-orion-semantic-events due to group error ([Error 25] UnknownMemberIdError: orion-distributed-orion-semantic-events), will rejoin
+2026-05-29 04:22:24,692 | ERROR | OffsetCommit failed for group orion-distributed-orion-workflow-execution due to group error ([Error 25] UnknownMemberIdError: orion-distributed-orion-workflow-execution), will rejoin
+2026-05-29 04:22:24,692 | ERROR | OffsetCommit failed for group orion-distributed-orion-workflow-execution due to group error ([Error 25] UnknownMemberIdError: orion-distributed-orion-workflow-execution), will rejoin
+2026-05-29 04:22:24,692 | ERROR | OffsetCommit failed before join, ignoring: CommitFailedError: ('Commit cannot be completed since the group has already\n            rebalanced and assigned the partitions to another member.\n            This means that the time between subsequent calls to poll()\n            was longer than the configured max_poll_interval_ms, which\n            typically implies that the poll loop is spending too much\n            time message processing. You can address this either by\n            increasing the rebalance timeout with max_poll_interval_ms,\n            or by reducing the maximum size of batches returned in poll()\n            with max_poll_records.\n            ', 'Commit cannot be completed since the group has already rebalanced and may have assigned the partitions to another member')
+2026-05-29 04:22:24,692 | INFO | Revoking previously assigned partitions frozenset({TopicPartition(topic='orion.semantic.events', partition=2), TopicPartition(topic='orion.semantic.events', partition=0)}) for group orion-distributed-orion-semantic-events
+2026-05-29 04:22:24,692 | INFO | (Re-)joining group orion-distributed-orion-semantic-events
+2026-05-29 04:22:24,693 | ERROR | OffsetCommit failed before join, ignoring: CommitFailedError: ('Commit cannot be completed since the group has already\n            rebalanced and assigned the partitions to another member.\n            This means that the time between subsequent calls to poll()\n            was longer than the configured max_poll_interval_ms, which\n            typically implies that the poll loop is spending too much\n            time message processing. You can address this either by\n            increasing the rebalance timeout with max_poll_interval_ms,\n            or by reducing the maximum size of batches returned in poll()\n            with max_poll_records.\n            ', 'Commit cannot be completed since the group has already rebalanced and may have assigned the partitions to another member')
+2026-05-29 04:22:24,693 | INFO | Revoking previously assigned partitions frozenset({TopicPartition(topic='orion.workflow.execution', partition=0), TopicPartition(topic='orion.workflow.execution', partition=2)}) for group orion-distributed-orion-workflow-execution
+2026-05-29 04:22:24,693 | INFO | (Re-)joining group orion-distributed-orion-workflow-execution
+2026-05-29 04:22:24,987 | INFO | [ORION SUB 02] methodology_clustering_start backend=ontology_native | input_refs=1 | total_ranked=1
+2026-05-29 04:22:25,773 | INFO | Joined group 'orion-distributed-orion-workflow-execution' (generation 92) with member_id aiokafka-0.14.0-cd1565c4-cda7-46ba-bae6-4eb7502441a3
+2026-05-29 04:22:25,779 | INFO | Successfully synced group orion-distributed-orion-workflow-execution with generation 92
+2026-05-29 04:22:25,780 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.workflow.execution', partition=1)} for group orion-distributed-orion-workflow-execution
+2026-05-29 04:22:32,056 | INFO | [ORION SUB 02] methodology_clustering_done elapsed_sec=7.07 | literature_intelligence_refs=1
+2026-05-29 04:22:32,066 | INFO | [ORION STAGE 02/12] MEMORY_WEB_QUANTUM — DONE (374.91s)
+2026-05-29 04:22:32,066 | INFO | [ORION STAGE 02] result ranked_refs=1
+2026-05-29 04:22:32,066 | INFO | [ORION STAGE 02] result methodology_backend=ontology_native_clustering
+2026-05-29 04:22:32,066 | INFO | [ORION STAGE 02] result mean_cred=0.3177
+2026-05-29 04:22:32,066 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:22:32,067 | INFO | [STEP 02] memory_web_quantum completed in 374.91s
+2026-05-29 04:22:32,067 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:22:32,067 | INFO | [ORION STAGE 03/12] CORE_SEMANTIC_GRAPH_AGENTS — START
+2026-05-29 04:22:32,067 | INFO | [ORION STAGE 03] title: Core / semantic / graph intelligence
+2026-05-29 04:22:32,067 | INFO | [ORION STAGE 03] purpose: Web signals, citation trends, semantic alignment (compressed or specialist agents).
+2026-05-29 04:22:32,067 | INFO | [ORION STAGE 03] compress=False
+2026-05-29 04:22:32,068 | INFO | [STEP 03a] core reasoning specialists (4 agents)
+2026-05-29 04:22:34,263 | INFO | [STEP 03b] semantic specialists (5 agents)
+2026-05-29 04:22:35,848 | INFO | Joined group 'orion-distributed-orion-agent-outputs' (generation 111) with member_id aiokafka-0.14.0-703c6f2e-3306-4fd7-9c2a-00e80416c004
+2026-05-29 04:22:35,850 | INFO | Successfully synced group orion-distributed-orion-agent-outputs with generation 111
+2026-05-29 04:22:35,851 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.agent.outputs', partition=1)} for group orion-distributed-orion-agent-outputs
+2026-05-29 04:22:35,855 | INFO | Joined group 'orion-distributed-orion-semantic-events' (generation 112) with member_id aiokafka-0.14.0-797061c1-05ea-4b43-b7d3-7e840f726d0d
+2026-05-29 04:22:35,856 | INFO | Joined group 'orion-distributed-orion-telemetry' (generation 111) with member_id aiokafka-0.14.0-c155c1ac-3125-49ed-a6b0-8fc9576b8f9d
+2026-05-29 04:22:35,858 | INFO | Successfully synced group orion-distributed-orion-telemetry with generation 111
+2026-05-29 04:22:35,859 | INFO | Successfully synced group orion-distributed-orion-semantic-events with generation 112
+2026-05-29 04:22:35,859 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.telemetry', partition=1)} for group orion-distributed-orion-telemetry
+2026-05-29 04:22:35,860 | INFO | Setting newly assigned partitions {TopicPartition(topic='orion.semantic.events', partition=1)} for group orion-distributed-orion-semantic-events
+2026-05-29 04:22:36,317 | INFO | [STEP 03c] graph specialists (5 agents)
+2026-05-29 04:22:38,551 | INFO | [STEP 03d] specialist debate
+2026-05-29 04:22:45,861 | INFO | [ORION STAGE 03/12] CORE_SEMANTIC_GRAPH_AGENTS — DONE (13.79s)
+2026-05-29 04:22:45,861 | INFO | [ORION STAGE 03] result compressed=False
+2026-05-29 04:22:45,861 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:22:45,861 | INFO | [STEP 03] core_semantic_graph_agents completed in 13.79s
+2026-05-29 04:22:45,861 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:22:45,861 | INFO | [ORION STAGE 04/12] GOAL_AND_LITERATURE — START
+2026-05-29 04:22:45,861 | INFO | [ORION STAGE 04] title: Goal & literature synthesis
+2026-05-29 04:22:45,861 | INFO | [ORION STAGE 04] purpose: Research goal understanding and literature digest for gap/novelty (pipeline reuse when enabled).
+2026-05-29 04:22:45,861 | INFO | [ORION STAGE 04] reuse=True
+2026-05-29 04:22:50,368 | INFO | [ORION STAGE 04/12] GOAL_AND_LITERATURE — DONE (4.51s)
+2026-05-29 04:22:50,368 | INFO | [ORION STAGE 04] result literature_chars=2371
+2026-05-29 04:22:50,368 | INFO | [ORION STAGE 04] result reuse=True
+2026-05-29 04:22:50,368 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:22:50,368 | INFO | [STEP 04] goal_and_literature completed in 4.51s
+2026-05-29 04:22:50,368 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:22:50,368 | INFO | [ORION STAGE 05/12] GAP_AND_NOVELTY — START
+2026-05-29 04:22:50,368 | INFO | [ORION STAGE 05] title: Gap analysis & novelty
+2026-05-29 04:22:50,369 | INFO | [ORION STAGE 05] purpose: Scientific gap dossier, novelty assessment, ontology-native methodology context.
+2026-05-29 04:22:50,369 | INFO | [ORION SUB 05] gap_input_prepared input_chars=5076
+2026-05-29 04:22:50,409 | INFO | [ORION SUB 05] pre_gap_governance violations=1 | hard_fail=False
+2026-05-29 04:22:50,410 | INFO | [ORION SUB 05] gap_novelty_synthesis blocked=False | reason=graceful_degraded:
+2026-05-29 04:22:54,111 | INFO | [ORION STAGE 05/12] GAP_AND_NOVELTY — DONE (3.74s)
+2026-05-29 04:22:54,111 | INFO | [ORION STAGE 05] result gap_chars=2606
+2026-05-29 04:22:54,111 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:22:54,111 | INFO | [STEP 05] gap_and_novelty completed in 3.74s
+2026-05-29 04:22:54,111 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:22:54,111 | INFO | [ORION STAGE 06/12] DOMAIN_EXPERTS — START
+2026-05-29 04:22:54,111 | INFO | [ORION STAGE 06] title: Domain expert briefs
+2026-05-29 04:22:54,112 | INFO | [ORION STAGE 06] purpose: Routed domain specialists produce mission-aligned expert summaries.
+2026-05-29 04:22:54,112 | INFO | [ORION STAGE 06] expert_count=6
+2026-05-29 04:22:56,152 | INFO | [ORION STAGE 06/12] DOMAIN_EXPERTS — DONE (2.04s)
+2026-05-29 04:22:56,152 | INFO | [ORION STAGE 06] result agents=6
+2026-05-29 04:22:56,152 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:22:56,152 | INFO | [STEP 06] domain_experts completed in 2.04s
+2026-05-29 04:22:56,153 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:22:56,153 | INFO | [ORION STAGE 07/12] FUSION_AND_HYPOTHESES — START
+2026-05-29 04:22:56,153 | INFO | [ORION STAGE 07] title: Fusion & hypotheses
+2026-05-29 04:22:56,153 | INFO | [ORION STAGE 07] purpose: Interdisciplinary fusion and testable hypothesis generation.
+2026-05-29 04:22:56,153 | INFO | [ORION STAGE 07] compressed=False
+2026-05-29 04:22:58,469 | INFO | [ORION STAGE 07/12] FUSION_AND_HYPOTHESES — DONE (2.32s)
+2026-05-29 04:22:58,469 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:22:58,469 | INFO | [STEP 07] fusion_and_hypotheses completed in 2.32s
+2026-05-29 04:22:58,469 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:22:58,469 | INFO | [ORION STAGE 08/12] PLAN_EVALUATE_REFLECT — START
+2026-05-29 04:22:58,469 | INFO | [ORION STAGE 08] title: Plan, evaluate & reflect
+2026-05-29 04:22:58,469 | INFO | [ORION STAGE 08] purpose: Mission-native methodology plan, evaluation metrics, reflection loop.
+2026-05-29 04:23:01,625 | INFO | [ORION SUB 08] plan_synthesis blocked=False
+2026-05-29 04:23:11,771 | INFO | [ORION SUB 08] plan_evaluation
+2026-05-29 04:23:11,798 | INFO | [ORION SUB 08] reflection
+2026-05-29 04:23:15,569 | INFO | [ORION STAGE 08/12] PLAN_EVALUATE_REFLECT — DONE (17.10s)
+2026-05-29 04:23:15,569 | INFO | [ORION STAGE 08] result plan_chars=5157
+2026-05-29 04:23:15,569 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:23:15,569 | INFO | [STEP 08] plan_evaluate_reflect completed in 17.10s
+2026-05-29 04:23:15,570 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:23:15,570 | INFO | [ORION STAGE 09/12] INTEGRITY_AND_HALLUCINATION — START
+2026-05-29 04:23:15,570 | INFO | [ORION STAGE 09] title: Integrity & hallucination checks
+2026-05-29 04:23:15,570 | INFO | [ORION STAGE 09] purpose: Research integrity, hallucination prevention, scientific council (or power-mode skip).
+2026-05-29 04:23:15,570 | INFO | [ORION STAGE 09] skip_swarm=False
+2026-05-29 04:23:21,719 | INFO | [ORION STAGE 09/12] INTEGRITY_AND_HALLUCINATION — DONE (6.15s)
+2026-05-29 04:23:21,719 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:23:21,719 | INFO | [STEP 09] integrity_and_hallucination completed in 6.15s
+2026-05-29 04:23:21,726 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:23:21,727 | INFO | [ORION STAGE 10/12] REPORT_AND_GOVERNOR — START
+2026-05-29 04:23:21,727 | INFO | [ORION STAGE 10] title: Report generation & governor
+2026-05-29 04:23:21,727 | INFO | [ORION STAGE 10] purpose: Final scientific report, benchmark-native governor, validator-first gates.
+2026-05-29 04:23:21,727 | INFO | [ORION STAGE 10] fast_path=true
+2026-05-29 04:23:21,730 | INFO | [ORION SUB 10] report_generation_start halted=True
+2026-05-29 04:23:22,625 | INFO | [ORION STAGE 10/12] REPORT_AND_GOVERNOR — DONE (0.90s)
+2026-05-29 04:23:22,625 | INFO | [ORION STAGE 10] result report_chars=38771
+2026-05-29 04:23:22,625 | INFO | [ORION STAGE 10] result halted=True
+2026-05-29 04:23:22,625 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:23:22,625 | INFO | [STEP 10] report_and_governor completed in 0.90s
+2026-05-29 04:23:22,625 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:23:22,626 | INFO | [ORION STAGE 11/12] PUBLICATION_AGENTS — START
+2026-05-29 04:23:22,626 | INFO | [ORION STAGE 11] title: Publication readiness
+2026-05-29 04:23:22,626 | INFO | [ORION STAGE 11] purpose: Publication / impact / scopus agents (optional in power execution).
+2026-05-29 04:23:22,626 | INFO | [ORION STAGE 11] skip=False
+2026-05-29 04:23:22,627 | INFO | [ORION SUB 11] publication_skipped reason=synthesis_halted
+2026-05-29 04:23:22,627 | INFO | [ORION STAGE 11/12] PUBLICATION_AGENTS — DONE (0.00s)
+2026-05-29 04:23:22,627 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:23:22,627 | INFO | [STEP 11] publication_agents completed in 0.00s
+2026-05-29 04:23:22,628 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:23:22,628 | INFO | [ORION STAGE 12/12] MEMORY_STORE — START
+2026-05-29 04:23:22,628 | INFO | [ORION STAGE 12] title: Memory store & finalize
+2026-05-29 04:23:22,628 | INFO | [ORION STAGE 12] purpose: Persist research cycle to memory tiers; attach profiling and API payload.
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.35it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 15.93it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 16.76it/s]
+2026-05-29 04:23:23,486 | INFO | Loading faiss with AVX512 support.
+2026-05-29 04:23:23,565 | INFO | Successfully loaded faiss with AVX512 support.
+2026-05-29 04:23:26,456 | INFO | Neo4j connected: neo4j+s://cf432dec.databases.neo4j.io (user=cf432dec)
+2026-05-29 04:23:26,457 | INFO | Neo4j temporal graph enabled (ADSM)
+2026-05-29 04:23:26,689 | INFO | semmem.episode workflow=ed0d06b2-27bc-48a3-ae65-b2b7eb937d7f episode=ep-1796933a90734f6b u=1.000 registry=unresolved_domain
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 17.88it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.26it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.95it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.79it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 17.34it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 24.24it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 27.17it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.25it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 18.71it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.15it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 18.98it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 26.17it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 22.28it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 21.54it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 18.18it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.31it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.90it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 17.91it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.49it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.20it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 18.62it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.84it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.31it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.47it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 18.80it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.79it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 23.99it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 18.48it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.53it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 20.47it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.84it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.63it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.87it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 25.32it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 25.26it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 19.78it/s]
+Batches:   0%|          | 0/1 [00:00<?, ?it/s]Batches: 100%|██████████| 1/1 [00:00<00:00, 25.69it/s]
+{
+    "name": "orion.semmem.record_episode",
+    "context": {
+        "trace_id": "0xd2b0b59a95e58d77153f796645b1092b",
+        "span_id": "0xbd0ba16d974945f5",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": null,
+    "start_time": "2026-05-29T04:23:23.162215Z",
+    "end_time": "2026-05-29T04:23:26.690004Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "ed0d06b2-27bc-48a3-ae65-b2b7eb937d7f"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+{
+    "name": "orion.semmem.save_replay_snapshot",
+    "context": {
+        "trace_id": "0x2e2a11d5a772075e814da2d739694879",
+        "span_id": "0x51a60d6892e6bc93",
+        "trace_state": "[]"
+    },
+    "kind": "SpanKind.INTERNAL",
+    "parent_id": null,
+    "start_time": "2026-05-29T04:23:26.690887Z",
+    "end_time": "2026-05-29T04:23:26.695808Z",
+    "status": {
+        "status_code": "UNSET"
+    },
+    "attributes": {
+        "orion.workflow_id": "ed0d06b2-27bc-48a3-ae65-b2b7eb937d7f"
+    },
+    "events": [],
+    "links": [],
+    "resource": {
+        "attributes": {
+            "telemetry.sdk.language": "python",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.42.0",
+            "service.name": "orion-distributed"
+        },
+        "schema_url": ""
+    }
+}
+2026-05-29 04:23:29,745 | INFO | [ORION STAGE 12/12] MEMORY_STORE — DONE (7.12s)
+2026-05-29 04:23:29,745 | INFO | ------------------------------------------------------------------------------
+2026-05-29 04:23:29,745 | INFO | [STEP 12] memory_store completed in 7.12s
+2026-05-29 04:23:29,847 | INFO | ==============================================================================
+2026-05-29 04:23:29,847 | INFO | [ORION PIPELINE] COMPLETE total=491.91s ranked_refs=1 warnings=38
+2026-05-29 04:23:29,847 | INFO | [ORION PIPELINE]   stage memory_web_quantum           374.91s
+2026-05-29 04:23:29,847 | INFO | [ORION PIPELINE]   stage plan_evaluate_reflect        17.10s
+2026-05-29 04:23:29,847 | INFO | [ORION PIPELINE]   stage core_semantic_graph_agents   13.79s
+2026-05-29 04:23:29,847 | INFO | [ORION PIPELINE]   stage memory_store                 7.12s
+2026-05-29 04:23:29,847 | INFO | [ORION PIPELINE]   stage integrity_and_hallucination  6.15s
+2026-05-29 04:23:29,847 | INFO | [ORION PIPELINE]   stage goal_and_literature          4.51s
+2026-05-29 04:23:29,847 | INFO | [ORION PIPELINE]   stage gap_and_novelty              3.74s
+2026-05-29 04:23:29,847 | INFO | [ORION PIPELINE]   stage mission_and_routing          2.53s
+2026-05-29 04:23:29,847 | INFO | [ORION PIPELINE]   stage fusion_and_hypotheses        2.32s
+2026-05-29 04:23:29,847 | INFO | [ORION PIPELINE]   stage domain_experts               2.04s
+2026-05-29 04:23:29,847 | INFO | [ORION PIPELINE]   stage report_and_governor          0.90s
+2026-05-29 04:23:29,847 | INFO | [ORION PIPELINE]   stage publication_agents           0.00s
+2026-05-29 04:23:29,848 | INFO | ==============================================================================
+2026-05-29 04:23:29,848 | INFO | [PROFILE] total=491.91s memory_mb=1363.65 cpu_percent=1.2 workers=8
+2026-05-29 04:23:30,433 | INFO | vnext post-processing: research proposal markdown
+2026-05-29 04:23:30,771 | INFO | vnext run payload ready | ranked_refs=1 | report_chars=38771
+2026-05-29 04:23:30,772 | INFO | vnext post-processing: structured synthesis
+2026-05-29 04:23:30,772 | INFO | vnext run_orion_vnext complete
+2026-05-29 04:23:33,265 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:23:34,392 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=20&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 400 Bad Request"
+2026-05-29 04:23:35,573 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:23:36,568 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 429 "
+2026-05-29 04:23:36,570 | WARNING | Semantic Scholar HTTP 429 attempt 1/3
+2026-05-29 04:23:45,392 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=10&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:23:45,962 | INFO | Requesting page (first: True, try: 0): https://export.arxiv.org/api/query?search_query=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&id_list=&sortBy=relevance&sortOrder=descending&start=0&max_results=22
+2026-05-29 04:23:46,270 | INFO | Got first page: 22 of 487780 total results
+2026-05-29 04:23:46,378 | INFO | HTTP Request: GET https://serpapi.com/search.json?engine=google_scholar&q=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&api_key=c19841f4955ec09d67d0beea9bee1ed66c0bebb9829c9d47d22e0e95c1d64900&num=12&as_ylo=2021 "HTTP/1.1 200 OK"
+2026-05-29 04:23:46,482 | INFO | HTTP Request: GET https://api.semanticscholar.org/graph/v1/paper/search?query=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&limit=20&offset=0&fields=title%2Cyear%2Cabstract%2Curl%2Cvenue%2Cauthors%2CcitationCount%2CinfluentialCitationCount%2CpublicationTypes%2CexternalIds%2Cjournal "HTTP/1.1 200 OK"
+2026-05-29 04:23:46,706 | INFO | HTTP Request: GET https://api.springernature.com/openaccess/json?q=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&p=22&api_key=ff2202a5cddc66d86f69cec54c72b6e8&sort=relevance&datefrom=2021 "HTTP/1.1 200 OK"
+2026-05-29 04:23:46,789 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Real-Time+Air+Traffic+Congestion+Prediction+Weather-Aware+Rerouting+Multi-Airport+ATC+Coordination&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 04:23:47,405 | INFO | HTTP Request: GET https://api.openalex.org/works?search=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&per_page=25&select=id%2Cdisplay_name%2Cpublication_year%2Ccited_by_count%2Cdoi%2Cabstract_inverted_index%2Ctype%2Cids%2Cprimary_location%2Cauthorships&mailto=mukilanam193%40gmail.com&filter=publication_year%3A2021-2026&api_key=9eNYt1Hj7GvXW2rO9Jzrdr "HTTP/1.1 200 OK"
+2026-05-29 04:23:48,246 | INFO | HTTP Request: GET https://api.core.ac.uk/v3/search/works/?q=Real-Time+Air+Traffic+Congestion+Prediction+with+Weather-Aware+Rerouting+and+Multi-Airport+ATC+Coordination&limit=22&offset=0 "HTTP/1.1 200 OK"
+2026-05-29 04:27:14,216 | INFO | literature_bundle topic_hash=e43f1bef42d6964be2a96e0d papers=24 cache_hits=0 tier3=False
+[ORION] Pipeline finished in 855s. warnings=39
+[ORION] Saved JSON: /home/ammukilan06/orion/tests/output/reports/orion_live/aviation_20260529_041516.json
+[ORION] Latest JSON: /home/ammukilan06/orion/tests/output/reports/orion_live/aviation_latest.json
+2026-05-29 04:29:31,565 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+2026-05-29 04:29:31,565 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+2026-05-29 04:29:31,566 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+2026-05-29 04:29:31,566 | ERROR | Failed fetch messages from 1: [Error 7] RequestTimedOutError
+
+=== Live ORION: industrial ===
+
+[ORION] Starting vNext pipeline for: Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors...
+2026-05-29 04:29:32,330 | INFO | Starting ORION vNext optimized pipeline | topic=Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors | mode=hybrid
+2026-05-29 04:29:32,330 | INFO | ==============================================================================
+2026-05-29 04:29:32,330 | INFO | [ORION PIPELINE] START — 12-stage vNext scientific orchestration
+2026-05-29 04:29:32,330 | INFO | [ORION PIPELINE] topic=Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors
+2026-05-29 04:29:32,330 | INFO | [ORION PIPELINE] agent_mode=hybrid profile=standard
+2026-05-29 04:29:32,330 | INFO | ==============================================================================
+2026-05-29 04:29:32,331 | INFO | ORION pipeline profile=lite bundle_k=32 ss_target=32 lit_cap=8
