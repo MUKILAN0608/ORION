@@ -15,12 +15,88 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 UNRESOLVED_DOMAIN = "unresolved_domain"
 
+# Hard anti-collapse guard: these families can only win routing when the topic
+# explicitly carries anchor vocabulary for that family.
+_FAMILY_ANCHOR_TOKENS: Dict[str, Tuple[str, ...]] = {
+    "retail_business": (
+        "retail",
+        "commerce",
+        "warehouse",
+        "inventory",
+        "supply chain",
+        "logistics",
+        "customer",
+        "procurement",
+        "fulfillment",
+    ),
+    "medical_imaging": (
+        "mammography",
+        "breast imaging",
+        "ultrasound",
+        "radiology",
+        "lesion",
+        "tumor",
+        "ct",
+        "mri",
+        "histopathology",
+    ),
+    "forecasting": (
+        "forecast",
+        "time series",
+        "horizon",
+        "temporal",
+        "seasonality",
+        "rolling origin",
+    ),
+    "legal_governance": (
+        "legal",
+        "judicial",
+        "court",
+        "contract",
+        "statutory",
+        "compliance",
+        "regulatory",
+        "law enforcement",
+    ),
+    "networking": (
+        "network",
+        "networking",
+        "wireless",
+        "telecom",
+        "spectrum",
+        "5g",
+        "6g",
+        "sdn",
+        "qos",
+    ),
+}
+
 
 def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", (text or "").strip().lower())
 
 
 _BASE_DOMAIN_ALIAS_GROUPS: Dict[str, Tuple[str, ...]] = {
+    "aviation_intelligence": (
+        "aviation intelligence systems",
+        "air traffic management ai",
+        "real-time flight congestion prediction",
+        "weather-aware airspace coordination systems",
+        "aircraft routing intelligence",
+        "ads-b trajectory intelligence",
+        "runway occupancy prediction",
+        "atc decision support",
+        "airspace congestion analytics",
+        "flight trajectory optimization",
+        "aviation",
+        "air traffic",
+        "airspace",
+        "runway",
+        "ads-b",
+        "atc",
+        "flight path",
+        "trajectory",
+    ),
     "medical_imaging": (
         "medical image segmentation",
         "medical detection systems",
@@ -322,6 +398,11 @@ _BASE_DOMAIN_ALIAS_GROUPS: Dict[str, Tuple[str, ...]] = {
         "smart logistics",
         "food quality inspection",
         "industrial audio monitoring",
+        "ppe compliance",
+        "worker safety",
+        "hazard monitoring",
+        "factory safety",
+        "industrial behavior risk",
         "quality inspection",
         "defect",
         "manufacturing",
@@ -560,6 +641,11 @@ _BASE_DOMAIN_ALIAS_GROUPS: Dict[str, Tuple[str, ...]] = {
         "hydrological modeling",
         "oceanographic forecasting",
         "environmental sensor networks",
+        "waste management",
+        "recycling",
+        "waste segregation",
+        "smart waste",
+        "environmental classification",
         "climate systems",
         "climate",
         "weather",
@@ -1383,6 +1469,14 @@ def _domain_similarity_score(blob: str, family: str) -> float:
     )
 
 
+def _passes_family_anchor_gate(blob: str, family: str) -> bool:
+    anchors = _FAMILY_ANCHOR_TOKENS.get(family)
+    if not anchors:
+        return True
+    low = _norm(blob)
+    return any(anchor in low for anchor in anchors)
+
+
 def _family_evidence_score(blob: str, family: str) -> Dict[str, Any]:
     raw_tokens = _raw_keyword_tokens(blob)
     raw_token_set = set(raw_tokens)
@@ -1465,6 +1559,15 @@ def rank_domain_candidates(blob: str, *, limit: int = 8) -> List[Dict[str, Any]]
 
 
 DOMAIN_LOCK_DEFAULTS: Dict[str, Dict[str, Any]] = {
+    "aviation_intelligence": {
+        "scalability_assumptions": ["multi_aircraft_density_scaling", "airport_peak_traffic_load"],
+        "systems_engineering_assumptions": ["atc_decision_support_loop", "radar_weather_adsb_fusion"],
+        "deployment_constraints": ["real_time_rerouting_latency_budget", "safety_critical_failover"],
+        "communication_assumptions": ["atc_aircraft_coordination_pipeline"],
+        "compute_constraints": ["edge_airport_compute_budget", "control_room_inference_budget"],
+        "regulatory_constraints": ["faa_or_equivalent_atm_regulation", "airspace_safety_compliance"],
+        "scientific_compatibility_family": "aviation_traffic_intelligence",
+    },
     "quantum_ml": {
         "scalability_assumptions": ["qubit_scaling_limit", "simulation_vs_hardware_gap"],
         "systems_engineering_assumptions": ["hybrid_quantum_classical_orchestration"],
@@ -1685,9 +1788,14 @@ def resolve_domain_family(topic: str, ontology_lock: Optional[Dict[str, Any]] = 
     exact = _EXACT_DOMAIN_LOOKUP.get(blob)
     if exact:
         return exact
-    ranked = rank_domain_candidates(blob, limit=3)
+    ranked = rank_domain_candidates(blob, limit=6)
     if ranked:
-        best = ranked[0]
-        if float(best.get("score") or 0.0) >= 4.5:
-            return str(best.get("family") or UNRESOLVED_DOMAIN)
+        for row in ranked:
+            best_family = str(row.get("family") or "")
+            if not best_family:
+                continue
+            if not _passes_family_anchor_gate(blob, best_family):
+                continue
+            if float(row.get("score") or 0.0) >= 4.5:
+                return best_family
     return UNRESOLVED_DOMAIN

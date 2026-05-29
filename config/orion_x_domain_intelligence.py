@@ -198,7 +198,10 @@ def _domain_hierarchy(
     defaults: Dict[str, Any],
     best_alias: str,
 ) -> Dict[str, str]:
-    scientific_domain = _humanize(str(profile.get("scientific_domain") or family))
+    scientific_domain_raw = str(profile.get("scientific_domain") or family)
+    if "unresolved" in scientific_domain_raw.lower():
+        scientific_domain_raw = family
+    scientific_domain = _humanize(scientific_domain_raw)
     compatibility = _humanize(str(defaults.get("scientific_compatibility_family") or ""))
     methodology = _humanize(str(profile.get("methodology_family") or ""))
     operational = _humanize(str(profile.get("operational_environment") or ""))
@@ -267,6 +270,44 @@ def _query_variants(
     return queries[:6]
 
 
+def _routing_lock_dimensions(
+    topic: str,
+    *,
+    profile: Dict[str, Any],
+    defaults: Dict[str, Any],
+    keyword_hits: Sequence[str],
+) -> Dict[str, Any]:
+    low = _norm(topic)
+    modality_terms = [str(profile.get("modality_family") or ""), str(profile.get("scientific_domain") or "")]
+    deployment_terms = [str(profile.get("deployment_family") or ""), *list(defaults.get("deployment_constraints") or [])[:4]]
+    infra_terms = [*list(defaults.get("systems_engineering_assumptions") or [])[:4], *list(defaults.get("compute_constraints") or [])[:3]]
+    benchmark_terms = [str(profile.get("evaluation_family") or ""), str(profile.get("benchmark_family") or "")]
+    workflow_terms = [str(profile.get("operational_environment") or ""), *list(defaults.get("communication_assumptions") or [])[:3]]
+    hardware_terms = [*list(defaults.get("compute_constraints") or [])[:4], "edge", "gpu", "latency", "memory"]
+    regulatory_terms = list(defaults.get("regulatory_constraints") or [])[:4]
+
+    def _hits(terms: Sequence[str]) -> List[str]:
+        out: List[str] = []
+        for item in terms:
+            term = _norm(str(item or "")).replace("_", " ")
+            if not term:
+                continue
+            if term in low and term not in out:
+                out.append(term)
+        return out[:6]
+
+    return {
+        "domain_keywords": list(keyword_hits[:8]),
+        "modality_keywords": _hits(modality_terms),
+        "deployment_ecosystem": _hits(deployment_terms),
+        "infrastructure_ecosystem": _hits(infra_terms),
+        "benchmark_ecosystem": _hits(benchmark_terms),
+        "operational_workflow": _hits(workflow_terms),
+        "hardware_environment": _hits(hardware_terms),
+        "regulatory_environment": _hits(regulatory_terms),
+    }
+
+
 def resolve_domain_intelligence(
     topic: str,
     *,
@@ -297,7 +338,10 @@ def resolve_domain_intelligence(
         best_alias=best_alias,
     )
 
-    scientific_domain = _humanize(str(profile.get("scientific_domain") or canonical))
+    scientific_domain_raw = str(profile.get("scientific_domain") or canonical)
+    if "unresolved" in scientific_domain_raw.lower():
+        scientific_domain_raw = canonical
+    scientific_domain = _humanize(scientific_domain_raw)
     scientific_stack = [
         hierarchy["primary_domain"],
         hierarchy["secondary_domain"],
@@ -305,6 +349,12 @@ def resolve_domain_intelligence(
         hierarchy["application_domain"],
     ]
     scientific_stack = [item for i, item in enumerate(scientific_stack) if item and item not in scientific_stack[:i]]
+    lock_dimensions = _routing_lock_dimensions(
+        topic,
+        profile=profile,
+        defaults=defaults,
+        keyword_hits=keyword_hits,
+    )
 
     blocked_terms: List[str] = []
     for family in competing:
@@ -336,6 +386,16 @@ def resolve_domain_intelligence(
         "top_family_candidates": candidates,
         "routing_confidence": _routing_confidence(candidates, canonical, keyword_hits),
         "routing_rationale": _routing_rationale(canonical, scientific_domain or _humanize(canonical), keyword_hits, candidates),
+        "routing_lock_chain": [
+            "keyword_expansion",
+            "domain_lock",
+            "modality_lock",
+            "benchmark_lock",
+            "deployment_lock",
+            "literature_lock",
+            "methodology_lock",
+        ],
+        "routing_lock_dimensions": lock_dimensions,
         "ambiguity_flag": ambiguity_flag,
         "ambiguity_reason": ambiguity_reason,
         "resolved": canonical != UNRESOLVED_DOMAIN,

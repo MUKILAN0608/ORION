@@ -154,11 +154,7 @@ def _strip_psh_scaffolding_non_forecast(text: str, topic: str) -> str:
 		"",
 		text,
 	)
-	note = (
-		"\n\n### Domain Governance (ORION vFINAL)\n"
-		"- Removed forecast-superiority scaffolding because the mission is not comparative multi-horizon forecasting.\n"
-	)
-	return cleaned.rstrip() + note
+	return cleaned.rstrip()
 
 
 def _governor_purge_inherited_forecasting_templates(text: str, topic: str) -> str:

@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AgentMode, OrionResult } from "../types/orion";
-import { checkHealth, runVNextPipeline } from "../api/client";
+import {
+  checkHealth,
+  fetchVNextJobStatus,
+  loadActiveJob,
+  pollVNextJob,
+  runVNextPipeline,
+} from "../api/client";
 import { getMergedReferences } from "../utils/refs";
 import { filterRefsByTopic } from "../utils/literaturePurify";
 import { useResearchSessions } from "./useResearchSessions";
 import { useSessionResults } from "./useSessionResults";
 import { useResearchVersions } from "./useResearchVersions";
+import { hasUsableOrionResult } from "../utils/pipelineSuccess";
 
 export interface PipelineConfig {
   topic: string;
@@ -17,7 +24,6 @@ export interface PipelineConfig {
   reasoningMode: string;
   strictDomainLock: boolean;
   agentMode: AgentMode;
-  /** Literature filter — default last 5 calendar years */
   literatureYearMin: number;
   literatureYearMax: number;
 }
@@ -66,6 +72,34 @@ export function useOrionPipeline() {
     return () => window.clearInterval(id);
   }, [loading]);
 
+  const applySuccess = useCallback(
+    (runId: string, t: string, resp: { result: OrionResult; elapsed_seconds?: number }) => {
+      setResult(resp.result);
+      setError(null);
+      saveResult(runId, resp.result);
+      appendVersion(runId, t, resp.result, { elapsedSeconds: resp.elapsed_seconds });
+      const wfId =
+        (resp.result as { distributed?: { workflow_id?: string } })?.distributed
+          ?.workflow_id;
+      upsertSession({
+        id: runId,
+        topic: t,
+        status: "complete",
+        workflowId: wfId,
+      });
+      const halted = Boolean(resp.result.execution_gate_halted);
+      const warnCount = (resp.result.research_pipeline_warnings || []).length;
+      setSuccessMsg(
+        `Research completed in ${
+          resp.elapsed_seconds != null ? `${resp.elapsed_seconds}s` : "—"
+        }${halted ? " (structured report available)" : ""}${
+          warnCount ? " · advisories captured" : ""
+        }.`
+      );
+    },
+    [appendVersion, saveResult, upsertSession]
+  );
+
   const launch = useCallback(async () => {
     const t = config.topic.trim();
     if (!t) {
@@ -86,6 +120,7 @@ export function useOrionPipeline() {
       topic: t,
       status: "running",
     });
+    let completed = false;
     try {
       const resp = await runVNextPipeline(
         {
@@ -94,38 +129,121 @@ export function useOrionPipeline() {
           strict_domain_lock: config.strictDomainLock,
           agent_mode: config.agentMode,
         },
-        ac.signal
+        ac.signal,
+        { sessionId: runId }
       );
-      if (resp.status === "error" || !resp.result) {
-        setError(resp.error || "Pipeline failed.");
+      if (!hasUsableOrionResult(resp.result)) {
+        setError(resp.error || "Pipeline finished without a usable report.");
+        upsertSession({ id: runId, topic: t, status: "failed" });
         return;
       }
-      setResult(resp.result);
-      saveResult(runId, resp.result);
-      appendVersion(runId, t, resp.result, { elapsedSeconds: resp.elapsed_seconds });
-      const wfId =
-        (resp.result as { distributed?: { workflow_id?: string } })?.distributed
-          ?.workflow_id;
-      upsertSession({
-        id: runId,
-        topic: t,
-        status: "complete",
-        workflowId: wfId,
+      applySuccess(runId, t, {
+        result: resp.result!,
+        elapsed_seconds: resp.elapsed_seconds,
       });
-      setSuccessMsg(
-        `Autonomous research completed in ${
-          resp.elapsed_seconds != null ? `${resp.elapsed_seconds}s` : "—"
-        }.`
-      );
+      completed = true;
     } catch (e) {
       if ((e as Error).name === "AbortError") return;
+      const active = loadActiveJob();
+      if (active && active.sessionId === runId) {
+        try {
+          const status = await fetchVNextJobStatus(active.jobId);
+          if (
+            hasUsableOrionResult(status.result) &&
+            (status.status === "completed" || status.status === "failed")
+          ) {
+            applySuccess(runId, t, {
+              result: status.result!,
+              elapsed_seconds: status.elapsed_seconds,
+            });
+            return;
+          }
+        } catch {
+          /* fall through */
+        }
+      }
+      if (completed) return;
       const msg = (e as Error).message || String(e);
+      if (/quota|Storage/i.test(msg)) {
+        setError(
+          "Research finished on the server, but the browser could not store the full payload. Results remain in memory for this tab — export the report before closing."
+        );
+        upsertSession({ id: runId, topic: t, status: "complete" });
+        return;
+      }
       setError(msg);
       upsertSession({ id: runId, topic: t, status: "failed" });
     } finally {
       setLoading(false);
     }
-  }, [config, sessionId, upsertSession, saveResult, appendVersion]);
+  }, [applySuccess, config, sessionId, upsertSession]);
+
+  // Resume polling if user refreshed while a background job was still running.
+  useEffect(() => {
+    const active = loadActiveJob();
+    if (!active || loading) return;
+    const saved = loadResult(active.sessionId);
+    if (saved && hasUsableOrionResult(saved)) {
+      setSessionId(active.sessionId);
+      setConfig((c) => ({ ...c, topic: active.topic }));
+      setResult(saved);
+      upsertSession({
+        id: active.sessionId,
+        topic: active.topic,
+        status: "complete",
+      });
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setLoadingStartedAt(Date.now());
+      try {
+        const status = await fetchVNextJobStatus(active.jobId);
+        if (cancelled) return;
+        if (
+          hasUsableOrionResult(status.result) &&
+          (status.status === "completed" || status.status === "failed")
+        ) {
+          applySuccess(active.sessionId, active.topic, {
+            result: status.result!,
+            elapsed_seconds: status.elapsed_seconds,
+          });
+        } else if (status.status === "running" || status.status === "queued") {
+          const resp = await pollVNextJob(active.jobId);
+          if (!cancelled && hasUsableOrionResult(resp.result)) {
+            applySuccess(active.sessionId, active.topic, {
+              result: resp.result!,
+              elapsed_seconds: resp.elapsed_seconds,
+            });
+          }
+        }
+      } catch {
+        /* user can start a new run */
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [applySuccess, loadResult, loading, upsertSession]);
+
+  // Heal sidebar status when a session was marked failed but results were persisted.
+  useEffect(() => {
+    for (const s of sessions) {
+      if (s.status !== "failed") continue;
+      const saved = loadResult(s.id);
+      if (hasUsableOrionResult(saved)) {
+        upsertSession({
+          id: s.id,
+          topic: s.topic,
+          status: "complete",
+          workflowId: s.workflowId,
+        });
+      }
+    }
+  }, [sessions, loadResult, upsertSession]);
 
   const startNewSession = useCallback(() => {
     setSessionId(crypto.randomUUID());
@@ -140,9 +258,10 @@ export function useOrionPipeline() {
       if (!session) return;
       setSessionId(id);
       setConfig((c) => ({ ...c, topic: session.topic }));
-      setResult(loadResult(id));
-      setError(null);
-      setSuccessMsg(null);
+      const saved = loadResult(id);
+      setResult(saved);
+      setError(saved && hasUsableOrionResult(saved) ? null : session.status === "failed" ? "Previous run did not complete." : null);
+      setSuccessMsg(saved && hasUsableOrionResult(saved) ? "Loaded saved research from this session." : null);
     },
     [sessions, loadResult]
   );
@@ -168,8 +287,9 @@ export function useOrionPipeline() {
       setResult(snapshot);
       setError(null);
       setSuccessMsg(null);
+      upsertSession({ id, topic, status: "complete" });
     },
-    []
+    [upsertSession]
   );
 
   const loadingElapsedSec =

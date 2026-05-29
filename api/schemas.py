@@ -23,6 +23,22 @@ class VNextRunResponse(BaseModel):
     elapsed_seconds: Optional[float] = None
 
 
+class VNextJobStartResponse(BaseModel):
+    job_id: str
+    status: Literal["queued", "running"] = "queued"
+    topic: str = ""
+
+
+class VNextJobStatusResponse(BaseModel):
+    job_id: str
+    status: Literal["queued", "running", "completed", "failed"]
+    topic: str = ""
+    progress_hint: str = ""
+    result: Optional[Dict[str, Any]] = None
+    error: Optional[str] = None
+    elapsed_seconds: Optional[float] = None
+
+
 class BriefingChatRequest(BaseModel):
     message: str = Field(..., min_length=1)
     topic: str = ""

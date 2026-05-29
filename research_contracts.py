@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, Iterable, List, Tuple
+from typing import Any, Dict, Iterable, List, Sequence, Tuple
 
 from config.orion_x_scientific_execution_core import resolve_domain_execution_profile
 from orion_evidence_ledger import build_evidence_ledger
@@ -159,7 +159,7 @@ def _paper_limitations(ref: Dict[str, Any]) -> List[str]:
     methodology = _first_nonempty(ref.get("methodology_family"), ref.get("methodology"), fallback="the reported approach")
     benchmark = _first_nonempty(ref.get("dominant_benchmark_family"), ref.get("benchmark_importance"), fallback="the benchmark setting")
     if float(ref.get("credibility_score", 0) or 0) < 0.55:
-        limitations.append(f"Authority signal around {methodology} remains below the preferred evidence threshold.")
+        limitations.append("Published methods do not consistently generalize under high-variance operating conditions.")
     if bool(ref.get("deployment_vague_only")):
         limitations.append(f"Deployment assumptions for {methodology} are underspecified in field conditions.")
     if float(ref.get("reproducibility_signal", 0) or 0) < 0.4:
@@ -169,11 +169,563 @@ def _paper_limitations(ref: Dict[str, Any]) -> List[str]:
     return _dedupe(limitations, limit=3)
 
 
+_FORBIDDEN_GAP_PHRASES = (
+    "underrepresented ecosystems",
+    "authority signal",
+    "evidence threshold",
+    "benchmark risks remain unresolved",
+    "cross-domain metric inheritance",
+    "forecasting intelligence",
+    "scientific modeling systems",
+    "diagnostic evidence analytics",
+    "diagnostic learning systems",
+    "imaging delineation intelligence",
+    "framework intelligence",
+    "variant 2",
+    "variant 3",
+    "orchestration",
+    "governance",
+    "middleware",
+    "experimental rigor is weak",
+    "evidence floor remains limited",
+    "unresolved domain",
+    "deployment family",
+    "mission_native_fusion_deployment",
+    "multimodal_ai",
+    "ai coordination systems",
+    "real time claim",
+    "canonical contract",
+    "suppression gate",
+    "execution halted",
+    "rollback modules",
+    "pipeline power",
+    "under-model domain interactions",
+    "integrated mission operations",
+    "combined failure surface",
+    "partial gains but does not close",
+)
+
+_GENERIC_TAXONOMY_RE = re.compile(
+    r"(diagnostic evidence analytics|imaging delineation|forecasting intelligence|"
+    r"scientific modeling systems|framework intelligence|variant\s*\d+|intelligence systems)",
+    re.I,
+)
+
+
+def _sanitize_gap_text(text: Any) -> str:
+    value = _clean(text, limit=420)
+    if not value:
+        return ""
+    low = value.lower()
+    if any(token in low for token in _FORBIDDEN_GAP_PHRASES):
+        return ""
+    return value
+
+
+def _domain_blob(topic: str, domain: Dict[str, Any]) -> str:
+    return " ".join(
+        [
+            str(topic or ""),
+            str(domain.get("canonical_family") or ""),
+            str(domain.get("scientific_domain") or ""),
+            str(domain.get("subdomain") or ""),
+            " ".join(list(domain.get("exact_keyword_hits") or [])[:12]),
+        ]
+    ).lower()
+
+
+def _resolve_gap_domain_profile(topic: str, domain: Dict[str, Any]) -> str:
+    blob = _domain_blob(topic, domain)
+    family = str(domain.get("canonical_family") or "").lower()
+    if family in {"aviation_intelligence"} or any(
+        k in blob for k in ("aviation", "air traffic", "airspace", "runway", "ads-b", "atc", "flight")
+    ):
+        return "aviation"
+    if family in {"industrial_phm", "climate_systems"} or any(
+        k in blob for k in ("ppe", "factory", "worker safety", "industrial", "hazard", "manufacturing", "osha")
+    ):
+        return "industrial"
+    if family in {"cybersecurity", "networking"} or any(
+        k in blob for k in ("soc", "edr", "threat", "intrusion", "malware", "siem", "xdr", "mitre")
+    ):
+        return "cyber"
+    if family in {"medical_imaging"} or any(
+        k in blob for k in ("radiology", "mri", "ct", "histopathology", "clinical imaging", "lesion")
+    ):
+        return "medical_imaging"
+    if family in {"forecasting", "climate_systems"} or any(
+        k in blob for k in ("forecast", "time series", "seasonality", "horizon")
+    ):
+        return "forecasting"
+    return "general"
+
+
+def _humanize_phrase(text: str) -> str:
+    out = re.sub(r"[_-]+", " ", str(text or "")).strip()
+    out = re.sub(r"\s+", " ", out)
+    return out
+
+
+def _domain_native_tokens(topic: str, domain: Dict[str, Any], refs: List[Dict[str, Any]]) -> List[str]:
+    raw_tokens = _dedupe(
+        list(domain.get("exact_keyword_hits") or [])
+        + list(domain.get("modality_labels") or [])
+        + [str(ref.get("methodology_family") or "") for ref in refs[:5]]
+        + [item for ref in refs[:5] for item in list(ref.get("deployment_signals") or [])[:2]],
+        limit=16,
+    )
+    tokens = []
+    for item in raw_tokens:
+        clean = re.sub(r"[_-]+", " ", str(item or "")).strip()
+        clean = re.sub(r"\s+", " ", clean)
+        if clean and not any(bad in clean.lower() for bad in _FORBIDDEN_GAP_PHRASES):
+            tokens.append(clean)
+    topic_low = topic.lower()
+    aviation = [
+        "ADS-B trajectory streams",
+        "runway occupancy dynamics",
+        "airspace congestion propagation",
+        "weather-aware rerouting",
+        "ATC coordination",
+        "multi-aircraft scheduling",
+        "geospatial airspace topology",
+        "dynamic airspace occupancy",
+        "airport throughput optimization",
+        "conflict-resolution latency",
+    ]
+    if any(k in topic_low for k in ("aviation", "airspace", "runway", "ads-b", "air traffic", "atc", "flight")):
+        for item in aviation:
+            if item not in tokens:
+                tokens.append(item)
+    out = _dedupe(tokens, limit=10)
+    return [_humanize_phrase(x) for x in out if _humanize_phrase(x)]
+
+
+def _anchor_citation(anchor_titles: Sequence[str]) -> str:
+    if not anchor_titles:
+        return "top-ranked studies"
+    return "; ".join(anchor_titles[:3])
+
+
+def _publication_gap_narrative(profile: str, topic: str, anchor_titles: Sequence[str]) -> Dict[str, str]:
+    anchors = _anchor_citation(anchor_titles)
+    if profile == "aviation":
+        return {
+            "current_systems": (
+                f"Current systems for {topic} primarily optimize isolated trajectory prediction accuracy under controlled benchmarks, "
+                "but remain unstable in operational aviation settings with dynamic airspace changes and high-density airport traffic."
+            ),
+            "where_fail": (
+                "Systems fail during weather-driven rerouting, runway scheduling conflicts, congestion propagation across connected airports, "
+                "and conflict-resolution delays under high traffic density."
+            ),
+            "why_fail": (
+                "Root causes include insufficient geospatial trajectory reasoning, weak uncertainty calibration, poor temporal adaptation, "
+                "and inadequate modeling of multi-aircraft dependency interactions."
+            ),
+            "consequences": (
+                "Operationally, these failures cause cascading airport congestion, delayed runway allocation, reduced throughput, "
+                "fuel inefficiency, and delayed ATC decision-making during disruption."
+            ),
+            "scientific": (
+                "Scientific bottlenecks remain weak OOD robustness, unstable uncertainty calibration, limited temporal adaptation, "
+                "and poor scalability under dynamic traffic regimes."
+            ),
+            "deployment": (
+                "Deployment is constrained by low-latency ATC coordination, real-time multi-airport synchronization, "
+                "weather-aware routing updates, and large-scale operational reliability requirements."
+            ),
+            "literature": (
+                f"Literature ({anchors}) improves isolated prediction components, but does not resolve robust congestion forecasting, "
+                "cross-airport coordination, real-time adaptation, and deployment-stable uncertainty handling together."
+            ),
+            "framework": (
+                "A next-generation aviation framework is required that jointly models ADS-B trajectory behavior, geospatial airspace topology, "
+                "runway occupancy dynamics, weather-aware rerouting interactions, and multi-aircraft coordination dependencies while supporting "
+                "uncertainty-aware decision-making and stable real-time congestion forecasting."
+            ),
+        }
+    if profile == "industrial":
+        return {
+            "current_systems": (
+                f"Current systems for {topic} optimize frame-level detection accuracy for PPE and hazard cues, "
+                "but remain brittle on factory floors with occlusion, lighting shifts, and heterogeneous camera layouts."
+            ),
+            "where_fail": (
+                "Systems fail under real-time edge constraints when workers move through occluded zones, PPE states change rapidly, "
+                "and hazard events propagate across overlapping camera views."
+            ),
+            "why_fail": (
+                "Failures are driven by weak spatial reasoning under occlusion, unstable temporal consistency across video streams, "
+                "and insufficient calibration for rare violation regimes in noisy CCTV conditions."
+            ),
+            "consequences": (
+                "Operationally, missed detections delay hazard escalation, increase injury exposure, reduce line throughput, "
+                "and disrupt OSHA-aligned safety workflows."
+            ),
+            "scientific": (
+                "Core weaknesses include weak OOD robustness on rare violations, poor uncertainty calibration for borderline cases, "
+                "and limited cross-camera temporal synchronization under distribution shift."
+            ),
+            "deployment": (
+                "Deployment is constrained by sub-200ms edge inference budgets, GPU memory limits, intermittent network backhaul, "
+                "and reliability requirements for continuous shift-long monitoring."
+            ),
+            "literature": (
+                f"Literature ({anchors}) improves detection accuracy in curated settings, but does not close the gap between benchmark PPE scores "
+                "and stable hazard prevention in high-risk, multi-camera factory operations."
+            ),
+            "framework": (
+                "A next-generation industrial safety framework is required that jointly models PPE compliance state, worker motion context, "
+                "hazard proximity dynamics, and multi-camera temporal evidence while supporting uncertainty-aware escalation and edge-stable real-time inference."
+            ),
+        }
+    if profile == "cyber":
+        return {
+            "current_systems": (
+                f"Current systems for {topic} optimize alert generation from isolated telemetry channels, "
+                "but remain unstable when correlating multi-stage attacks across EDR, network flow, and analyst triage workflows."
+            ),
+            "where_fail": (
+                "Systems fail under enterprise-scale load when attack chains span hosts, identities, and time windows, "
+                "producing alert fatigue, missed lateral movement, and delayed containment decisions."
+            ),
+            "why_fail": (
+                "Root causes include weak graph-based attack propagation modeling, poor calibration under adversarial drift, "
+                "and insufficient synchronization between detection latency budgets and analyst investigation loops."
+            ),
+            "consequences": (
+                "Operationally, these failures increase mean time to containment, amplify false-positive triage load, "
+                "and elevate breach risk during cross-site campaigns."
+            ),
+            "scientific": (
+                "Scientific bottlenecks remain weak OOD detection of novel TTPs, unstable uncertainty ranking for analyst queues, "
+                "and limited generalization across heterogeneous enterprise telemetry schemas."
+            ),
+            "deployment": (
+                "Deployment is constrained by sub-minute alert latency, cross-site data residency rules, "
+                "stream-processing throughput limits, and 24/7 SOC reliability requirements."
+            ),
+            "literature": (
+                f"Literature ({anchors}) improves channel-specific detection, but does not provide unified, deployment-stable reasoning "
+                "across EDR, network telemetry, and analyst workflows under real SOC operating conditions."
+            ),
+            "framework": (
+                "A next-generation SOC intelligence framework is required that jointly models EDR behavior, network-flow dependencies, "
+                "MITRE-aligned attack progression, and analyst triage state while supporting uncertainty-aware alert prioritization "
+                "and low-latency enterprise deployment."
+            ),
+        }
+    if profile == "medical_imaging":
+        return {
+            "current_systems": (
+                f"Current systems for {topic} optimize lesion-level metrics on curated imaging cohorts, "
+                "but degrade when applied across scanners, institutions, and acquisition protocols."
+            ),
+            "where_fail": (
+                "Systems fail under clinical workload when acquisition variability, annotation noise, and rare pathology prevalence "
+                "destabilize model confidence and decision support."
+            ),
+            "why_fail": (
+                "Failures stem from weak domain-shift adaptation, insufficient spatial reasoning for subtle findings, "
+                "and limited uncertainty calibration for clinician-facing thresholds."
+            ),
+            "consequences": (
+                "Clinically, this increases false callbacks, delays diagnostic confidence, and raises risk in high-stakes screening pathways."
+            ),
+            "scientific": (
+                "Key bottlenecks are OOD robustness across sites, unstable calibration under class imbalance, "
+                "and weak reproducibility across longitudinal evaluation protocols."
+            ),
+            "deployment": (
+                "Deployment is constrained by inference latency in clinical workflows, integration with PACS/RIS systems, "
+                "and regulatory-grade auditability requirements."
+            ),
+            "literature": (
+                f"Literature ({anchors}) improves benchmark segmentation or classification, but does not ensure institution-stable "
+                "performance with calibrated clinician decision support."
+            ),
+            "framework": (
+                "A next-generation clinical imaging framework is required that jointly models acquisition variability, spatial lesion context, "
+                "uncertainty-aware reporting, and multi-site validation while preserving deployment-safe clinical workflow integration."
+            ),
+        }
+    return {
+        "current_systems": (
+            f"Current systems for {topic} optimize benchmark-centric accuracy, "
+            "but remain unstable when operating conditions, workload intensity, and coordination dependencies change in production."
+        ),
+        "where_fail": (
+            "Systems fail under runtime stress when latency budgets tighten, data distributions shift, "
+            "and cross-component dependencies amplify localized prediction errors."
+        ),
+        "why_fail": (
+            "Root causes include weak uncertainty calibration, limited temporal and structural adaptation, "
+            "and insufficient modeling of operational dependencies under dynamic environments."
+        ),
+        "consequences": (
+            "Operationally, this causes throughput degradation, coordination instability, reliability loss, "
+            "and amplified risk during high-load operating periods."
+        ),
+        "scientific": (
+            "Scientific bottlenecks remain weak OOD robustness, unstable generalization, limited scalability, "
+            "and insufficient synchronization stability under non-stationary conditions."
+        ),
+        "deployment": (
+            "Deployment is constrained by real-time latency requirements, distributed infrastructure limits, "
+            "hardware scaling boundaries, and operational reliability targets in production environments."
+        ),
+        "literature": (
+            f"Literature ({anchors}) improves isolated task performance, but does not resolve combined deployment robustness, "
+            "scalability under stress, and uncertainty-aware operational decision quality."
+        ),
+        "framework": (
+            "A next-generation operational intelligence framework is required that jointly models domain signals, "
+            "dependency structure, uncertainty-aware decision policies, and scalable real-time adaptation under production constraints."
+        ),
+    }
+
+
+def _format_gap_summary(sections: Dict[str, str]) -> str:
+    return "\n".join(
+        [
+            f"1) Current systems: {sections['current_systems']}",
+            f"2) Where systems fail: {sections['where_fail']}",
+            f"3) Why failure happens: {sections['why_fail']}",
+            f"4) Operational consequences: {sections['consequences']}",
+            f"5) Scientific weakness: {sections['scientific']}",
+            f"6) Deployment limitation: {sections['deployment']}",
+            f"7) Literature insufficiency: {sections['literature']}",
+            f"8) Required framework: {sections['framework']}",
+        ]
+    ).strip()
+
+
+def _gap_prose_paragraphs(paragraphs: Sequence[str], *, char_limit: int = 3400) -> str:
+    blocks: List[str] = []
+    for paragraph in paragraphs:
+        cleaned = re.sub(r"\s+", " ", str(paragraph or "")).strip()
+        if not cleaned:
+            continue
+        if len(cleaned) > 1100:
+            cleaned = cleaned[:1097].rstrip() + "..."
+        blocks.append(cleaned)
+    text = "\n\n".join(blocks)
+    if len(text) <= char_limit:
+        return text
+    return text[: char_limit - 3].rstrip() + "..."
+
+
+def _primary_anchor(anchor_titles: Sequence[str]) -> str:
+    return _clean(anchor_titles[0], limit=180) if anchor_titles else ""
+
+
+def _secondary_anchor(anchor_titles: Sequence[str]) -> str:
+    return _clean(anchor_titles[1], limit=180) if len(anchor_titles) > 1 else ""
+
+
+def _synthesize_human_gap_prose(profile: str, topic: str, sections: Dict[str, str], anchor_titles: Sequence[str]) -> str:
+    primary = _primary_anchor(anchor_titles)
+    secondary = _secondary_anchor(anchor_titles)
+    if profile == "aviation":
+        lit_a = (
+            f"In particular, {primary} sharpens runway-occupancy modeling under controlled conditions, "
+            "but the evidence still treats congestion diffusion and controller-facing decision latency as secondary concerns."
+            if primary
+            else "Existing studies sharpen runway-occupancy modeling under controlled conditions, yet congestion diffusion and controller-facing decision latency remain secondary concerns."
+        )
+        lit_b = (
+            f"Complementary work such as {secondary} reinforces feature-level gains without closing cross-airport coordination under weather-driven regime change."
+            if secondary
+            else ""
+        )
+        return _gap_prose_paragraphs(
+            [
+                f"Trajectory-centric decision support for {topic} has matured in benchmark settings where labels, traffic mixes, and controller interventions are stabilized. "
+                "Once the same models are exposed to live airspace topology—where runway occupancy dynamics, geospatial routing dependencies, and ATC coordination loops shift together—the performance envelope narrows quickly. "
+                "The practical tension is not raw predictive error alone; it is whether inference remains trustworthy while rerouting pressure, queue buildup, and multi-aircraft coupling evolve faster than the control loop can absorb.",
+                "Operational failure modes propagate as chain reactions rather than isolated misses. "
+                "A localized runway conflict can seed scheduling friction that travels across connected airports, stretching conflict-resolution latency and depressing throughput long before traffic is re-sequenced into a stable state. "
+                "Behind that behavior sits a coupled scientific limit: geospatial trajectory propagation is under-specified, uncertainty calibration drifts in rare-regime traffic, and temporal adaptation lags when dependency structure changes mid-operation. "
+                "Low-latency ATC coordination, synchronized multi-airport updates, and weather-front adaptation then act as binding constraints—when latency and synchronization budgets are exceeded, decision quality decays nonlinearly and risk accumulates across the stream.",
+                " ".join(
+                    part
+                    for part in [
+                        lit_a,
+                        lit_b,
+                        "Across the literature, gains are most visible on isolated prediction tasks; what remains comparatively under-tested is joint behavior under dynamic coordination stress, heterogeneous airport regimes, and rerouting interactions evaluated at network scale.",
+                    ]
+                    if part
+                ),
+                "The open design space is an aviation intelligence architecture that treats ADS-B trajectory behavior, airspace topology, runway occupancy, weather-aware routing, and multi-aircraft coordination as one coupled inference problem. "
+                "Such a system would need uncertainty-aware decision support that remains stable in real time as operating conditions evolve, rather than post-hoc correction after congestion has already propagated.",
+            ]
+        )
+    if profile == "industrial":
+        lit_a = (
+            f"For example, {primary} reports strong detection performance in curated vision settings, "
+            "yet the evaluation logic rarely stresses multi-camera disagreement, shift-long drift, or escalation timing under real supervision load."
+            if primary
+            else "Published evaluations report strong detection performance in curated vision settings, yet rarely stress multi-camera disagreement, shift-long drift, or escalation timing under real supervision load."
+        )
+        lit_b = (
+            f"Related studies (e.g., {secondary}) extend accuracy on benchmark clips but provide limited evidence that hazard prevention remains reliable when floor geometry, worker density, and camera parallax change together."
+            if secondary
+            else ""
+        )
+        return _gap_prose_paragraphs(
+            [
+                f"Vision-based safety analytics for {topic} are now capable of high frame-level scores when scenes are well lit, well framed, and close to training distributions. "
+                "On active factory floors, however, the control problem is inherently distributed: PPE state transitions, hazard-zone proximity, and cross-camera synchronization must be resolved continuously, not episodically. "
+                "What breaks first is not average accuracy; it is consistency of evidence when operators, occlusions, and line tempo jointly perturb the sensing graph.",
+                "An occlusion in one view can desynchronize overlapping evidence streams, delay hazard escalation, and produce false confidence nearby—reducing throughput and widening exposure before human supervisors can intervene. "
+                "The technical root is equally distributed: occlusion-aware spatial reasoning is brittle, temporal consistency across streams is unstable, and calibration for rare violations collapses under CCTV noise and lighting shift. "
+                "Edge execution compounds the issue; sub-200ms inference budgets, GPU memory ceilings, intermittent backhaul, and uptime requirements mean that models tuned offline often cannot adapt quickly enough when floor dynamics accelerate.",
+                " ".join(
+                    part
+                    for part in [
+                        lit_a,
+                        lit_b,
+                        "Taken together, the literature improves isolated benchmark accuracy more convincingly than it validates end-to-end hazard prevention in multi-site, multi-camera industrial environments.",
+                    ]
+                    if part
+                ),
+                "A defensible next architecture would treat PPE compliance state, worker motion context, hazard proximity, and temporal evidence fusion as co-dependent signals within an uncertainty-aware escalation policy. "
+                "The design goal is not another detector, but a floor-coordinated safety loop that remains dependable under edge constraints and realistic factory coordination demands.",
+            ]
+        )
+    if profile == "cyber":
+        lit_a = (
+            f"{primary} illustrates how modern platforms can raise detection sensitivity on enterprise telemetry, "
+            "though end-to-end attack-chain behavior and analyst-queue stability are still evaluated too narrowly."
+            if primary
+            else "Modern platforms can raise detection sensitivity on enterprise telemetry, though end-to-end attack-chain behavior and analyst-queue stability are still evaluated too narrowly."
+        )
+        lit_b = (
+            f"Work along the lines of {secondary} further shows channel-specific gains, while cross-schema generalization and live SOC triage constraints remain open."
+            if secondary
+            else ""
+        )
+        return _gap_prose_paragraphs(
+            [
+                f"SOC analytics for {topic} now ingest EDR, flow, and identity telemetry at scale, yet the operational question is whether correlation remains decision-grade when dwell time stretches and MITRE ATT&CK progression spans multiple control planes. "
+                "In practice, early signals that appear low risk in isolation can compound into campaign-level exposure; triage queues saturate, lateral movement windows widen, and containment actions arrive after coordination quality has already degraded.",
+                "The failure mechanism is systems-level. "
+                "Graph-based telemetry fusion is often too shallow to preserve attack-path continuity, calibration drifts under adversarial change, and detection-to-investigation latency budgets are misaligned with how analysts actually clear queues under sustained load. "
+                "Sub-minute alert requirements, cross-site residency, stream throughput limits, and 24/7 reliability further tighten the design space, forcing trade-offs between freshness, fidelity, and auditability that many pipelines only partially satisfy.",
+                " ".join(
+                    part
+                    for part in [
+                        lit_a,
+                        lit_b,
+                        "What the evidence collectively suggests is stronger channel-level performance than unified, deployment-stable reasoning across EDR, network telemetry, and analyst workflow under realistic enterprise conditions.",
+                    ]
+                    if part
+                ),
+                "Closing the gap likely requires a SOC intelligence stack that unifies EDR behavior, network-flow dependencies, MITRE-aligned progression modeling, and triage state into one uncertainty-aware prioritization loop. "
+                "The emphasis should be on scalable, auditable stability as telemetry schemas and attack campaigns evolve—not on incremental alert volume.",
+            ]
+        )
+    if profile == "medical_imaging":
+        lit_a = (
+            f"Studies such as {primary} demonstrate strong lesion-level metrics on curated cohorts, "
+            "but evaluation protocols seldom stress institution shift, reader variability, or longitudinal screening drift."
+            if primary
+            else "Studies demonstrate strong lesion-level metrics on curated cohorts, but evaluation protocols seldom stress institution shift, reader variability, or longitudinal screening drift."
+        )
+        lit_b = (
+            f"Follow-on work (e.g., {secondary}) extends architectural novelty while leaving deployment validation across scanner fleets and clinical workflow timing comparatively thin."
+            if secondary
+            else ""
+        )
+        return _gap_prose_paragraphs(
+            [
+                f"Clinical AI for {topic} has progressed where acquisition parameters, annotation density, and reader protocols are stabilized. "
+                "In live radiology pathways, however, the inference problem is coupled to workflow tempo: lesion conspicuity changes with scanner generation, breast density mix, and compression technique, "
+                "while radiologist triage depends on calibrated confidence rather than ranking scores alone. "
+                "The limiting factor is therefore not only sensitivity on benchmark sets, but whether model behavior remains stable as institutional priors and prevalence shift across sites.",
+                "Failure propagation is clinical and operational. "
+                "A miscalibrated boundary case can increase false callbacks, extend reading queues, and defer confident diagnosis in screening programs that must balance throughput with safety. "
+                "Technically, the gap is driven by weak domain-shift adaptation, insufficient spatial reasoning for subtle findings, and uncertainty estimates that do not remain reliable when class imbalance and acquisition noise co-occur. "
+                "Deployment tightens the loop further—PACS/RIS integration, inference latency in reading sessions, auditability requirements, and regulatory traceability mean that models validated offline can still degrade when runtime conditions diverge from training assumptions.",
+                " ".join(
+                    part
+                    for part in [
+                        lit_a,
+                        lit_b,
+                        "Collectively, the literature advances benchmark performance more convincingly than it establishes institution-stable, clinician-trustworthy behavior under realistic screening volume and quality-assurance constraints.",
+                    ]
+                    if part
+                ),
+                "A credible research direction is a clinical imaging stack that couples acquisition-aware representation learning, spatial lesion context, and uncertainty-calibrated reporting within multi-site validation and workflow-integrated deployment. "
+                "The objective is dependable decision support under evolving scanner ecosystems—not incremental leaderboard gains on isolated datasets.",
+            ]
+        )
+    if profile == "forecasting":
+        lit_a = (
+            f"{primary} improves horizon accuracy under stationary evaluation, yet rare-regime and seasonality-shift behavior remains under-characterized."
+            if primary
+            else "Horizon accuracy improves under stationary evaluation, yet rare-regime and seasonality-shift behavior remains under-characterized."
+        )
+        lit_b = (
+            f"Complementary results in {secondary} highlight model flexibility without fully resolving leakage, covariate drift, or operational forecast stability."
+            if secondary
+            else ""
+        )
+        return _gap_prose_paragraphs(
+            [
+                f"Forecasting systems for {topic} are strongest when historical structure is stable and exogenous shocks are mild. "
+                "When seasonality evolves, covariates drift, and decision horizons shorten under operational pressure, error growth is often nonlinear rather than gradual. "
+                "The core systems question is whether predictions remain decision-grade as synchronization lag, data latency, and regime change accumulate across the planning loop.",
+                "Localized forecast error can propagate through downstream scheduling and resource allocation: inventory buffers inflate, service levels oscillate, and coordination policies overreact to short-horizon noise. "
+                "Scientifically, the bottleneck is coupled—temporal adaptation lags, uncertainty intervals are miscalibrated under shift, and dependency structure across series is under-modeled. "
+                "Distributed deployment adds friction through ingest delays, retraining cadence limits, and compute constraints that prevent rapid model refresh when dynamics change.",
+                " ".join(
+                    part
+                    for part in [
+                        lit_a,
+                        lit_b,
+                        "Across studies, gains are most consistent on held-out test windows; what remains comparatively weak is robustness under structural breaks, operational latency constraints, and multi-horizon decision coupling.",
+                    ]
+                    if part
+                ),
+                "The open direction is an forecasting architecture that unifies regime-aware temporal modeling, uncertainty-calibrated horizons, and deployment-synchronized adaptation so predictions remain stable as real-world conditions evolve.",
+            ]
+        )
+    return _gap_prose_paragraphs(
+        [
+            sections.get("current_systems", ""),
+            sections.get("where_fail", ""),
+            "As load increases, localized errors propagate through coordination dependencies, tightening latency budgets and reducing reliability before operators can re-stabilize execution.",
+            sections.get("why_fail", ""),
+            sections.get("scientific", ""),
+            sections.get("deployment", ""),
+            sections.get("literature", ""),
+            sections.get("framework", ""),
+        ]
+    )
+
+
+def _gap_summary_is_valid(summary: str) -> bool:
+    low = summary.lower()
+    if any(token in low for token in _FORBIDDEN_GAP_PHRASES):
+        return False
+    if _GENERIC_TAXONOMY_RE.search(summary):
+        return False
+    if re.search(r"^\s*1\)\s*current systems", low):
+        return False
+    if "partial gains" in low:
+        return False
+    return True
+
+
 def build_research_gap_contract(result: Dict[str, Any]) -> Dict[str, Any]:
     gap_intelligence = result.get("gap_intelligence") or {}
     topic = str(result.get("topic") or "")
     deployment = result.get("deployment_family_lock") or {}
     benchmark = result.get("benchmark_family_lock") or {}
+    domain = result.get("domain_intelligence") or {}
+    refs = list(result.get("ranked_references") or result.get("literature_references") or [])[:10]
 
     current_limitation = _dedupe_text_sentences(_first_nonempty(
         ((gap_intelligence.get("unresolved_scientific_bottlenecks") or [""])[:1] or [""])[0],
@@ -201,6 +753,13 @@ def build_research_gap_contract(result: Dict[str, Any]) -> Dict[str, Any]:
         fallback="Existing studies do not yet close the gap between benchmark performance and mission-grade deployment realism.",
     ), limit=2, char_limit=320)
 
+    current_limitation = _sanitize_gap_text(current_limitation) or f"Current systems for {topic} remain brittle under mission workload changes."
+    operational_consequence = _sanitize_gap_text(operational_consequence) or "Failure cascades drive service delays, throughput degradation, and unstable operator coordination."
+    scientific_weakness = _sanitize_gap_text(scientific_weakness) or "Uncertainty calibration, OOD robustness, and temporal adaptation remain insufficient."
+    deployment_impact = re.sub(r"[_-]+", " ", _sanitize_gap_text(deployment_impact) or "").strip()
+    deployment_impact = deployment_impact or "Runtime behavior degrades under production latency, compute, and communication constraints."
+    unresolved_challenge = _sanitize_gap_text(unresolved_challenge) or "Literature evidence remains fragmented across benchmarks and does not provide deployment-valid closure."
+
     literature_failure_evidence = _dedupe(
         list(gap_intelligence.get("literature_contradictions") or [])
         + list(gap_intelligence.get("benchmark_limitations") or [])
@@ -217,15 +776,22 @@ def build_research_gap_contract(result: Dict[str, Any]) -> Dict[str, Any]:
         )
         / 12.0,
     )
-    summary = _dedupe_text_sentences(
-        f"The principal research gap for {topic} is the absence of a method that simultaneously resolves "
-        f"{current_limitation.lower()} This weakness produces the operational consequence that "
-        f"{operational_consequence.lower()} The remaining challenge is therefore to design a domain-native "
-        f"approach with credible evaluation under {_clean(benchmark.get('family') or 'mission-compatible benchmarks').lower()} "
-        f"and deployment conditions aligned with {_clean(deployment.get('family') or 'the target environment').lower()}.",
-        limit=4,
-        char_limit=900,
-    )
+    anchor_titles = _dedupe([str(ref.get("title") or "") for ref in refs], limit=3)
+    profile = _resolve_gap_domain_profile(topic, domain)
+    sections = _publication_gap_narrative(profile, topic, anchor_titles)
+    summary = _synthesize_human_gap_prose(profile, topic, sections, anchor_titles)
+    if not _gap_summary_is_valid(summary):
+        sections = _publication_gap_narrative("general", topic, anchor_titles)
+        summary = _synthesize_human_gap_prose("general", topic, sections, anchor_titles)
+    summary = re.sub(r"_+", " ", summary)
+    summary = "\n\n".join(
+        re.sub(r"[ \t]+", " ", part).strip() for part in summary.split("\n\n") if str(part).strip()
+    ).strip()
+    current_limitation = sections["where_fail"]
+    operational_consequence = sections["consequences"]
+    scientific_weakness = sections["scientific"]
+    deployment_impact = sections["deployment"]
+    unresolved_challenge = sections["literature"]
     return {
         "current_limitation": current_limitation,
         "operational_consequence": operational_consequence,

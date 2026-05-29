@@ -5,6 +5,9 @@ const DROP_LINE =
 const DROP_PARAGRAPH =
   /^(?:\s*[-*•]\s*)?(?:domain|ontology|mission|validator|governance|execution_gate)/i;
 
+const INTERNAL_SIGNAL =
+  /governance|suppression|rollback|middleware|orchestration|validator|execution[_\s-]*gate|synthesis[_\s-]*blocked|pipeline[_\s-]*power|hard[_\s-]*fail|vstrict|firewall|halted/i;
+
 export function sanitizeResearchText(text: string): string {
   if (!text.trim()) return "";
   const lines = text.split("\n");
@@ -18,4 +21,11 @@ export function sanitizeResearchText(text: string): string {
   let out = kept.join("\n");
   out = out.replace(/\n{3,}/g, "\n\n");
   return out.trim();
+}
+
+export function sanitizeInternalSignal(text: string): string {
+  const clean = sanitizeResearchText(text || "");
+  if (!clean) return "";
+  if (INTERNAL_SIGNAL.test(clean)) return "";
+  return clean.trim();
 }

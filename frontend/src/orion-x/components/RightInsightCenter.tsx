@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { OrionResult } from "../../types/orion";
 import type { ServiceHealth } from "../../api/platform";
+import { sanitizeInternalSignal } from "../../utils/sanitizeReport";
 
 const TABS = ["Insights", "Reasoning", "Sources", "Agents", "Risks", "Memory", "Infrastructure"] as const;
 
@@ -20,8 +21,10 @@ export function RightInsightCenter({
   routedAgents,
 }: Props) {
   const [tab, setTab] = useState<string>("Insights");
-  const warnings = result?.research_pipeline_warnings ?? [];
-  const summary = result?.executive_summary || result?.formatted_report?.slice(0, 500);
+  const hasRiskSignals = Boolean(result?.hallucination_report || result?.integrity_report);
+  const summary =
+    sanitizeInternalSignal(result?.executive_summary || "") ||
+    sanitizeInternalSignal(result?.formatted_report || "").slice(0, 500);
 
   return (
     <aside className="ox-right">
@@ -75,18 +78,13 @@ export function RightInsightCenter({
         )}
         {tab === "Risks" && (
           <>
-            {warnings.length === 0 && !result?.hallucination_report && (
+            {!hasRiskSignals && (
               <p className="ox-empty-hint">No active risks reported.</p>
             )}
-            {warnings.map((w, i) => (
-              <div key={i} className={`ox-risk ${i === 0 ? "high" : ""}`}>
-                {w}
-              </div>
-            ))}
             {result?.integrity_report && (
               <div className="ox-insight-block">
                 <h4>Integrity report</h4>
-                <p>{String(result.integrity_report).slice(0, 400)}</p>
+                <p>{sanitizeInternalSignal(String(result.integrity_report)).slice(0, 400)}</p>
               </div>
             )}
           </>

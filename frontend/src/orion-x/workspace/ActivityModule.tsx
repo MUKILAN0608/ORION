@@ -35,7 +35,7 @@ export function ActivityModule({
   return (
     <Card title="Diagnostics" className="ox-span-12" compact>
       <p className="ox-logs-intro">
-        User-facing status only — internal governance codes are summarized in plain language.
+        User-facing status only.
       </p>
       <div className="ox-logs-block">
         <h4>Status</h4>

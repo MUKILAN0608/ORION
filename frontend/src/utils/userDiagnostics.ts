@@ -34,8 +34,11 @@ export function buildUserDiagnostics(
     lines.push({ level: "info", message: "Research cloud connected." });
   }
 
-  if (result && !loading && lines.every((l) => l.level !== "error")) {
-    lines.push({ level: "info", message: "Latest synthesis is available in Research and Outputs." });
+  if (result && !loading) {
+    lines.push({
+      level: "info",
+      message: "Latest synthesis is available in Research and Outputs.",
+    });
   }
 
   if (lines.length === 0 && !loading) {

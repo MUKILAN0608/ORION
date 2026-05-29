@@ -54,7 +54,7 @@ export function WorkspaceView({
         </header>
       )}
 
-      {error && activeSection !== "diagnostics" && !/quota|Storage/i.test(error) && (
+      {error && activeSection !== "diagnostics" && !result && !/quota|Storage/i.test(error) && (
         <div className="ox-alert ox-alert-soft">Something needs attention — see Diagnostics.</div>
       )}
 

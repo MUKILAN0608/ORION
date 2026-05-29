@@ -17,6 +17,22 @@ export interface VNextRunResponse {
   elapsed_seconds?: number;
 }
 
+export interface VNextJobStartResponse {
+  job_id: string;
+  status: "queued" | "running";
+  topic?: string;
+}
+
+export interface VNextJobStatusResponse {
+  job_id: string;
+  status: "queued" | "running" | "completed" | "failed";
+  topic?: string;
+  progress_hint?: string;
+  result?: OrionResult;
+  error?: string;
+  elapsed_seconds?: number;
+}
+
 export interface LiteratureRef {
   title?: string;
   venue?: string;

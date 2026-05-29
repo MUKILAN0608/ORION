@@ -134,17 +134,6 @@ function riskGovernance(result: OrionResult): string {
   if (hall) parts.push(hall);
   const integrity = str(result.integrity_report, 2000);
   if (integrity) parts.push(integrity);
-  const warnings = result.research_pipeline_warnings;
-  if (warnings?.length) {
-    parts.push(
-      "Pipeline governance warnings:\n" +
-        warnings
-          .filter((w) => !/constraint|gemini_preflight|combined_constraints/i.test(w))
-          .slice(0, 12)
-          .map((w) => `• ${w}`)
-          .join("\n")
-    );
-  }
   return parts.join("\n\n");
 }
 

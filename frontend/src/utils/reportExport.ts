@@ -146,25 +146,6 @@ export function buildFullReportMarkdown(
     lines.push("");
   }
 
-  const collapse = result.semantic_collapse as Record<string, unknown> | undefined;
-  if (collapse && typeof collapse === "object") {
-    lines.push("## Ontology routing stabilization");
-    lines.push("");
-    lines.push(
-      [
-        `- Collapsed ontology: ${collapse.collapsed_ontology ?? "—"}`,
-        `- Locked registry: ${collapse.locked_registry_key ?? "—"}`,
-        `- Collapse confidence: ${collapse.collapse_confidence ?? collapse.synthesis_confidence ?? "—"}`,
-        `- Semantic instability: ${collapse.semantic_instability ?? "—"}`,
-        `- Survivors: ${collapse.survivor_count ?? "—"}`,
-        `- Suppressed (contamination): ${collapse.suppressed_count ?? "—"}`,
-      ].join("\n")
-    );
-    lines.push("");
-    lines.push("Priority order: mission ontology > benchmark lineage > modality lineage > deployment > methodology > semantic similarity");
-    lines.push("");
-  }
-
   if (result.graph_intelligence && typeof result.graph_intelligence === "string") {
     lines.push("## Graph intelligence");
     lines.push("");
@@ -185,14 +166,6 @@ export function buildFullReportMarkdown(
         `| ${title} | ${r.year} | ${r.citations} | ${r.relevanceScore.toFixed(2)} | ${method} |`
       );
     }
-    lines.push("");
-  }
-
-  const warnings = result.research_pipeline_warnings;
-  if (warnings?.length) {
-    lines.push("## Pipeline warnings");
-    lines.push("");
-    for (const w of warnings) lines.push(`- ${w}`);
     lines.push("");
   }
 

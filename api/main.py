@@ -31,50 +31,29 @@ from api.memory_routes import router as memory_router
 from api.cognition_routes import router as cognition_router
 from api.mcp_routes import router as mcp_router
 from api.swarm_routes import router as swarm_router
+from api.payload_utils import json_safe, trim_api_payload
 from api.schemas import (
     BriefingChatRequest,
     BriefingChatResponse,
+    VNextJobStartResponse,
+    VNextJobStatusResponse,
     VNextRunRequest,
     VNextRunResponse,
 )
+from api.vnext_jobs import JOB_STORE
+from api.vnext_runner import execute_vnext_run
 from api.semantic_routes import router as semantic_router
 from api.saas_routes import router as saas_router
 from api.expansion_routes import router as expansion_router
 from orion_distributed_core.bootstrap import shutdown_distributed, startup_distributed
-from orion_vnext_system import run_orion_vnext
-
-
-def _json_default(value: Any) -> Any:
-    if isinstance(value, float):
-        if not math.isfinite(value):
-            return 0.0
-    return str(value)
 
 
 def _json_safe(obj: Any) -> Any:
-    return json.loads(json.dumps(obj, default=_json_default, ensure_ascii=True, allow_nan=False))
+    return json_safe(obj)
 
 
 def _trim_api_payload(result: Dict[str, Any]) -> Dict[str, Any]:
-    """Keep HTTP responses bounded so the UI receives a response after long runs."""
-    if not result or os.getenv("ORION_API_TRIM_RESPONSE", "true").lower() not in {
-        "1",
-        "true",
-        "yes",
-        "on",
-    }:
-        return result
-    out = dict(result)
-    max_refs = int(os.getenv("ORION_API_MAX_RANKED_REFS", "60"))
-    refs = list(out.get("ranked_references") or out.get("literature_references") or [])
-    if max_refs > 0 and len(refs) > max_refs:
-        out["ranked_references"] = refs[:max_refs]
-        out["literature_references"] = refs[:max_refs]
-    max_chars = int(os.getenv("ORION_API_MAX_FIELD_CHARS", "80000"))
-    for key, val in list(out.items()):
-        if isinstance(val, str) and len(val) > max_chars:
-            out[key] = val[: max_chars - 40] + "\n\n...(truncated for API response)..."
-    return out
+    return trim_api_payload(result)
 
 
 app = FastAPI(
@@ -202,122 +181,43 @@ async def run_vnext(body: VNextRunRequest) -> VNextRunResponse:
     topic = (body.topic or "").strip()
     if not topic:
         raise HTTPException(status_code=400, detail="topic is required")
-
-    started = time.perf_counter()
-    run_timeout = float(os.getenv("ORION_VNEXT_RUN_TIMEOUT_SEC", "3600"))
-    import logging
-
-    log = logging.getLogger("orion.api")
-    try:
-        from config.pipeline_performance import pipeline_fast_mode, pipeline_power_execution
-        from orion_stage_logging import detailed_stage_logs_enabled
-
-        profile = (
-            "power"
-            if pipeline_power_execution()
-            else ("fast" if pipeline_fast_mode() else "standard")
-        )
-    except ImportError:
-        profile = "standard"
-        detailed_stage_logs_enabled = lambda: True  # type: ignore
-
-    log.info(
-        "vnext run START topic=%s profile=%s detailed_stage_logs=%s timeout=%.0fs",
-        topic[:120],
-        profile,
-        detailed_stage_logs_enabled(),
-        run_timeout,
-    )
-    try:
-        result = await asyncio.wait_for(
-            run_orion_vnext(
-                topic=topic,
-                user_id=(body.user_id or "").strip(),
-                strict_domain_lock=body.strict_domain_lock,
-                agent_mode=body.agent_mode,
-                selected_domains=body.selected_domains or [],
-                constraints=(body.constraints or "").strip(),
-                goals=(body.goals or "").strip(),
-            ),
-            timeout=run_timeout,
-        )
-        elapsed = round(time.perf_counter() - started, 3)
-        try:
-            safe = _json_safe(_trim_api_payload(result))
-        except Exception as json_exc:
-            log.exception("vnext run JSON sanitize failed api_elapsed=%.1fs", elapsed)
-            minimal = {
-                "topic": topic,
-                "final_report": str(result.get("final_report") or result.get("research_proposal_markdown") or ""),
-                "gap_dossier": str(result.get("gap_dossier") or ""),
-                "plan": str(result.get("plan") or ""),
-                "ranked_references": list(result.get("ranked_references") or [])[:20],
-                "research_pipeline_warnings": list(result.get("research_pipeline_warnings") or [])
-                + [f"api_json_sanitize:{json_exc}"],
-                "execution_gate_halted": result.get("execution_gate_halted"),
-            }
-            safe = _json_safe(_trim_api_payload(minimal))
-        if not safe:
-            raise HTTPException(
-                status_code=500,
-                detail={
-                    "status": "error",
-                    "error": "Pipeline completed but API payload was empty.",
-                    "elapsed_seconds": elapsed,
-                },
-            )
-        prof = safe.get("profiling") or {}
-        stage_sec = prof.get("stage_seconds") or {}
-        pipeline_total = float(stage_sec.get("total") or 0)
-        log.info(
-            "vnext run DONE api_elapsed=%.1fs pipeline_total=%.2fs refs=%d warnings=%d",
-            elapsed,
-            pipeline_total,
-            len(safe.get("ranked_references") or []),
-            len(safe.get("research_pipeline_warnings") or []),
-        )
-        if stage_sec:
-            top = sorted(
-                ((k, float(v or 0)) for k, v in stage_sec.items() if k != "total"),
-                key=lambda kv: -kv[1],
-            )[:6]
-            for name, sec in top:
-                log.info("vnext run STAGE %-28s %.2fs", name, sec)
-        return VNextRunResponse(
-            status="ok",
-            result=safe,
-            elapsed_seconds=elapsed,
-        )
-    except asyncio.TimeoutError:
-        elapsed = round(time.perf_counter() - started, 3)
+    response = await execute_vnext_run(body)
+    if response.status == "error":
         raise HTTPException(
-            status_code=504,
+            status_code=504 if "timeout" in (response.error or "").lower() else 500,
             detail={
                 "status": "error",
-                "error": f"Pipeline exceeded {run_timeout:.0f}s server timeout. Start a new run or increase ORION_VNEXT_RUN_TIMEOUT_SEC.",
-                "elapsed_seconds": elapsed,
+                "error": response.error,
+                "elapsed_seconds": response.elapsed_seconds,
             },
         )
-    except Exception as exc:
-        elapsed = round(time.perf_counter() - started, 3)
-        if str(exc).startswith("ORION_HARD_FAIL:"):
-            log.error("vnext run HARD_FAIL api_elapsed=%.1fs error=%s", elapsed, exc)
-            raise HTTPException(
-                status_code=422,
-                detail={
-                    "status": "hard_fail",
-                    "error": str(exc),
-                    "elapsed_seconds": elapsed,
-                },
-            ) from exc
-        log.exception("vnext run FAILED api_elapsed=%.1fs", elapsed)
-        detail = str(exc)
-        if os.getenv("ORION_API_DEBUG", "false").lower() in {"1", "true", "yes"}:
-            detail = f"{exc}\n{traceback.format_exc()}"
-        raise HTTPException(
-            status_code=500,
-            detail={"status": "error", "error": detail, "elapsed_seconds": elapsed},
-        ) from exc
+    return response
+
+
+@app.post("/api/vnext/run/async", response_model=VNextJobStartResponse)
+async def run_vnext_async(body: VNextRunRequest) -> VNextJobStartResponse:
+    topic = (body.topic or "").strip()
+    if not topic:
+        raise HTTPException(status_code=400, detail="topic is required")
+    job = await JOB_STORE.create(body)
+    return VNextJobStartResponse(job_id=job.job_id, status="running", topic=topic)
+
+
+@app.get("/api/vnext/run/status/{job_id}", response_model=VNextJobStatusResponse)
+async def run_vnext_status(job_id: str) -> VNextJobStatusResponse:
+    job = await JOB_STORE.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="job not found")
+    resp = job.response
+    return VNextJobStatusResponse(
+        job_id=job.job_id,
+        status=job.status,
+        topic=job.topic,
+        progress_hint=job.progress_hint,
+        result=resp.result if resp else None,
+        error=job.error or (resp.error if resp else None),
+        elapsed_seconds=resp.elapsed_seconds if resp else None,
+    )
 
 
 @app.post("/api/vnext/briefing", response_model=BriefingChatResponse)

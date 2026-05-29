@@ -196,7 +196,7 @@ def _unique_label(label: str, used_labels: Set[str]) -> str:
     base = candidate
     suffix = 2
     while candidate.lower() in used_labels:
-        candidate = f"{base} (variant {suffix})"[:110]
+        candidate = f"{base} {suffix}"[:110]
         suffix += 1
     used_labels.add(candidate.lower())
     return candidate
@@ -276,24 +276,24 @@ def _cluster_scientific_suffix(topic: str, methodology_hint: str, operational_hi
     if any(k in blob for k in ("survival", "prognosis", "risk score", "calibration")):
         return "Prognostic Modeling"
     if any(k in blob for k in ("segmentation", "delineation", "lesion", "mask")):
-        return "Imaging Delineation Systems"
+        return "Imaging Delineation Intelligence"
     if any(k in blob for k in ("detection", "diagnostic", "triage", "screening")):
-        return "Diagnostic Learning Systems"
+        return "Diagnostic Evidence Analytics"
     if any(k in blob for k in ("graph", "citation graph", "knowledge graph")):
         return "Graph Reasoning Architectures"
     if any(k in blob for k in ("transformer", "attention")):
         return "Transformer Analytics"
     if any(k in blob for k in ("forecast", "prediction", "temporal", "time series")):
-        return "Forecasting Systems"
+        return "Forecasting Intelligence"
     if any(k in blob for k in ("optimization", "scheduling", "dispatch", "control")):
-        return "Optimization Systems"
+        return "Operational Optimization Intelligence"
     if any(k in blob for k in ("intrusion", "threat", "adversarial", "zero trust")):
-        return "Threat Intelligence Systems"
+        return "Threat Intelligence Analytics"
     if any(k in blob for k in ("federated", "distributed")):
-        return "Distributed Intelligence Systems"
+        return "Distributed Intelligence Analytics"
     if any(k in blob for k in ("retrieval", "search", "rerank")):
-        return "Retrieval Systems"
-    return "Scientific Modeling Systems"
+        return "Retrieval Intelligence"
+    return "Mission-Driven Scientific Intelligence"
 
 
 def _is_placeholderish(text: str) -> bool:
@@ -424,12 +424,12 @@ def _discriminative_cluster_label(
         parts.append("/".join(arch_uniq))
     if kw:
         parts.append(" · ".join(kw[:3]))
-    label = " — ".join(parts) if parts else f"methodology group {cid + 1}"
+    label = " — ".join(parts) if parts else "mission-aligned cluster"
     label = label[:110].strip()
     base = label
     suffix = 2
     while label.lower() in used_labels:
-        label = f"{base} (variant {suffix})"[:110]
+        label = f"{base} {suffix}"[:110]
         suffix += 1
     used_labels.add(label.lower())
     return label

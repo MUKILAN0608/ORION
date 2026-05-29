@@ -5,6 +5,7 @@ import type { ResearchVersion } from "../../hooks/useResearchVersions";
 import type { GovernanceMetric } from "../../utils/ontologyGovernance";
 import { governanceMissionStatement } from "../../utils/ontologyGovernance";
 import { downloadFullReport, downloadFullReportJson } from "../../utils/reportExport";
+import { sanitizeInternalSignal } from "../../utils/sanitizeReport";
 
 const TABS = ["Governance", "Versions", "Activity", "Sources", "Risks"] as const;
 
@@ -42,11 +43,11 @@ export function InsightRail({
   governance,
 }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Governance");
-  const warnings = result?.research_pipeline_warnings ?? [];
+  const hasRiskSignals = Boolean(result?.hallucination_report || result?.integrity_report);
   const summary =
-    result?.executive_summary ||
+    sanitizeInternalSignal(result?.executive_summary || "") ||
     (typeof result?.formatted_report === "string"
-      ? result.formatted_report.slice(0, 400)
+      ? sanitizeInternalSignal(result.formatted_report)?.slice(0, 400)
       : null);
 
   if (!expanded) {
@@ -231,18 +232,17 @@ export function InsightRail({
 
         {tab === "Risks" && (
           <>
-            {warnings.length === 0 && !result?.hallucination_report && (
-              <p className="ox-empty-hint">No contamination or hallucination risks flagged.</p>
-            )}
-            {warnings.map((w, i) => (
-              <div key={i} className="ox-insight-card ox-insight-warn">
-                <p>{w}</p>
-              </div>
-            ))}
+            {!hasRiskSignals && <p className="ox-empty-hint">No active risk signals.</p>}
             {result?.hallucination_report && (
               <div className="ox-insight-card ox-insight-warn">
-                <h4>Hallucination scan</h4>
-                <p>{String(result.hallucination_report).slice(0, 500)}</p>
+                <h4>Evidence quality note</h4>
+                <p>{sanitizeInternalSignal(String(result.hallucination_report)).slice(0, 500)}</p>
+              </div>
+            )}
+            {result?.integrity_report && (
+              <div className="ox-insight-card ox-insight-warn">
+                <h4>Integrity note</h4>
+                <p>{sanitizeInternalSignal(String(result.integrity_report)).slice(0, 500)}</p>
               </div>
             )}
           </>

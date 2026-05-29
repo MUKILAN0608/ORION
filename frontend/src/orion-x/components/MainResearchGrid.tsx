@@ -79,7 +79,7 @@ export function MainResearchGrid({
 
   return (
     <main className="ox-main">
-      {error && <div className="ox-alert ox-alert-error">{error}</div>}
+      {error && !result && <div className="ox-alert ox-alert-error">{error}</div>}
       {successMsg && <div className="ox-alert ox-alert-success">{successMsg}</div>}
 
       <div className="ox-grid">
