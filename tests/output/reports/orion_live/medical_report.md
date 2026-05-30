@@ -28,12 +28,12 @@ Clinical AI for Multi Site Mammography Screening with Clinician Calibrated Lesio
 
 ## 4. Scientific Contribution
 
-The proposed work advances Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment by closing Key bottlenecks are OOD robustness across sites, unstable calibration under class imbalance, and weak reproducibility across longitudinal evaluation protocols. while improving Clinically, this increases false callbacks, delays diagnostic confidence, and raises risk in high-stakes screening pathways. under realistic deployment constraints.
+The contribution couples multi-site scanner harmonization, lesion-context reasoning, and clinician-calibrated uncertainty for screening workflows. Deployment novelty is PACS-integrated triage with auditability under hospital IT governance. Robustness contribution targets prevalence shift, acquisition-quality degradation, and radiologist workload escalation.
 
 
 ## 5. Technical Architecture
 
-Systems workflow for Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment: scanner harmonization across sites → lesion-context reasoning with prevalence calibration → radiologist triage integration through PACS worklists → uncertainty-aware screening support → auditability synchronization for clinician overrides → workflow-aware deployment under hospital IT governance. Binding constraints: DICOM/PACS integration; reader workflow latency; prevalence-aware calibration.
+### Operational lifecycle The program on Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment is engineered as a closed operational system—not an offline ML pipeline. The coordination spine follows: scanner harmonization across screening sites → lesion-context reasoning with prevalence calibration → uncertainty-aware screening support → radiologist triage coordination through PACS worklists → workflow-aware inference adaptation during reading sessions → longitudinal screening consistency across cohorts → clinician escalation synchronization → deployment-safe diagnostic support. ### Infrastructure and deployment topology - PACS/RIS coordination gateways - scanner synchronization pipelines - radiologist workflow integration with auditability infrastructure - DICOM buffering and multi-site inference routing - hospital GPU clusters with release gates ### Failure recovery and degraded-mode operation - radiologist escalation routing for high-uncertainty cases - second-reader fallback when calibration boundaries shift - uncertainty-triggered review before recall surges ### Adaptive feedback loops - prevalence shift triggers harmonization recalibration - reader override rates feed confidence adjustment - acquisition-quality degradation tightens screening thresholds These loops prevent one-pass inference: operational conditions continuously reshape synchronization, confidence, and routing decisions. ### Human-in-the-loop coordination - radiologist confidence escalation inside the worklist - clinician verification loops with override capture - second-reader coordination for borderline findings ### Operational capabilities (not model inventory) - multi-site screening harmonization - uncertainty-calibrated triage - workflow-integrated lesion assessment - longitudinal consistency monitoring ### Embedded runtime validation Runtime calibration tracks scanner drift and worklist latency; drift beyond tolerance routes cases to second-read protocols automatically. ### Stress-integrated operation scanner drift, prevalence shift, and radiologist workload escalation are simulated within screening queues—not only on static holdout slices. ### Binding operational constraints DICOM/PACS integration; reader workflow latency; prevalence-aware calibration ### Site-specific infrastructure assumptions pacs_or_image_archive, clinical_review_loop.
 
 
 ## 6. Benchmark Governance
@@ -68,3 +68,28 @@ The program on Multi-Site Mammography Screening with Clinician-Calibrated Lesion
 Translational and publication potential increase when evaluation reports latency, synchronization, and failover behavior alongside accuracy metrics.
 
 Engineering readiness should be judged on operational envelopes, not offline scores alone.
+
+
+## 12. Novelty and Originality Analysis
+
+Originality lies in workflow-integrated, clinician-calibrated screening across sites—not leaderboard AUC on curated slices alone. The contribution couples multi-site scanner harmonization, lesion-context reasoning, and clinician-calibrated uncertainty for screening workflows. Deployment novelty is PACS-integrated triage with auditability under hospital IT governance. Robustness contribution targets prevalence shift, acquisition-quality degradation, and radiologist workload escalation. Methodological clusters in corpus: Clinical Imaging Prognostic Modeling. Distinct from prior art: Underrepresented methodology ecosystems: Clinical Imaging Imaging Delineation Intelligence 3. Open contradictions to resolve: Literature summary contains unresolved contradiction marker: 'however'..
+
+
+## 13. Feasibility and Resource Analysis
+
+Feasibility requires hospital IT alignment on PACS/RIS gates and multi-site harmonization windows. Clinical rollout should budget reader training and second-read protocols—not only GPU clusters. Compute: hospital GPU clusters with DICOM gateways; staffing: radiology informatics and QA; timeline: multi-site holdout before screening-scale release. Operational constraints: DICOM/PACS integration; reader workflow latency; prevalence-aware calibration. Infrastructure assumptions: pacs_or_image_archive, clinical_review_loop. Evidence base: 12 ranked literature anchors inform scope and risk.
+
+
+## 14. Cross-Domain and Interdisciplinary Impact
+
+Clinical Imaging Intelligence: Calibration under prevalence shift informs aviation rare-regime traffic and industrial shift-long drift. Auditability requirements mirror SOC containment traceability. Modalities in scope: Radiology Or Pathology Imaging, Clinical Workflow, Lesion.
+
+
+## 15. Confidence and Uncertainty Assessment
+
+Reader-trustworthy calibration matters more than ranking scores. Scanner drift and prevalence shift compound uncertainty across sites. Known robustness limits: Experimental rigor is weak in: Exploring AI Approaches for Breast Cancer Detection and Diagnosis:.... Monitoring strategy: continuous runtime calibration, drift detection on synchronization buses, and operator escalation when confidence bands breach policy thresholds.
+
+
+## 16. Future Research and Evolution Pathways
+
+Evolution pathways for Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment: - Longitudinal multi-site screening with reader-protocol disclosure. - Acquisition-aware harmonization under deliberate scanner drift. - Workflow-integrated outcomes beyond static AUC (callbacks, latency, overrides). Benchmark evolution: Temporal or document leakage across splits; Weak OOD / rare-regime coverage.

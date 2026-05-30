@@ -303,6 +303,18 @@ def build_problem_native_lock_bundle(
         },
         "failure_memory_lock": failure_memory_lock,
         "methodology_signature_lock": methodology_signature_lock,
+        "stress_family_lock": {
+            "profile": str(profile.get("scientific_domain") or lock.get("registry_key") or ""),
+            "stress_modes": list(profile.get("robustness_constraints") or [])[:8],
+            "resolved": bool(profile.get("robustness_constraints")),
+            "sealed": True,
+        },
+        "human_workflow_lock": {
+            "profile": str(profile.get("scientific_domain") or lock.get("registry_key") or ""),
+            "operator_roles": list(profile.get("infrastructure_assumptions") or [])[:6],
+            "resolved": bool(profile.get("operational_environment")),
+            "sealed": True,
+        },
     }
 
 

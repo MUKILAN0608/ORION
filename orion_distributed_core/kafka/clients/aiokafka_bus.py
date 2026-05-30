@@ -36,6 +36,8 @@ class AiokafkaEventBus:
         self._retry = RetryPipeline(config.max_retries)
         self._started = False
         self._lock = asyncio.Lock()
+        self._paused = False
+        self._subscribed_topics: List[str] = []
 
     async def start(self) -> None:
         if self._started:
@@ -83,6 +85,30 @@ class AiokafkaEventBus:
             self._producer = None
         self._started = False
 
+    async def pause_consumers(self) -> None:
+        self._paused = True
+        for task in list(self._consumer_tasks):
+            task.cancel()
+        if self._consumer_tasks:
+            await asyncio.gather(*self._consumer_tasks, return_exceptions=True)
+        self._consumer_tasks.clear()
+        for consumer in list(self._consumers.values()):
+            try:
+                await consumer.stop()
+            except Exception:
+                pass
+        self._consumers.clear()
+        logger.info("Aiokafka consumers paused")
+
+    async def resume_consumers(self) -> None:
+        if not self._paused:
+            return
+        self._paused = False
+        for topic in list(self._subscribed_topics):
+            if topic not in self._consumers:
+                await self._start_consumer(topic)
+        logger.info("Aiokafka consumers resumed topics=%s", self._subscribed_topics)
+
     async def publish(self, event: SemanticEvent) -> None:
         if not self._started:
             await self.start()
@@ -106,7 +132,9 @@ class AiokafkaEventBus:
 
     async def subscribe(self, topic: str, handler: EventHandler) -> None:
         self._handlers[topic].append(handler)
-        if topic not in self._consumers:
+        if topic not in self._subscribed_topics:
+            self._subscribed_topics.append(topic)
+        if topic not in self._consumers and not self._paused:
             await self._start_consumer(topic)
 
     async def _start_consumer(self, topic: str) -> None:
@@ -132,24 +160,45 @@ class AiokafkaEventBus:
         logger.info("Aiokafka consumer started topic=%s group=%s", topic, self._config.consumer_group)
 
     async def _consume_loop(self, topic: str, consumer) -> None:
-        try:
-            async for msg in consumer:
-                try:
-                    event = deserialize_model(msg.value, SemanticEvent)
-                except Exception as exc:
-                    logger.warning("deserialize skip topic=%s: %s", topic, exc)
-                    continue
-                self._replay_buffer[topic].append(msg.value)
-                for h in list(self._handlers.get(topic, [])):
+        backoff = 1.0
+        while not self._paused:
+            try:
+                async for msg in consumer:
+                    if self._paused:
+                        break
                     try:
-                        await h(event)
+                        event = deserialize_model(msg.value, SemanticEvent)
                     except Exception as exc:
-                        logger.error("handler failed topic=%s: %s", topic, exc)
-                await asyncio.sleep(0)
-        except asyncio.CancelledError:
-            pass
-        except Exception as exc:
-            logger.error("consumer loop died topic=%s: %s", topic, exc)
+                        logger.warning("deserialize skip topic=%s: %s", topic, exc)
+                        continue
+                    self._replay_buffer[topic].append(msg.value)
+                    for h in list(self._handlers.get(topic, [])):
+                        try:
+                            await h(event)
+                        except Exception as exc:
+                            logger.error("handler failed topic=%s: %s", topic, exc)
+                    await asyncio.sleep(0)
+                if self._paused:
+                    break
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:
+                if self._paused:
+                    break
+                logger.warning("consumer loop topic=%s reconnecting: %s", topic, exc)
+                await asyncio.sleep(backoff)
+                backoff = min(backoff * 2, 30.0)
+                try:
+                    await consumer.stop()
+                except Exception:
+                    pass
+                if self._paused:
+                    break
+                try:
+                    await consumer.start()
+                    backoff = 1.0
+                except Exception as restart_exc:
+                    logger.warning("consumer restart failed topic=%s: %s", topic, restart_exc)
 
     def replay(self, topic: str, limit: int = 100) -> List[SemanticEvent]:
         out: List[SemanticEvent] = []

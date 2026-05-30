@@ -63,6 +63,8 @@ class KafkaPythonEventBus:
         self._consumer_threads: Dict[str, Any] = {}
         self._replay_buffer: Dict[str, Deque[bytes]] = defaultdict(lambda: deque(maxlen=5000))
         self._stop_flags: Dict[str, bool] = {}
+        self._paused = False
+        self._subscribed_topics: List[str] = []
 
     async def start(self) -> None:
         from orion_distributed_core.kafka.admin.topic_manager import ensure_topics
@@ -73,10 +75,35 @@ class KafkaPythonEventBus:
     async def stop(self) -> None:
         for topic in list(self._stop_flags):
             self._stop_flags[topic] = True
+        for task in list(self._consumer_threads.values()):
+            if hasattr(task, "cancel"):
+                task.cancel()
+        if self._consumer_threads:
+            await asyncio.gather(*self._consumer_threads.values(), return_exceptions=True)
+        self._consumer_threads.clear()
         if self._producer:
             self._producer.flush(timeout=5)
             self._producer.close()
             self._producer = None
+
+    async def pause_consumers(self) -> None:
+        self._paused = True
+        for topic in list(self._stop_flags):
+            self._stop_flags[topic] = True
+        if self._consumer_threads:
+            await asyncio.gather(*self._consumer_threads.values(), return_exceptions=True)
+        self._consumer_threads.clear()
+        logger.info("kafka-python consumers paused")
+
+    async def resume_consumers(self) -> None:
+        if not self._paused:
+            return
+        self._paused = False
+        for topic in list(self._subscribed_topics):
+            self._stop_flags[topic] = False
+            if topic not in self._consumer_threads:
+                self._consumer_threads[topic] = asyncio.create_task(self._poll_consumer(topic))
+        logger.info("kafka-python consumers resumed topics=%s", self._subscribed_topics)
 
     def _ensure_producer(self) -> None:
         if self._producer is not None:
@@ -114,7 +141,9 @@ class KafkaPythonEventBus:
 
     async def subscribe(self, topic: str, handler: EventHandler) -> None:
         self._handlers[topic].append(handler)
-        if topic not in self._consumer_threads:
+        if topic not in self._subscribed_topics:
+            self._subscribed_topics.append(topic)
+        if topic not in self._consumer_threads and not self._paused:
             self._stop_flags[topic] = False
             self._consumer_threads[topic] = asyncio.create_task(self._poll_consumer(topic))
 
@@ -133,32 +162,47 @@ class KafkaPythonEventBus:
                 heartbeat_interval_ms=self._config.kafka_heartbeat_interval_ms,
                 max_poll_interval_ms=self._config.kafka_max_poll_interval_ms,
                 request_timeout_ms=self._config.kafka_request_timeout_ms,
+                connections_max_idle_ms=self._config.kafka_request_timeout_ms + 60_000,
                 consumer_timeout_ms=1000,
                 value_deserializer=lambda v: v,
             )
 
-        consumer = await asyncio.to_thread(_make_consumer)
-        try:
-            while not self._stop_flags.get(topic, False):
-                records = await asyncio.to_thread(lambda: consumer.poll(timeout_ms=500, max_records=50))
-                for _tp, batch in (records or {}).items():
-                    for msg in batch:
-                        try:
-                            event = deserialize_model(msg.value, SemanticEvent)
-                        except Exception:
-                            continue
-                        self._replay_buffer[topic].append(msg.value)
-                        for h in list(self._handlers.get(topic, [])):
+        backoff = 1.0
+        while not self._stop_flags.get(topic, False) and not self._paused:
+            consumer = None
+            try:
+                consumer = await asyncio.to_thread(_make_consumer)
+                backoff = 1.0
+                while not self._stop_flags.get(topic, False) and not self._paused:
+                    records = await asyncio.to_thread(lambda: consumer.poll(timeout_ms=500, max_records=50))
+                    for _tp, batch in (records or {}).items():
+                        for msg in batch:
                             try:
-                                await h(event)
-                            except Exception as exc:
-                                logger.error("handler error: %s", exc)
-                        await asyncio.sleep(0)
-                await asyncio.sleep(0.05)
-        except asyncio.CancelledError:
-            pass
-        finally:
-            consumer.close()
+                                event = deserialize_model(msg.value, SemanticEvent)
+                            except Exception:
+                                continue
+                            self._replay_buffer[topic].append(msg.value)
+                            for h in list(self._handlers.get(topic, [])):
+                                try:
+                                    await h(event)
+                                except Exception as exc:
+                                    logger.error("handler error: %s", exc)
+                            await asyncio.sleep(0)
+                    await asyncio.sleep(0.05)
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:
+                if self._stop_flags.get(topic, False) or self._paused:
+                    break
+                logger.warning("kafka consumer topic=%s reconnecting: %s", topic, exc)
+                await asyncio.sleep(backoff)
+                backoff = min(backoff * 2, 30.0)
+            finally:
+                if consumer is not None:
+                    try:
+                        await asyncio.to_thread(consumer.close)
+                    except Exception:
+                        pass
 
     def replay(self, topic: str, limit: int = 100) -> List[SemanticEvent]:
         out: List[SemanticEvent] = []
@@ -220,6 +264,14 @@ class SemanticEventBus:
     async def stop(self) -> None:
         await self._backend.stop()
         self._started = False
+
+    async def pause_kafka_consumers(self) -> None:
+        if hasattr(self._backend, "pause_consumers"):
+            await self._backend.pause_consumers()
+
+    async def resume_kafka_consumers(self) -> None:
+        if hasattr(self._backend, "resume_consumers"):
+            await self._backend.resume_consumers()
 
     async def _default_consumer_log(self, event: SemanticEvent) -> None:
         logger.debug("kafka consumed wf=%s type=%s topic=%s", event.workflow_id, event.event_type, event.topic)

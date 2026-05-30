@@ -33,7 +33,7 @@ The contribution integrates occlusion-aware vision, multi-camera temporal fusion
 
 ## 5. Technical Architecture
 
-Systems workflow for Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors: hazard-zone camera synchronization → occlusion-aware temporal fusion on the edge → PPE and proximity violation scoring → supervisor escalation through plant dashboards → shift-long stability monitoring → OSHA-auditable containment actions when rare violations propagate. Binding constraints: sub-200ms edge latency; cross-camera synchronization; OSHA escalation workflows.
+### Operational lifecycle The program on Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors is engineered as a closed operational system—not an offline ML pipeline. The coordination spine follows: cross-camera synchronization across hazard zones → worker-state coordination on the factory floor → hazard-zone propagation analysis with occlusion-aware fusion → edge inference stabilization under sub-200ms budgets → supervisor escalation routing through plant dashboards → safety-confidence recalibration across shifts → deployment-resilient monitoring coordination. ### Infrastructure and deployment topology - edge camera synchronization on VLAN-isolated video ingest - factory-floor coordination buses for timestamp alignment - low-latency hazard routing to supervisor dashboards - industrial control integration for line-stop hooks - edge/cloud ATC-facing ATC-facing model registry with per-line calibration packs - distributed failover when GPUs throttle ### Failure recovery and degraded-mode operation - supervisor override coordination when false-alarm budgets spike - degraded edge monitoring during network degradation - emergency hazard escalation when cross-camera evidence desynchronizes ### Adaptive feedback loops - occlusion bursts trigger temporal fusion recalibration - alert-rate feedback adjusts supervisor routing thresholds - shift-long stability monitors re-weight hazard confidence These loops prevent one-pass inference: operational conditions continuously reshape synchronization, confidence, and routing decisions. ### Human-in-the-loop coordination - supervisor escalation workflows embedded in the alert path - safety intervention coordination before automated line stops - hazard-review synchronization across overlapping cameras ### Operational capabilities (not model inventory) - hazard-confidence calibration - multi-camera temporal fusion - PPE and proximity violation coordination - edge-stable hazard escalation ### Embedded runtime validation Continuous false-alarm budgeting and latency percentiles are monitored on the edge; drift in lighting or worker density triggers recalibration without waiting for offline retraining cycles. ### Stress-integrated operation cross-camera desynchronization, hazard-zone overload, and edge inference degradation are injected during live shifts to validate escalation timing. ### Binding operational constraints sub-200ms edge latency; cross-camera synchronization; OSHA escalation workflows ### Site-specific infrastructure assumptions multi-airport traffic synchronization fabric, ATC coordination and controller decision loops.
 
 
 ## 6. Benchmark Governance
@@ -68,3 +68,28 @@ Deployment readiness hinges on edge stability across heterogeneous lines rather 
 Scientific maturity is adequate for applied safety venues if rare violations and cross-camera stress are central evaluation axes. Scalability across plants depends on calibration discipline; publication potential is favorable with shift-long false-alarm reporting.
 
 Engineering readiness remains conditional until edge failover and network degradation scenarios are exercised at production alert rates.
+
+
+## 12. Novelty and Originality Analysis
+
+Originality lies in floor-coordinated hazard escalation—cross-camera synchronization, edge latency, and supervisor trust—not another standalone vision detector. The contribution integrates occlusion-aware vision, multi-camera temporal fusion, and uncertainty-calibrated hazard escalation for factory-floor safety. Deployment novelty is edge-stable inference under sub-200ms budgets and shift-long reliability. Robustness contribution focuses on rare PPE violations, cross-camera desynchronization, and operational false-alarm control. Methodological clusters in corpus: Real Time PPE Compliance Monitoring, Hazard Aware Worker Safety Analytics, Factory Floor Vision and Risk Detection. Distinct from prior art: Evidence floor remains limited for Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors..
+
+
+## 13. Feasibility and Resource Analysis
+
+Feasibility depends on edge GPU headroom per line and VLAN-isolated camera sync. Pilot plants can validate within one shift cycle if supervisor dashboards are co-deployed. Compute: line-edge GPUs with central registry; staffing: safety engineering and OT networking; timeline: site calibration packs before multi-line expansion. Operational constraints: sub-200ms edge latency; cross-camera synchronization; OSHA escalation workflows. Infrastructure assumptions: multi-airport traffic synchronization fabric, ATC coordination and controller decision loops. Evidence base: 9 ranked literature anchors inform scope and risk.
+
+
+## 14. Cross-Domain and Interdisciplinary Impact
+
+Industrial Safety Intelligence: Edge vision synchronization parallels airport-edge preprocessing and hospital GPU screening clusters. Supervisor escalation patterns resemble SOC analyst routing under alert saturation. Modalities in scope: Industrial Visual Or Sensor Streams, Industrial Operations, Ppe Compliance, Industrial Defect Detection.
+
+
+## 15. Confidence and Uncertainty Assessment
+
+Confidence ties to hazard escalation timing and false-alarm budgets. Occlusion and lighting shift widen uncertainty bands; edge overload can collapse calibration without obvious accuracy loss. Known robustness limits: Experimental rigor is weak in: Digital Twin and Computer Vision Combination for Manufacturing and.... Monitoring strategy: continuous runtime calibration, drift detection on synchronization buses, and operator escalation when confidence bands breach policy thresholds.
+
+
+## 16. Future Research and Evolution Pathways
+
+Evolution pathways for Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors: - Shift-long multi-site studies with explicit supervisor false-alarm budgets. - Cross-factory calibration transfer without full retraining. - Joint OT/IT resilience tests under camera and network degradation. Benchmark evolution: Temporal or document leakage across splits; Weak OOD / rare-regime coverage.

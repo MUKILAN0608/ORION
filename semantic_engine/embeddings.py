@@ -39,17 +39,22 @@ def _load_model(cfg: QIPSRConfig) -> None:
         return
     _load_attempted = True
     try:
-        from sentence_transformers import SentenceTransformer  # type: ignore
+        from semantic_engine.embedding_backend import (
+            load_embedding_model,
+            resolve_embedding_model_name,
+            should_use_power_embeddings,
+        )
 
-        _model = SentenceTransformer(cfg.embedding_model)
-        try:
-            _model.max_seq_length = min(getattr(_model, "max_seq_length", 256), 256)
-        except Exception:
-            pass
-        logger.info("Loaded embedding model %s", cfg.embedding_model)
+        use_power = should_use_power_embeddings()
+        model_name = resolve_embedding_model_name(power=use_power)
+        _model = load_embedding_model(model_name, power=use_power)
+        if _model is not None:
+            logger.info("Loaded embedding model %s (power=%s)", model_name, use_power)
+            return
+        _model_error = "embedding backend returned no model"
     except Exception as exc:
         _model_error = str(exc)
-        logger.warning("sentence-transformers unavailable: %s", exc)
+        logger.warning("embedding backend unavailable: %s", exc)
 
 
 def _normalize_rows(vecs: np.ndarray) -> np.ndarray:
@@ -59,10 +64,21 @@ def _normalize_rows(vecs: np.ndarray) -> np.ndarray:
 
 
 def resolve_embedding_dim(cfg: Optional[QIPSRConfig] = None) -> int:
-    """Model-native dimension (avoids cfg.embedding_dim vs MiniLM mismatch)."""
+    """Model-native dimension (avoids cfg.embedding_dim vs model mismatch)."""
     cfg = cfg or get_config()
     if cfg.ultra_fast and cfg.hash_embeddings_only and not cfg.power_mode:
         return cfg.embedding_dim
+    try:
+        from semantic_engine.embedding_backend import (
+            embedding_dimension,
+            resolve_embedding_model_name,
+            should_use_power_embeddings,
+        )
+
+        use_power = should_use_power_embeddings()
+        return embedding_dimension(resolve_embedding_model_name(power=use_power), power=use_power)
+    except Exception:
+        pass
     _load_model(cfg)
     if _model is not None:
         try:
@@ -130,29 +146,48 @@ def embed_texts_batched(texts: List[str], cfg: Optional[QIPSRConfig] = None) -> 
         miss_texts = clean
 
     if miss_texts:
-        if cfg.ultra_fast or cfg.hash_embeddings_only:
+        from semantic_engine.embedding_backend import should_use_power_embeddings
+
+        if (cfg.ultra_fast or cfg.hash_embeddings_only) and not should_use_power_embeddings():
             dim = resolve_embedding_dim(cfg)
             fresh = np.stack([_fallback_embed(t, dim) for t in miss_texts], axis=0)
         else:
-            _load_model(cfg)
-            if _model is not None:
-                bs = max(1, cfg.embed_batch_size)
-                chunks: List[np.ndarray] = []
-                for start in range(0, len(miss_texts), bs):
-                    batch = miss_texts[start : start + bs]
-                    enc = _model.encode(
-                        batch,
-                        convert_to_numpy=True,
-                        show_progress_bar=False,
-                        normalize_embeddings=True,
-                        batch_size=min(bs, len(batch)),
-                    )
-                    chunks.append(np.asarray(enc, dtype=np.float32))
-                dim = resolve_embedding_dim(cfg)
-                fresh = np.vstack(chunks) if chunks else np.zeros((0, dim), dtype=np.float32)
-            else:
-                dim = resolve_embedding_dim(cfg)
-                fresh = np.stack([_fallback_embed(t, dim) for t in miss_texts], axis=0)
+            try:
+                from semantic_engine.embedding_backend import (
+                    encode_texts,
+                    resolve_embedding_model_name,
+                    should_use_power_embeddings,
+                )
+
+                use_power = should_use_power_embeddings()
+                mode = "query" if len(miss_texts) == 1 and len(clean) == 1 else "passage"
+                fresh = encode_texts(
+                    miss_texts,
+                    model_name=resolve_embedding_model_name(power=use_power),
+                    power=use_power,
+                    mode=mode,
+                    batch_size=max(1, cfg.embed_batch_size),
+                )
+            except Exception:
+                _load_model(cfg)
+                if _model is not None:
+                    bs = max(1, cfg.embed_batch_size)
+                    chunks: List[np.ndarray] = []
+                    for start in range(0, len(miss_texts), bs):
+                        batch = miss_texts[start : start + bs]
+                        enc = _model.encode(
+                            batch,
+                            convert_to_numpy=True,
+                            show_progress_bar=False,
+                            normalize_embeddings=True,
+                            batch_size=min(bs, len(batch)),
+                        )
+                        chunks.append(np.asarray(enc, dtype=np.float32))
+                    dim = resolve_embedding_dim(cfg)
+                    fresh = np.vstack(chunks) if chunks else np.zeros((0, dim), dtype=np.float32)
+                else:
+                    dim = resolve_embedding_dim(cfg)
+                    fresh = np.stack([_fallback_embed(t, dim) for t in miss_texts], axis=0)
 
         fresh = _validate_embedding_matrix(fresh, cfg)
         for j, i in enumerate(miss_idx):
@@ -186,6 +221,36 @@ def preload_embedding_model(cfg: Optional[QIPSRConfig] = None) -> bool:
             pass
     _last_resolved_dim = dim
     return _model is not None
+
+
+def query_passage_similarity(
+    query: str,
+    passages: List[str],
+    cfg: Optional[QIPSRConfig] = None,
+) -> np.ndarray:
+    """Asymmetric bi-encoder similarity (BGE/E5 query vs passage), not MLM."""
+    cfg = cfg or get_config()
+    if not passages:
+        return np.array([], dtype=np.float32)
+    try:
+        from semantic_engine.embedding_backend import (
+            encode_query_passage_pair,
+            resolve_embedding_model_name,
+            should_use_power_embeddings,
+        )
+
+        use_power = should_use_power_embeddings(force_power=True)
+        q_vec, p_mat = encode_query_passage_pair(
+            query,
+            passages,
+            model_name=resolve_embedding_model_name(power=use_power),
+            power=use_power,
+            batch_size=max(1, cfg.embed_batch_size),
+        )
+        return batch_cosine_similarity(p_mat, q_vec)
+    except Exception:
+        vecs = embed_texts_batched([query] + passages, cfg)
+        return batch_cosine_similarity(vecs[1:], vecs[0])
 
 
 def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:

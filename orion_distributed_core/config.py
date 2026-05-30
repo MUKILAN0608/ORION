@@ -29,11 +29,12 @@ class DistributedConfig:
     mcp_protocol_version: str = "2024-11-05"
     dlq_suffix: str = ".dlq"
     max_retries: int = 3
-    kafka_session_timeout_ms: int = 45000
-    kafka_heartbeat_interval_ms: int = 12000
-    kafka_max_poll_interval_ms: int = 900000
-    kafka_request_timeout_ms: int = 120000
+    kafka_session_timeout_ms: int = 300000
+    kafka_heartbeat_interval_ms: int = 100000
+    kafka_max_poll_interval_ms: int = 7200000
+    kafka_request_timeout_ms: int = 310000
     kafka_auto_commit_interval_ms: int = 15000
+    kafka_pause_during_vnext: bool = True
     kafka_consume_topics: List[str] = field(default_factory=list)
     topics: List[str] = field(default_factory=list)
     # Swarm intelligence
@@ -72,11 +73,12 @@ class DistributedConfig:
             enable_mcp_server=_env_bool("ORION_MCP_SERVER_ENABLED", "true"),
             mcp_server_name=os.getenv("ORION_MCP_SERVER_NAME", "orion-scientific-mcp"),
             max_retries=int(os.getenv("ORION_KAFKA_MAX_RETRIES", "3")),
-            kafka_session_timeout_ms=int(os.getenv("ORION_KAFKA_SESSION_TIMEOUT_MS", "45000")),
-            kafka_heartbeat_interval_ms=int(os.getenv("ORION_KAFKA_HEARTBEAT_INTERVAL_MS", "12000")),
-            kafka_max_poll_interval_ms=int(os.getenv("ORION_KAFKA_MAX_POLL_INTERVAL_MS", "900000")),
-            kafka_request_timeout_ms=int(os.getenv("ORION_KAFKA_REQUEST_TIMEOUT_MS", "120000")),
+            kafka_session_timeout_ms=int(os.getenv("ORION_KAFKA_SESSION_TIMEOUT_MS", "300000")),
+            kafka_heartbeat_interval_ms=int(os.getenv("ORION_KAFKA_HEARTBEAT_INTERVAL_MS", "100000")),
+            kafka_max_poll_interval_ms=int(os.getenv("ORION_KAFKA_MAX_POLL_INTERVAL_MS", "7200000")),
+            kafka_request_timeout_ms=int(os.getenv("ORION_KAFKA_REQUEST_TIMEOUT_MS", "310000")),
             kafka_auto_commit_interval_ms=int(os.getenv("ORION_KAFKA_AUTO_COMMIT_INTERVAL_MS", "15000")),
+            kafka_pause_during_vnext=_env_bool("ORION_KAFKA_PAUSE_DURING_VNEXT", "true"),
             kafka_consume_topics=consume_topics,
             topics=topics,
             swarm_enabled=_env_bool("ORION_SWARM_ENABLED", "true"),

@@ -71,6 +71,17 @@ async def execute_vnext_run(body: VNextRunRequest) -> VNextRunResponse:
 
     started = time.perf_counter()
     run_timeout = float(os.getenv("ORION_VNEXT_RUN_TIMEOUT_SEC", "3600"))
+    kafka_bus = None
+    try:
+        from orion_distributed_core.config import get_config
+        from orion_distributed_core.kafka.orchestration.event_bus import SemanticEventBus
+
+        cfg = get_config()
+        if cfg.kafka_use_kafka and cfg.kafka_pause_during_vnext:
+            kafka_bus = SemanticEventBus.get()
+            await kafka_bus.pause_kafka_consumers()
+    except Exception as pause_exc:
+        log.debug("kafka consumer pause skipped: %s", pause_exc)
     try:
         from config.pipeline_performance import pipeline_fast_mode, pipeline_power_execution
         from orion_stage_logging import detailed_stage_logs_enabled
@@ -140,3 +151,9 @@ async def execute_vnext_run(body: VNextRunRequest) -> VNextRunResponse:
         # Return degraded success so the UI can still render output instead of a hard failure.
         safe = _sanitize_result(topic, _degraded_result(topic, str(exc)))
         return VNextRunResponse(status="ok", result=safe, elapsed_seconds=elapsed)
+    finally:
+        if kafka_bus is not None:
+            try:
+                await kafka_bus.resume_kafka_consumers()
+            except Exception as resume_exc:
+                log.warning("kafka consumer resume failed: %s", resume_exc)

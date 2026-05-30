@@ -265,6 +265,17 @@ def attach_immutable_execution_graph(
     out["ontology_graph_valid"] = not violations
     if violations:
         out["ontology_graph_violations"] = violations
+    try:
+        from config.orion_x_domain_intelligence import resolve_domain_intelligence
+
+        intelligence = resolve_domain_intelligence(topic, ontology_lock=out)
+        out["domain_intelligence"] = intelligence
+        out["registry_key"] = intelligence.get("canonical_family") or out.get("registry_key")
+        out["specialized_agent"] = intelligence.get("specialized_agent")
+        out["immutability_profile"] = intelligence.get("immutability_profile")
+        graph["scientific_domain_lock"] = intelligence.get("canonical_family")
+    except Exception:
+        pass
     return out
 
 

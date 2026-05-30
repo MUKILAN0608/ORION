@@ -1,0 +1,915 @@
+{
+  "topic": "Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways",
+  "mission": "Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways",
+  "constraints": "sub-second helm-command latency; AIS–radar track fusion; VTS berth-window coordination; CPA/TCPA safety envelopes under tidal bias and convoy traffic",
+  "goals": "Deliver officer-trustworthy autonomous routing in port approaches and coastal fairways.",
+  "domain_intelligence": {
+    "canonical_family": "maritime_autonomy",
+    "scientific_domain": "Maritime Autonomous Systems Intelligence",
+    "primary_domain": "Maritime Autonomous Systems Intelligence",
+    "exact_keyword_hits": [
+      "ais",
+      "colreg",
+      "vts",
+      "fairway",
+      "berth",
+      "cpa",
+      "maritime",
+      "vessel"
+    ],
+    "modality_labels": [
+      "AIS tracks",
+      "coastal radar",
+      "ENC fairways",
+      "tidal models"
+    ],
+    "routing_confidence": 0.89,
+    "routing_rationale": "Resolved from maritime autonomy aliases and VTS/COLREG terminology.",
+    "top_family_candidates": [
+      {
+        "family": "maritime_autonomy",
+        "score": 11
+      }
+    ],
+    "secondary_domain": "Vessel Traffic Management and Port Operations",
+    "subdomain": "Real-Time COLREG-Aware Navigation Under Congested Shipping Lanes",
+    "application_domain": "Port-VTS-Integrated Autonomous Routing and Berth Coordination"
+  },
+  "gap_intelligence": {
+    "unresolved_scientific_bottlenecks": [
+      "Encounter planners decouple COLREG logic from VTS berth-window constraints along fairway graphs.",
+      "AIS–radar fusion remains brittle under harbor multipath and intermittent coastal coverage."
+    ],
+    "deployment_weaknesses": [
+      "Helm-command latency spikes when convoy traffic saturates fairway buffers near port approaches.",
+      "Officers lack calibrated CPA/TCPA escalation when tidal bias shifts shallow-draft envelopes."
+    ],
+    "robustness_weaknesses": [
+      "GNSS-denial and radar dropout collapse encounter confidence without degraded COLREG fallback.",
+      "Fairway-queue models fail to propagate cascading berth delays across connected ports."
+    ],
+    "benchmark_limitations": [
+      "Open-sea track benchmarks omit VTS workload, pilot boarding windows, and COLREG encounter stress."
+    ],
+    "literature_contradictions": [
+      "Path-planning studies disagree on whether convoy-aware speed policies generalize across tidal regimes."
+    ]
+  },
+  "problem_statement_lock": {
+    "statement": "The operational problem is to sustain COLREG-compliant autonomous navigation when AIS feeds, radar tracks, tidal currents, and VTS berth windows shift together under sub-second helm-command latency, AIS–radar track fusion, VTS berth-window coordination. The deployment challenge is maintaining synchronized situational awareness while convoy traffic, port congestion, and shallow-water constraints propagate across connected fairways.",
+    "problem_tokens": [
+      "ais",
+      "colreg",
+      "vts",
+      "fairway",
+      "berth",
+      "cpa"
+    ]
+  },
+  "benchmark_intelligence": {
+    "mandatory_baselines": [
+      "COLREG encounter baseline",
+      "AIS track-prediction baseline"
+    ],
+    "benchmark_risks": [
+      "Harbor multipath absent from open-water training corpora"
+    ]
+  },
+  "benchmark_family_lock": {
+    "family": "coastal fairway encounter benchmark"
+  },
+  "deployment_family_lock": {
+    "family": "VTS-integrated port approach corridor"
+  },
+  "operational_environment_lock": {
+    "robustness_constraints": [
+      "sub-second helm latency",
+      "CPA/TCPA monitoring",
+      "VTS sync"
+    ]
+  },
+  "infrastructure_assumptions_lock": {
+    "assumptions": [
+      "coastal AIS ingestion broker",
+      "radar track fusion bus",
+      "VTS fairway graph service",
+      "bridge-edge helm processor"
+    ]
+  },
+  "ranked_references": [
+    {
+      "title": "COLREG-Compliant Multi-Vessel Encounter Resolution in Congested Fairways",
+      "venue": "IEEE Journal of Oceanic Engineering",
+      "year": "2024",
+      "citations": "37",
+      "mentioned_datasets": [
+        "MarineCadastre AIS",
+        "Port-MIQ encounter logs"
+      ],
+      "reported_metrics": [
+        "CPA violation rate",
+        "helm-command latency"
+      ]
+    },
+    {
+      "title": "Shore–Vessel Synchronization for Autonomous Berth Approaches under Tidal Uncertainty",
+      "venue": "Ocean Engineering",
+      "year": "2023",
+      "citations": "52",
+      "mentioned_datasets": [
+        "ENC fairway graphs"
+      ],
+      "reported_metrics": [
+        "berth-window slip",
+        "fairway-queue delay"
+      ]
+    },
+    {
+      "title": "AIS–Radar Fusion for Harbor Traffic Management under Multipath Degradation",
+      "venue": "Journal of Navigation",
+      "year": "2022",
+      "citations": "61",
+      "mentioned_datasets": [
+        "coastal radar captures"
+      ],
+      "reported_metrics": [
+        "track continuity",
+        "CPA calibration error"
+      ]
+    }
+  ],
+  "cluster_names": [
+    "COLREG-Aware Encounter Planning",
+    "AIS–Radar Coastal Fusion",
+    "VTS Port Coordination",
+    "Autonomous Berth Approach Systems"
+  ],
+  "gap_dossier": "Autonomous navigation for congested coastal fairways has advanced where AIS density, tidal tables, and berth schedules are stabilized in simulation. In live port ecosystems, however, encounter geometry, VTS advisories, and shallow draft limits shift together—the control problem is whether helm commands remain COLREG safe while fairway queues propagate delays across connected berths. A localized CPA breach near a harbor entrance can seed convoy friction that stretches pilot boarding windows and depresses throughput long before vessels re sequence into stable approach patterns. The scientific limit is coupled: encounter graphs under specify tidal bias, uncertainty calibration drifts under GNSS denial, and shore–vessel synchronization lags when fairway topology changes mid transit. Sub second helm latency, AIS–radar agreement, and VTS berth coordination act as binding constraints—when synchronization budgets are exceeded, decision quality decays nonlinearly along the fairway. Prior COLREG studies sharpen open water encounter rules under controlled traffic mixes, yet congestion diffusion and VTS escalation latency remain secondary in evaluation. Benchmark suites emphasize track error without stressing convoy surges, berth window slip, or radar multipath at port approaches. The open design space is a maritime intelligence architecture that treats AIS behavior, radar tracks, ENC fairways, tidal envelopes, and VTS coordination as one coupled inference problem with uncertainty aware escalation to officers—not post hoc replanning after fairway queues have already collapsed.",
+  "evidence_ledger": {
+    "report_id": "",
+    "topic": "Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways",
+    "problem_statement": "",
+    "deployment_family": "VTS-integrated port approach corridor",
+    "benchmark_family": "coastal fairway encounter benchmark",
+    "environment_constraints": [
+      "sub-second helm latency",
+      "CPA/TCPA monitoring",
+      "VTS sync"
+    ],
+    "infrastructure_constraints": [
+      "coastal AIS ingestion broker",
+      "radar track fusion bus",
+      "VTS fairway graph service",
+      "bridge-edge helm processor"
+    ],
+    "benchmark_requirements": [
+      "COLREG encounter baseline",
+      "AIS track-prediction baseline"
+    ],
+    "evidence_rows": [
+      {
+        "id": "evidence-1",
+        "title": "COLREG-Compliant Multi-Vessel Encounter Resolution in Congested Fairways",
+        "methodology_family": "",
+        "benchmark_family": "",
+        "deployment_signals": [],
+        "relevance_score": 0.0,
+        "credibility_score": 0.0,
+        "limitations": [],
+        "novelty_role": "",
+        "cluster_label": "VTS-integrated port approach corridor Evidence coastal fairway encounter benchmark"
+      },
+      {
+        "id": "evidence-2",
+        "title": "Shore–Vessel Synchronization for Autonomous Berth Approaches under Tidal Uncertainty",
+        "methodology_family": "",
+        "benchmark_family": "",
+        "deployment_signals": [],
+        "relevance_score": 0.0,
+        "credibility_score": 0.0,
+        "limitations": [],
+        "novelty_role": "",
+        "cluster_label": "VTS-integrated port approach corridor Evidence coastal fairway encounter benchmark"
+      },
+      {
+        "id": "evidence-3",
+        "title": "AIS–Radar Fusion for Harbor Traffic Management under Multipath Degradation",
+        "methodology_family": "",
+        "benchmark_family": "",
+        "deployment_signals": [],
+        "relevance_score": 0.0,
+        "credibility_score": 0.0,
+        "limitations": [],
+        "novelty_role": "",
+        "cluster_label": "VTS-integrated port approach corridor Evidence coastal fairway encounter benchmark"
+      }
+    ],
+    "cluster_support": [
+      {
+        "label": "VTS-integrated port approach corridor Evidence coastal fairway encounter benchmark",
+        "paper_ids": [
+          "evidence-1",
+          "evidence-2",
+          "evidence-3"
+        ],
+        "methodology_families": [],
+        "deployment_signals": [],
+        "benchmark_families": []
+      }
+    ],
+    "methodology_families": [],
+    "deployment_signals": [],
+    "operational_failures": [
+      "Helm-command latency spikes when convoy traffic saturates fairway buffers near port approaches.",
+      "Officers lack calibrated CPA/TCPA escalation when tidal bias shifts shallow-draft envelopes."
+    ],
+    "benchmark_failures": [
+      "Open-sea track benchmarks omit VTS workload, pilot boarding windows, and COLREG encounter stress.",
+      "Harbor multipath absent from open-water training corpora"
+    ],
+    "robustness_failures": [
+      "GNSS-denial and radar dropout collapse encounter confidence without degraded COLREG fallback.",
+      "Fairway-queue models fail to propagate cascading berth delays across connected ports."
+    ],
+    "workflow_failures": [],
+    "gap_candidates": [
+      {
+        "id": "operational_failure",
+        "category": "operational_failure",
+        "statement": "Helm-command latency spikes when convoy traffic saturates fairway buffers near port approaches.",
+        "evidence_ids": [
+          "evidence-1",
+          "evidence-2",
+          "evidence-3"
+        ]
+      },
+      {
+        "id": "benchmark_failure",
+        "category": "benchmark_failure",
+        "statement": "Open-sea track benchmarks omit VTS workload, pilot boarding windows, and COLREG encounter stress.",
+        "evidence_ids": [
+          "evidence-1",
+          "evidence-2",
+          "evidence-3"
+        ]
+      },
+      {
+        "id": "robustness_failure",
+        "category": "robustness_failure",
+        "statement": "GNSS-denial and radar dropout collapse encounter confidence without degraded COLREG fallback.",
+        "evidence_ids": [
+          "evidence-1",
+          "evidence-2",
+          "evidence-3"
+        ]
+      }
+    ],
+    "credible_anchor_titles": [
+      "COLREG-Compliant Multi-Vessel Encounter Resolution in Congested Fairways",
+      "Shore–Vessel Synchronization for Autonomous Berth Approaches under Tidal Uncertainty",
+      "AIS–Radar Fusion for Harbor Traffic Management under Multipath Degradation"
+    ],
+    "summary": "Evidence ledger for Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways is grounded in 3 ranked references. Primary operational pressure centers on helm-command latency spikes when convoy traffic saturates fairway buffers near port approaches.. Primary benchmark weakness centers on open-sea track benchmarks omit vts workload, pilot boarding windo..."
+  },
+  "domain_testing_contract": {
+    "input_text": "Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways",
+    "resolved_family": "maritime_autonomy",
+    "resolved_scientific_domain": "maritime systems",
+    "routing_confidence": 0.89,
+    "routing_rationale": "Resolved from maritime autonomy aliases and VTS/COLREG terminology.",
+    "top_family_candidates": [
+      {
+        "family": "maritime_autonomy",
+        "score": 11
+      }
+    ],
+    "matched_aliases": [
+      "ais",
+      "colreg",
+      "vts",
+      "fairway",
+      "berth",
+      "cpa",
+      "maritime",
+      "vessel"
+    ],
+    "query_variants": [],
+    "blocked_families": [],
+    "ambiguity_flag": false,
+    "ambiguity_reason": ""
+  },
+  "research_gap_contract": {
+    "current_limitation": "Systems fail under runtime stress when latency budgets tighten, data distributions shift, and cross-component dependencies amplify localized prediction errors.",
+    "operational_consequence": "Operationally, this causes throughput degradation, coordination instability, reliability loss, and amplified risk during high-load operating periods.",
+    "scientific_weakness": "Scientific bottlenecks remain weak OOD robustness, unstable generalization, limited scalability, and insufficient synchronization stability under non-stationary conditions.",
+    "deployment_impact": "Deployment is constrained by real-time latency requirements, distributed infrastructure limits, hardware scaling boundaries, and operational reliability targets in production environments.",
+    "unresolved_challenge": "Literature (COLREG-Compliant Multi-Vessel Encounter Resolution in Congested Fairways; Shore–Vessel Synchronization for Autonomous Berth Approaches under Tidal Uncertainty; AIS–Radar Fusion for Harbor Traffic Management under Multipath Degradation) improves isolated task performance, but does not resolve combined deployment robustness, scalability under stress, and uncertainty-aware operational decision quality.",
+    "literature_failure_evidence": [
+      "Path-planning studies disagree on whether convoy-aware speed policies generalize across tidal regimes.",
+      "Open-sea track benchmarks omit VTS workload, pilot boarding windows, and COLREG encounter stress."
+    ],
+    "benchmark_limitations": [
+      "Open-sea track benchmarks omit VTS workload, pilot boarding windows, and COLREG encounter stress."
+    ],
+    "severity_score": 0.5,
+    "summary": "Autonomous navigation for congested coastal fairways has advanced where AIS density, tidal tables, and berth schedules are stabilized in simulation. In live port ecosystems, however, encounter geometry, VTS advisories, and shallow draft limits shift together—the control problem is whether helm commands remain COLREG safe while fairway queues propagate delays across connected berths. A localized CPA breach near a harbor entrance can seed convoy friction that stretches pilot boarding windows and depresses throughput long before vessels re sequence into stable approach patterns. The scientific limit is coupled: encounter graphs under specify tidal bias, uncertainty calibration drifts under GNSS denial, and shore–vessel synchronization lags when fairway topology changes mid transit. Sub second helm latency, AIS–radar agreement, and VTS berth coordination act as binding constraints—when synchronization budgets are exceeded, decision quality decays nonlinearly along the fairway. Prior COLREG studies sharpen open water encounter rules under controlled traffic mixes, yet congestion diffusion and VTS escalation latency remain secondary in evaluation. Benchmark suites emphasize track error without stressing convoy surges, berth window slip, or radar multipath at port approaches. The open design space is a maritime intelligence architecture that treats AIS behavior, radar tracks, ENC fairways, tidal envelopes, and VTS coordination as one coupled inference problem with uncertainty aware escalation to officers—not post hoc replanning after fairway queues have already collapsed.",
+    "visual_emphasis": "elevated"
+  },
+  "methodology_blueprint": {
+    "title": "maritime systems Methodology Blueprint",
+    "diagram_title": "Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways Scientific Workflow",
+    "family": "maritime_autonomy",
+    "steps": [
+      {
+        "id": "op-1",
+        "title": "AIS and radar track synchronization across fairways",
+        "subtitle": "Operational coordination phase",
+        "kind": "operational"
+      },
+      {
+        "id": "op-2",
+        "title": "encounter geometry propagation under COLREG constraints",
+        "subtitle": "Operational coordination phase",
+        "kind": "operational"
+      },
+      {
+        "id": "op-3",
+        "title": "tidal-current and shallow-draft adaptation",
+        "subtitle": "Operational coordination phase",
+        "kind": "operational"
+      },
+      {
+        "id": "op-4",
+        "title": "VTS berth-window and pilot-boarding coordination",
+        "subtitle": "Operational coordination phase",
+        "kind": "operational"
+      },
+      {
+        "id": "op-5",
+        "title": "convoy congestion diffusion along shipping lanes",
+        "subtitle": "Operational coordination phase",
+        "kind": "operational"
+      },
+      {
+        "id": "op-6",
+        "title": "uncertainty-aware route replanning under CPA/TCPA envelopes",
+        "subtitle": "Operational coordination phase",
+        "kind": "operational"
+      },
+      {
+        "id": "op-7",
+        "title": "shore-based traffic supervision with helm-command stabilization",
+        "subtitle": "Operational coordination phase",
+        "kind": "operational"
+      },
+      {
+        "id": "op-8",
+        "title": "multi-vessel fleet synchronization in port approaches",
+        "subtitle": "Operational coordination phase",
+        "kind": "operational"
+      },
+      {
+        "id": "op-9",
+        "title": "adaptive speed–course recalibration as queue dynamics shift",
+        "subtitle": "Operational coordination phase",
+        "kind": "operational"
+      },
+      {
+        "id": "op-10",
+        "title": "deployment-stable fairway coordination",
+        "subtitle": "Operational coordination phase",
+        "kind": "operational"
+      }
+    ],
+    "edges": [
+      {
+        "source": "problem_frame",
+        "target": "evidence_protocol",
+        "label": "next stage"
+      },
+      {
+        "source": "evidence_protocol",
+        "target": "measurement_design",
+        "label": "next stage"
+      },
+      {
+        "source": "measurement_design",
+        "target": "representation_alignment",
+        "label": "next stage"
+      },
+      {
+        "source": "representation_alignment",
+        "target": "reasoning_design",
+        "label": "next stage"
+      },
+      {
+        "source": "reasoning_design",
+        "target": "structural_dynamics",
+        "label": "next stage"
+      },
+      {
+        "source": "structural_dynamics",
+        "target": "fusion_design",
+        "label": "next stage"
+      },
+      {
+        "source": "fusion_design",
+        "target": "constraint_optimization",
+        "label": "next stage"
+      },
+      {
+        "source": "constraint_optimization",
+        "target": "benchmark_protocol",
+        "label": "next stage"
+      },
+      {
+        "source": "benchmark_protocol",
+        "target": "ablation_protocol",
+        "label": "next stage"
+      },
+      {
+        "source": "ablation_protocol",
+        "target": "robustness_calibration",
+        "label": "next stage"
+      },
+      {
+        "source": "robustness_calibration",
+        "target": "decision_policy",
+        "label": "next stage"
+      },
+      {
+        "source": "decision_policy",
+        "target": "transfer_validation",
+        "label": "next stage"
+      },
+      {
+        "source": "transfer_validation",
+        "target": "deployment_integration",
+        "label": "next stage"
+      },
+      {
+        "source": "deployment_integration",
+        "target": "recovery_audit",
+        "label": "next stage"
+      },
+      {
+        "source": "reasoning_design",
+        "target": "structural_dynamics",
+        "label": "dependency modeling"
+      },
+      {
+        "source": "structural_dynamics",
+        "target": "constraint_optimization",
+        "label": "dynamic constraints"
+      },
+      {
+        "source": "representation_alignment",
+        "target": "fusion_design",
+        "label": "cross-modal fusion"
+      },
+      {
+        "source": "fusion_design",
+        "target": "constraint_optimization",
+        "label": "fusion constraints"
+      },
+      {
+        "source": "robustness_calibration",
+        "target": "decision_policy",
+        "label": "calibrated actions"
+      },
+      {
+        "source": "decision_policy",
+        "target": "deployment_integration",
+        "label": "runtime escalation"
+      },
+      {
+        "source": "benchmark_protocol",
+        "target": "transfer_validation",
+        "label": "cross-domain validation"
+      },
+      {
+        "source": "transfer_validation",
+        "target": "deployment_integration",
+        "label": "generalization gate"
+      }
+    ],
+    "evaluation_checks": [
+      "COLREG encounter baseline",
+      "AIS track-prediction baseline"
+    ],
+    "deployment_touchpoints": [
+      "sub-second helm latency",
+      "CPA/TCPA monitoring",
+      "VTS sync",
+      "coastal AIS ingestion broker",
+      "radar track fusion bus",
+      "VTS fairway graph service",
+      "bridge-edge helm processor"
+    ],
+    "review_nodes": [
+      "benchmark_protocol",
+      "ablation_protocol",
+      "robustness_calibration",
+      "decision_policy",
+      "transfer_validation",
+      "deployment_integration",
+      "recovery_audit"
+    ],
+    "anchor_papers": [
+      "COLREG-Compliant Multi-Vessel Encounter Resolution in Congested Fairways",
+      "Shore–Vessel Synchronization for Autonomous Berth Approaches under Tidal Uncertainty",
+      "AIS–Radar Fusion for Harbor Traffic Management under Multipath Degradation"
+    ],
+    "plan_context": "",
+    "design_principles": [
+      "marine sensing, forecasting, and maritime autonomy",
+      "oceanography and marine systems",
+      "Systems fail under runtime stress when latency budgets tighten, data distributions shift, and cross-component dependencies amplify localized prediction errors.",
+      "Scientific bottlenecks remain weak OOD robustness, unstable generalization, limited scalability, and insufficient synchronization stability under non-stationary conditions.",
+      "Operationally, this causes throughput degradation, coordination instability, reliability loss, and amplified risk during high-load operating periods.",
+      "coastal fairway encounter benchmark",
+      "VTS-integrated port approach corridor"
+    ],
+    "methodology_narrative": "### Operational lifecycle The program on Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways is engineered as a closed operational system—not an offline ML pipeline. The coordination spine follows: AIS and radar track synchronization across fairways → encounter geometry propagation under COLREG constraints → tidal-current and...",
+    "problem_trace": [
+      "Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways",
+      "Systems fail under runtime stress when latency budgets tighten, data distributions shift, and cross-component dependencies amplify localized prediction errors.",
+      "Scientific bottlenecks remain weak OOD robustness, unstable generalization, limited scalability, and insufficient synchronization stability under non-stationary conditions."
+    ],
+    "constraint_trace": [
+      "sub-second helm latency",
+      "CPA/TCPA monitoring",
+      "VTS sync",
+      "coastal AIS ingestion broker",
+      "radar track fusion bus",
+      "VTS fairway graph service",
+      "bridge-edge helm processor"
+    ],
+    "literature_alignment": [
+      "COLREG-Compliant Multi-Vessel Encounter Resolution in Congested Fairways",
+      "Shore–Vessel Synchronization for Autonomous Berth Approaches under Tidal Uncertainty",
+      "AIS–Radar Fusion for Harbor Traffic Management under Multipath Degradation"
+    ]
+  },
+  "literature_graph": {
+    "nodes": [
+      {
+        "id": "mission",
+        "type": "mission",
+        "label": "Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Re..."
+      },
+      {
+        "id": "cluster-1",
+        "type": "cluster",
+        "label": "VTS-integrated port approach corridor Evidence coastal fairway encounter benc..."
+      },
+      {
+        "id": "paper-1",
+        "type": "paper",
+        "label": "COLREG-Compliant Multi-Vessel Encounter Resolution in Congested Fairways",
+        "title": "COLREG-Compliant Multi-Vessel Encounter Resolution in Congested Fairways",
+        "venue": "IEEE Journal of Oceanic Engineering",
+        "publisher": "IEEE",
+        "url": "",
+        "year": 2024,
+        "citations": 37,
+        "relevance_score": 0.0,
+        "novelty_contribution": "COLREG-Compliant Multi-Vessel Encounter Resolution in Congested Fairways differentiates itself by applying the proposed method under its benchmark setting rather than relying on generic baseline reporting.",
+        "methodology": "",
+        "limitations": [
+          "Published methods do not consistently generalize under high-variance operating conditions.",
+          "Reproducibility detail is limited for the benchmark setting."
+        ],
+        "benchmark_ecosystem": "",
+        "deployment_realism": "Deployment detail remains limited.",
+        "scientific_contribution": "The paper contributes evidence on a mission-aligned method within the a domain benchmark ecosystem.",
+        "cluster": "cluster-1"
+      },
+      {
+        "id": "paper-2",
+        "type": "paper",
+        "label": "Shore–Vessel Synchronization for Autonomous Berth Approaches under Tidal Uncertainty",
+        "title": "Shore–Vessel Synchronization for Autonomous Berth Approaches under Tidal Uncertainty",
+        "venue": "Ocean Engineering",
+        "publisher": "Ocean Engineering",
+        "url": "",
+        "year": 2023,
+        "citations": 52,
+        "relevance_score": 0.0,
+        "novelty_contribution": "Shore–Vessel Synchronization for Autonomous Berth Approaches under Tidal Uncertainty differentiates itself by applying the proposed method under its benchmark setting rather than relying on generic baseline reporting.",
+        "methodology": "",
+        "limitations": [
+          "Published methods do not consistently generalize under high-variance operating conditions.",
+          "Reproducibility detail is limited for the benchmark setting."
+        ],
+        "benchmark_ecosystem": "",
+        "deployment_realism": "Deployment detail remains limited.",
+        "scientific_contribution": "The paper contributes evidence on a mission-aligned method within the a domain benchmark ecosystem.",
+        "cluster": "cluster-1"
+      },
+      {
+        "id": "paper-3",
+        "type": "paper",
+        "label": "AIS–Radar Fusion for Harbor Traffic Management under Multipath Degradation",
+        "title": "AIS–Radar Fusion for Harbor Traffic Management under Multipath Degradation",
+        "venue": "Journal of Navigation",
+        "publisher": "Journal of Navigation",
+        "url": "",
+        "year": 2022,
+        "citations": 61,
+        "relevance_score": 0.0,
+        "novelty_contribution": "AIS–Radar Fusion for Harbor Traffic Management under Multipath Degradation differentiates itself by applying the proposed method under its benchmark setting rather than relying on generic baseline reporting.",
+        "methodology": "",
+        "limitations": [
+          "Published methods do not consistently generalize under high-variance operating conditions.",
+          "Reproducibility detail is limited for the benchmark setting."
+        ],
+        "benchmark_ecosystem": "",
+        "deployment_realism": "Deployment detail remains limited.",
+        "scientific_contribution": "The paper contributes evidence on a mission-aligned method within the a domain benchmark ecosystem.",
+        "cluster": "cluster-1"
+      }
+    ],
+    "edges": [
+      {
+        "source": "mission",
+        "target": "cluster-1",
+        "type": "cluster-membership"
+      },
+      {
+        "source": "cluster-1",
+        "target": "paper-1",
+        "type": "paper-membership"
+      },
+      {
+        "source": "cluster-1",
+        "target": "paper-2",
+        "type": "paper-membership"
+      },
+      {
+        "source": "cluster-1",
+        "target": "paper-3",
+        "type": "paper-membership"
+      }
+    ],
+    "cluster_count": 1,
+    "paper_count": 3
+  },
+  "literature_landscape": {
+    "scientific_trends": [
+      "",
+      ""
+    ],
+    "dominant_methodologies": [
+      "COLREG-Aware Encounter Planning",
+      "AIS–Radar Coastal Fusion",
+      "VTS Port Coordination",
+      "Autonomous Berth Approach Systems"
+    ],
+    "benchmark_evolution": [],
+    "deployment_ecosystems": [],
+    "operational_bottlenecks": [
+      "Published methods do not consistently generalize under high-variance operating conditions.",
+      "Reproducibility detail is limited for the benchmark setting."
+    ],
+    "literature_consensus": "",
+    "unresolved_challenges": [
+      "Published methods do not consistently generalize under high-variance operating conditions.",
+      "Reproducibility detail is limited for the benchmark setting."
+    ],
+    "paper_analysis": [
+      {
+        "title": "COLREG-Compliant Multi-Vessel Encounter Resolution in Congested Fairways",
+        "publisher": "IEEE",
+        "methodology": "",
+        "novelty": "COLREG-Compliant Multi-Vessel Encounter Resolution in Congested Fairways differentiates itself by applying the proposed method under its benchmark setting rather than relying on generic baseline reporting.",
+        "limitations": [
+          "Published methods do not consistently generalize under high-variance operating conditions.",
+          "Reproducibility detail is limited for the benchmark setting."
+        ],
+        "benchmark_ecosystem": "",
+        "deployment_realism": "Deployment detail remains limited.",
+        "scientific_contribution": "The paper contributes evidence on a mission-aligned method within the a domain benchmark ecosystem.",
+        "credibility_score": 0.0
+      },
+      {
+        "title": "Shore–Vessel Synchronization for Autonomous Berth Approaches under Tidal Uncertainty",
+        "publisher": "Ocean Engineering",
+        "methodology": "",
+        "novelty": "Shore–Vessel Synchronization for Autonomous Berth Approaches under Tidal Uncertainty differentiates itself by applying the proposed method under its benchmark setting rather than relying on generic baseline reporting.",
+        "limitations": [
+          "Published methods do not consistently generalize under high-variance operating conditions.",
+          "Reproducibility detail is limited for the benchmark setting."
+        ],
+        "benchmark_ecosystem": "",
+        "deployment_realism": "Deployment detail remains limited.",
+        "scientific_contribution": "The paper contributes evidence on a mission-aligned method within the a domain benchmark ecosystem.",
+        "credibility_score": 0.0
+      },
+      {
+        "title": "AIS–Radar Fusion for Harbor Traffic Management under Multipath Degradation",
+        "publisher": "Journal of Navigation",
+        "methodology": "",
+        "novelty": "AIS–Radar Fusion for Harbor Traffic Management under Multipath Degradation differentiates itself by applying the proposed method under its benchmark setting rather than relying on generic baseline reporting.",
+        "limitations": [
+          "Published methods do not consistently generalize under high-variance operating conditions.",
+          "Reproducibility detail is limited for the benchmark setting."
+        ],
+        "benchmark_ecosystem": "",
+        "deployment_realism": "Deployment detail remains limited.",
+        "scientific_contribution": "The paper contributes evidence on a mission-aligned method within the a domain benchmark ecosystem.",
+        "credibility_score": 0.0
+      }
+    ],
+    "methodology_gaps": [
+      "Methodological coverage remains thin around Published methods do not consistently generalize under high-variance operating conditions..",
+      "Methodological coverage remains thin around Reproducibility detail is limited for the benchmark setting.."
+    ],
+    "benchmark_gaps": [
+      "Reproducibility detail is limited for the benchmark setting."
+    ],
+    "deployment_gaps": [],
+    "coverage_summary": "The retrieved corpus covers 0 major methodology families, 0 benchmark ecosystems, and 0 deployment signal groups across the strongest ranked references."
+  },
+  "dashboard_contract": {
+    "kpis": [
+      {
+        "id": "novelty",
+        "label": "Novelty Score",
+        "value": 0.62
+      },
+      {
+        "id": "feasibility",
+        "label": "Feasibility Score",
+        "value": 0.58
+      },
+      {
+        "id": "literature",
+        "label": "Literature Credibility",
+        "value": 0.55
+      },
+      {
+        "id": "deployment",
+        "label": "Deployment Readiness",
+        "value": 1.0
+      },
+      {
+        "id": "risk",
+        "label": "Scientific Risk Level",
+        "value": 0.5
+      }
+    ],
+    "radar": [
+      {
+        "subject": "Novelty",
+        "value": 0.62
+      },
+      {
+        "subject": "Feasibility",
+        "value": 0.58
+      },
+      {
+        "subject": "Credibility",
+        "value": 0.55
+      },
+      {
+        "subject": "Deployment",
+        "value": 1.0
+      },
+      {
+        "subject": "Risk Control",
+        "value": 0.5
+      }
+    ],
+    "benchmark_bars": [],
+    "methodology_complexity": 1.0,
+    "gap_heatmap": [
+      {
+        "label": "Benchmark Limitations",
+        "value": 0.25
+      },
+      {
+        "label": "Deployment Weaknesses",
+        "value": 0.5
+      },
+      {
+        "label": "Robustness Weaknesses",
+        "value": 0.5
+      },
+      {
+        "label": "Literature Contradictions",
+        "value": 0.25
+      }
+    ]
+  },
+  "overview_contract": {
+    "topic": "Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways",
+    "problem_statement": "The operational problem is to sustain COLREG-compliant autonomous navigation when AIS feeds, radar tracks, tidal currents, and VTS berth windows shift together under sub-second helm-command latency, AIS–radar track fusion, VTS berth-window coordination. The deployment challenge is maintaining synchronized situational awareness while convoy traffic, port congestion, and shallow-water constraints propagate across connected fairways.",
+    "domain_classification": {
+      "primary_domain": "Maritime Autonomous Systems Intelligence",
+      "secondary_domain": "Vessel Traffic Management and Port Operations",
+      "subdomain": "Real-Time COLREG-Aware Navigation Under Congested Shipping Lanes",
+      "application_domain": "Port-VTS-Integrated Autonomous Routing and Berth Coordination"
+    },
+    "constraints": [
+      "sub-second helm-command latency; AIS–radar track fusion; VTS berth-window coordination; CPA/TCPA safety envelopes under tidal bias and convoy traffic"
+    ],
+    "research_gap": "Autonomous navigation for congested coastal fairways has advanced where AIS density, tidal tables, and berth schedules are stabilized in simulation. In live port ecosystems, however, encounter geometry, VTS advisories, and shallow draft limits shift together—the control problem is whether helm commands remain COLREG safe while fairway queues propagate delays across connected berths. A localized CPA breach near a harbor entrance can seed convoy friction that stretches pilot boarding windows and depresses throughput long before vessels re sequence into stable approach patterns. The scientific limit is coupled: encounter graphs under specify tidal bias, uncertainty calibration drifts under GNSS denial, and shore–vessel synchronization lags when fairway topology changes mid transit. Sub second helm latency, AIS–radar agreement, and VTS berth coordination act as binding constraints—when synch",
+    "objectives": [
+      "Deliver officer-trustworthy autonomous routing in port approaches and coastal fairways.",
+      "Open-sea track benchmarks omit VTS workload, pilot boarding windows, and COLREG encounter stress."
+    ]
+  },
+  "output_summary_contract": {
+    "conclusion_summary": "Deployment readiness is credible when COLREG encounter stability and VTS berth coordination are validated together—not open-sea track accuracy alone. Infrastructure feasibility depends on coastal brokers, fairway buffers, and bridge-edge processors sized for convoy surges.\n\nScientific maturity suits maritime systems venues when CPA/TCPA calibration and GNSS-denial stress are demonstrated end-to-end. Translational potential is highest for ports already investing in AIS fusion; publication potential strengthens with fairway-congestion metrics and explicit berth-window stress.\n\nEngineering readiness should assume harbor multipath and tidal bias until proven otherwise; failover to VTS-directed routing must be validated under sustained fairway overload.",
+    "scientific_impact": "",
+    "deployment_readiness": 1.0,
+    "risk_outlook": 0.5,
+    "future_scope": "",
+    "commercialization_potential": ""
+  },
+  "novelty": "The contribution couples AIS–radar track fusion, COLREG-aware encounter resolution, and VTS-coordinated berth routing under tidal and convoy uncertainty. Deployment novelty is shore–vessel synchronization across congested fairways with sub-second helm-command latency. Robustness contribution targets GNSS denial, radar multipath in harbors, and cascading port delays.",
+  "novelty_validation": "The contribution couples AIS–radar track fusion, COLREG-aware encounter resolution, and VTS-coordinated berth routing under tidal and convoy uncertainty. Deployment novelty is shore–vessel synchronization across congested fairways with sub-second helm-command latency. Robustness contribution targets GNSS denial, radar multipath in harbors, and cascading port delays.",
+  "plan": "### Operational lifecycle The program on Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways is engineered as a closed operational system—not an offline ML pipeline. The coordination spine follows: AIS and radar track synchronization across fairways → encounter geometry propagation under COLREG constraints → tidal-current and shallow-draft adaptation → VTS berth-window and pilot-boarding coordination → convoy congestion diffusion along shipping lanes → uncertainty-aware route replanning under CPA/TCPA envelopes → shore-based traffic supervision with helm-command stabilization → multi-vessel fleet synchronization in port approaches → adaptive speed–course recalibration as queue dynamics shift → deployment-stable fairway coordination. ### Infrastructure and deployment topology - AIS ingestion topology with coastal VTS stream buffers - radar track fusion buses aligned to ENC fairway graphs - distributed port coordination services - shore–vessel telemetry synchronization with edge helm processors - failover when coastal brokers or GNSS augmentation degrades - inference schedulers behind VTS and bridge-facing APIs ### Failure recovery and degraded-mode operation - fallback VTS-directed routing when AIS gaps appear - degraded COLREG mode preserving CPA safety envelopes - emergency fairway stabilization during convoy overload - uncertainty-triggered escalation to human officers of the watch ### Adaptive feedback loops - encounter-risk estimates feed CPA/TCPA recalibration - adaptive route updates close the loop with berth-window sync - helm-confidence adjustment under tidal and traffic perturbations - continuous fairway coordination rather than episodic replanning These loops prevent one-pass inference: operational conditions continuously reshape synchronization, confidence, and routing decisions. ### Human-in-the-loop coordination - officer-of-the-watch override coordination with VTS advisories - pilot-boarding and tug-assist escalation when uncertainty bands widen ### Operational capabilities (not model inventory) - COLREG-aware encounter stabilization - fairway congestion coordination - shore–vessel synchronization - tidal-aware route governance ### Embedded runtime validation Runtime monitors continuously track CPA/TCPA divergence, AIS–radar disagreement, and helm-command latency; calibration drift triggers VTS alerts before fairway queues collapse. ### Stress-integrated operation convoy surges, berth-window slip, GNSS denial, and radar multipath are exercised inside live navigation loops—not as offline track replay alone. ### Binding operational constraints sub-second helm-command latency; AIS–radar track fusion; VTS berth-window coordination; CPA/TCPA safety envelopes under tidal bias and convoy traffic ### Site-specific infrastructure assumptions coastal AIS ingestion broker, radar track fusion bus, VTS fairway graph service.",
+  "deployment_realism_narrative": "Deployment topology for Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways couples coastal VTS centers with bridge-edge helm processors. AIS and radar tracks enter fairway buffers with ENC-aligned timestamps; distributed caching reduces repeated encounter-graph materialization during convoy surges. Inference schedulers route CPA/TCPA advisories to officers and VTS consoles while failover preserves COLREG-safe envelopes when coastal brokers or GNSS augmentation degrades. Core infrastructure elements include AIS coastal ingestion; radar track fusion buses; VTS fairway coordination; ENC-aligned route governance. Documented site assumptions: coastal AIS ingestion broker, radar track fusion bus, VTS fairway graph service, bridge-edge helm processor.",
+  "dataset_benchmark_narrative": "Evaluation should use AIS–radar encounter corpora, COLREG stress scenarios, and VTS-centric metrics (CPA/TCPA violation rate, fairway-queue delay, helm-command latency) rather than open-sea track error alone. Dataset anchors: MarineCadastre AIS, Port-MIQ encounter logs, ENC fairway graphs, coastal radar captures. Operational metrics: CPA violation rate, helm-command latency, berth-window slip, fairway-queue delay, track continuity, CPA calibration error. Required baselines: COLREG encounter baseline, AIS track-prediction baseline.",
+  "literature_review_narrative": "Reviewer reading of Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways: COLREG-Aware Encounter Planning, AIS–Radar Coastal Fusion, VTS Port Coordination, Autonomous Berth Approach Systems advance open-water path accuracy yet under-test COLREG encounter stability under convoy congestion and berth-window slip. Benchmark assumptions often freeze tidal regimes; deployment studies rarely stress AIS–radar disagreement near harbors. Evaluation emphasizes track error without CPA/TCPA escalation metrics under VTS workload pressure. Representative venues include IEEE Journal of Oceanic Engineering, Ocean Engineering, Journal of Navigation.",
+  "executive_summary": "Deployment readiness is credible when COLREG encounter stability and VTS berth coordination are validated together—not open-sea track accuracy alone. Infrastructure feasibility depends on coastal brokers, fairway buffers, and bridge-edge processors sized for convoy surges.\n\nScientific maturity suits maritime systems venues when CPA/TCPA calibration and GNSS-denial stress are demonstrated end-to-end. Translational potential is highest for ports already investing in AIS fusion; publication potential strengthens with fairway-congestion metrics and explicit berth-window stress.\n\nEngineering readiness should assume harbor multipath and tidal bias until proven otherwise; failover to VTS-directed routing must be validated under sustained fairway overload.",
+  "stress_testing_narrative": "Operational stress for Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways must exercise convoy surges, berth-window slip, GNSS denial, radar multipath in harbors, and cascading fairway delays. Validation should measure helm-command stability when coastal buffers saturate and VTS escalation latency is breached during coordinated port congestion.",
+  "reproducibility_narrative": "Reproducibility package: document dataset sources and preprocessing configuration; record model architecture, hyperparameters, random seeds, and training schedule; capture hardware specifications (CPU/GPU, memory), measured inference latency, and deployment assumptions including sub-second helm-command latency; AIS–radar track fusion; VTS berth-window coordination; CPA/TCPA safety envelopes under tidal bias and convoy traffic. Publish experiment protocols for train/validation splits, OOD stress suites, and ablation settings. Anchor literature datasets include COLREG-Compliant Multi-Vessel Encounter Resolution in Conges, Shore–Vessel Synchronization for Autonomous Berth Approaches, AIS–Radar Fusion for Harbor...",
+  "systems_methodology_narrative": "### Operational lifecycle The program on Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways is engineered as a closed operational system—not an offline ML pipeline. The coordination spine follows: AIS and radar track synchronization across fairways → encounter geometry propagation under COLREG constraints → tidal-current and shallow-draft adaptation → VTS berth-window and pilot-boarding coordination → convoy congestion diffusion along shipping lanes → uncertainty-aware route replanning under CPA/TCPA envelopes → shore-based traffic supervision with helm-command stabilization → multi-vessel fleet synchronization in port approaches → adaptive speed–course recalibration as queue dynamics shift → deployment-stable fairway coordination. ### Infrastructure and deployment topology - AIS ingestion topology with coastal VTS stream buffers - radar track fusion buses aligned to ENC fairway graphs - distributed port coordination services - shore–vessel telemetry synchronization with edge helm processors - failover when coastal brokers or GNSS augmentation degrades - inference schedulers behind VTS and bridge-facing APIs ### Failure recovery and degraded-mode operation - fallback VTS-directed routing when AIS gaps appear - degraded COLREG mode preserving CPA safety envelopes - emergency fairway stabilization during convoy overload - uncertainty-triggered escalation to human officers of the watch ### Adaptive feedback loops - encounter-risk estimates feed CPA/TCPA recalibration - adaptive route updates close the loop with berth-window sync - helm-confidence adjustment under tidal and traffic perturbations - continuous fairway coordination rather than episodic replanning These loops prevent one-pass inference: operational conditions continuously reshape synchronization, confidence, and routing decisions. ### Human-in-the-loop coordination - officer-of-the-watch override coordination with VTS advisories - pilot-boarding and tug-assist escalation when uncertainty bands widen ### Operational capabilities (not model inventory) - COLREG-aware encounter stabilization - fairway congestion coordination - shore–vessel synchronization - tidal-aware route governance ### Embedded runtime validation Runtime monitors continuously track CPA/TCPA divergence, AIS–radar disagreement, and helm-command latency; calibration drift triggers VTS alerts before fairway queues collapse. ### Stress-integrated operation convoy surges, berth-window slip, GNSS denial, and radar multipath are exercised inside live navigation loops—not as offline track replay alone. ### Binding operational constraints sub-second helm-command latency; AIS–radar track fusion; VTS berth-window coordination; CPA/TCPA safety envelopes under tidal bias and convoy traffic ### Site-specific infrastructure assumptions coastal AIS ingestion broker, radar track fusion bus, VTS fairway graph service.",
+  "novelty_originality_narrative": "Originality lies in treating AIS–radar fusion, COLREG encounter logic, and VTS berth coordination as one coupled navigation control problem—not isolated path planners on static charts. The contribution couples AIS–radar track fusion, COLREG-aware encounter resolution, and VTS-coordinated berth routing under tidal and convoy uncertainty. Deployment novelty is shore–vessel synchronization across congested fairways with sub-second helm-command latency. Robustness contribution targets GNSS denial, radar multipath in harbors, and cascading port delays. Methodological clusters in corpus: COLREG-Aware Encounter Planning, AIS–Radar Coastal Fusion, VTS Port Coordination. Distinct from prior art: Encounter planners decouple COLREG logic from VTS berth-window constraints along fairway graphs.; AIS–radar fusion remains brittle under harbor multipath and intermittent coastal coverage.. Open contradictions to resolve: Path-planning studies disagree on whether convoy-aware speed policies generalize across tidal reg....",
+  "feasibility_resource_narrative": "Feasibility is strongest where VTS centers already operate AIS fusion and ENC-aligned fairway services. Engineering effort concentrates on shore–vessel sync, CPA monitors, and helm-command latency—not generic path-planning benchmarks. Compute: coastal correlation clusters plus bridge-edge processors; staffing: VTS integration and class-society certification; timeline: phased port-pilot corridors before open-lane autonomy. Operational constraints: sub-second helm-command latency; AIS–radar track fusion; VTS berth-window coordination; CPA/TCPA safety envelopes under tidal bias and convoy traffic. Infrastructure assumptions: coastal AIS ingestion broker, radar track fusion bus, VTS fairway graph service, bridge-edge helm processor. Evidence base: 3 ranked literature anchors inform scope and risk.",
+  "cross_domain_impact_narrative": "Maritime Autonomous Systems Intelligence: Fairway congestion diffusion parallels metroplex airspace coupling and factory-floor hazard propagation. Shore–vessel synchronization patterns inform cyber telemetry correlation and clinical multi-site harmonization. Modalities in scope: AIS tracks, coastal radar, ENC fairways, tidal models.",
+  "confidence_uncertainty_narrative": "Confidence must be expressed as CPA/TCPA stability and fairway-queue resilience—not open-sea track error alone. AIS–radar disagreement and tidal bias widen uncertainty bands abruptly near port approaches. Known robustness limits: GNSS-denial and radar dropout collapse encounter confidence without degraded COLREG fallback.; Fairway-queue models fail to propagate cascading berth delays across connected ports.. Monitoring strategy: continuous runtime calibration, drift detection on synchronization buses, and operator escalation when confidence bands breach policy thresholds.",
+  "future_research_pathways_narrative": "Evolution pathways for Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways: - COLREG stress suites with convoy congestion and berth-window slip injection. - GNSS-denial and radar-multipath fairway benchmarks tied to VTS escalation timing. - Digital-twin port corridors linking tidal models to live AIS–radar fusion. Deployment priorities: Helm-command latency spikes when convoy traffic saturates fairway buffers near port approaches.; Officers lack calibrated CPA/TCPA escalation when tidal bias shifts shallow-draft envelopes.. Benchmark evolution: Open-sea track benchmarks omit VTS workload, pilot boarding windows, and COLREG encounter stress..",
+  "operational_risk_narrative": "Operational risk for Autonomous Vessel Navigation and Port Berth Coordination with COLREG-Aware Encounter Resolution under Congested Fairways concentrates on AIS–radar desynchronization, CPA/TCPA breaches, and helm-command latency during convoy congestion. Diagnostics should trace fairway-queue collapse, berth-window slip, and GNSS-denial episodes—not isolated track error.",
+  "methodology_bundle": {
+    "clusters": [
+      {
+        "label": "COLREG-Aware Encounter Planning",
+        "count": 1
+      },
+      {
+        "label": "AIS–Radar Coastal Fusion",
+        "count": 1
+      },
+      {
+        "label": "VTS Port Coordination",
+        "count": 1
+      },
+      {
+        "label": "Autonomous Berth Approach Systems",
+        "count": 1
+      }
+    ]
+  },
+  "literature_references": [
+    {
+      "title": "COLREG-Compliant Multi-Vessel Encounter Resolution in Congested Fairways",
+      "venue": "IEEE Journal of Oceanic Engineering",
+      "year": "2024",
+      "citations": "37",
+      "mentioned_datasets": [
+        "MarineCadastre AIS",
+        "Port-MIQ encounter logs"
+      ],
+      "reported_metrics": [
+        "CPA violation rate",
+        "helm-command latency"
+      ]
+    },
+    {
+      "title": "Shore–Vessel Synchronization for Autonomous Berth Approaches under Tidal Uncertainty",
+      "venue": "Ocean Engineering",
+      "year": "2023",
+      "citations": "52",
+      "mentioned_datasets": [
+        "ENC fairway graphs"
+      ],
+      "reported_metrics": [
+        "berth-window slip",
+        "fairway-queue delay"
+      ]
+    },
+    {
+      "title": "AIS–Radar Fusion for Harbor Traffic Management under Multipath Degradation",
+      "venue": "Journal of Navigation",
+      "year": "2022",
+      "citations": "61",
+      "mentioned_datasets": [
+        "coastal radar captures"
+      ],
+      "reported_metrics": [
+        "track continuity",
+        "CPA calibration error"
+      ]
+    }
+  ],
+  "publication_issues": [
+    "gap_and_methodology_sections_share_overlapping_claims",
+    "novelty_reuses_gap_language_without_distinct_evidence framing"
+  ],
+  "final_report": "",
+  "research_proposal_markdown": ""
+}

@@ -832,6 +832,32 @@ def stabilize_literature_corpus(
     except ImportError:
         pass
 
+    try:
+        from orion_domain_immutability_core import filter_refs_ecosystem_firewall
+
+        profile = ""
+        if ontology_lock:
+            graph = ontology_lock.get("immutable_ontology_graph") or {}
+            dil = graph.get("domain_intelligence_lock") or ontology_lock.get("domain_intelligence_lock") or {}
+            profile = str(dil.get("canonical_family") or ontology_lock.get("registry_key") or "")
+        blocked = list((ontology_lock or {}).get("domain_immutability_lock", {}).get("blocked_terms") or [])
+        if not blocked:
+            blocked = list((ontology_lock or {}).get("failure_memory_lock", {}).get("blocked_terms") or [])
+        filtered, eco_dropped = filter_refs_ecosystem_firewall(
+            filtered,
+            topic,
+            profile=profile,
+            ontology_lock=ontology_lock,
+            blocked_terms=blocked,
+        )
+        if eco_dropped:
+            family_meta = {
+                **(family_meta or {}),
+                "ecosystem_firewall_dropped": len(eco_dropped),
+            }
+    except ImportError:
+        pass
+
     filtered.sort(
         key=lambda x: (
             float(x.get("composite_rank_score", 0)),
@@ -842,7 +868,15 @@ def stabilize_literature_corpus(
     )
 
     min_ranked = int(os.getenv("ORION_LITERATURE_MIN_RANKED", "15"))
-    floor_n = min(min_ranked, max(8, len(scored) // 2)) if strict else min(8, len(scored))
+    try:
+        from config.pipeline_performance import literature_min_ranked_refs
+
+        min_ranked = literature_min_ranked_refs()
+    except ImportError:
+        pass
+    floor_n = min(min_ranked, len(scored)) if scored else min_ranked
+    if strict:
+        floor_n = min(min_ranked, max(min_ranked // 2, len(scored) // 2)) if scored else min_ranked
     if len(filtered) < floor_n and scored:
         scored_sorted = sorted(
             scored,

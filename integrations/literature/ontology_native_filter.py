@@ -26,6 +26,9 @@ _CROSS_DOMAIN_BLOCKERS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("federated learning", ("federated", "privacy-preserving", "financial fraud", "banking")),
     ("dense passage", ("retrieval", "information retrieval", "question answering")),
     ("rolling-origin", ("forecast", "time series", "temporal prediction")),
+    ("ppo policy", ("reinforcement learning only",)),
+    ("vision transformer", ("computer vision", "imaging", "segmentation", "detection")),
+    ("graph neural network", ("graph", "network topology", "routing", "supply chain")),
 )
 
 _BUZZWORD_ONLY = re.compile(
@@ -36,6 +39,13 @@ _BUZZWORD_ONLY = re.compile(
 
 
 def ontology_native_literature_enabled() -> bool:
+    try:
+        from orion_domain_immutability_core import literature_ecosystem_firewall_enabled
+
+        if literature_ecosystem_firewall_enabled():
+            return True
+    except ImportError:
+        pass
     try:
         from config.orion_x_production_stabilization import production_stabilization_enabled
 

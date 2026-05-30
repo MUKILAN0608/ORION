@@ -1,0 +1,27 @@
+Wrote tests/output/reports/domain_60_extra_results.json
+==============================================================================================================
+10 NEW DOMAINS — Quantum Domain NLP + Absolute Immutability (10 topics, 599.96s)
+==============================================================================================================
+#   slug                     family                     profile            Q-leak  Imm-leak profOK healed
+--------------------------------------------------------------------------------------------------------------
+1   pulmonology_nodule       pulmonology                medical_imaging    —       —        yes    —
+2   biologics_cold_chain     pharma_manufacturing       industrial         —       —        yes    —
+3   volcanic_ash_reroute     aviation_intelligence      aviation           —       —        yes    —
+4   submarine_sonar          ocean_marine               maritime           —       —        yes    —
+5   vineyard_mildew          viticulture                agriculture        —       —        yes    —
+6   banking_aml              cybersecurity              cyber              —       —        yes    —
+7   ems_ambulance            emergency_medicine         disaster           —       —        yes    —
+8   landfill_methane         environmental_monitoring   environmental      —       —        yes    —
+9   fab_lithography          semiconductor_computer_vi  industrial         —       —        yes    —
+10  perimeter_thermal        defense_computer_vision    computer_vision    —       —        yes    —
+
+==============================================================================================================
+SUMMARY
+  topics: 10
+  total_sec: 599.96
+  qnlp_only_leaks: 0
+  immutable_leaks: 0
+  healed: 0
+  audit_passed: 3
+  profile_match: 10
+==============================================================================================================

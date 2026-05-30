@@ -1,0 +1,382 @@
+{
+  "summary": {
+    "topics": 10,
+    "total_sec": 599.96,
+    "qnlp_only_leaks": 0,
+    "immutable_leaks": 0,
+    "healed": 0,
+    "audit_passed": 3,
+    "profile_match": 10
+  },
+  "results": [
+    {
+      "slug": "pulmonology_nodule",
+      "topic_title": "Pulmonary Nodule Malignancy Risk Scoring on Low-Dose CT Screening Cohorts",
+      "elapsed_sec": 75.65,
+      "expected_profile": "medical_imaging",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "pulmonology",
+        "immutability_profile": "medical_imaging",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.1,
+        "confidence": 0.6667,
+        "rationale": "quantum operational lock for 'Pulmonary Nodule Malignancy Risk Scoring on Low-Dose CT Screening Cohorts' → family=pulmonology, agent=medical_imaging (scores pulmonology:8.0, medical_imaging:6.0, clinical_risk_assessment:4.0)"
+      },
+      "before": {
+        "foreign_hits": []
+      },
+      "qnlp_only": {
+        "canonical_family": "pulmonology",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Pulmonary Nodule Malignancy Risk Scoring on Low-Dose CT Screening Cohorts: 1. Model domain physics explicitly: prevalence shift e"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "pulmonology",
+        "immutability_profile": "medical_imaging",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": false,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Pulmonary Nodule Malignancy Risk Scoring on Low-Dose CT Screening Cohorts: 1. Model domain physics explicitly: field telemetry dr"
+      }
+    },
+    {
+      "slug": "biologics_cold_chain",
+      "topic_title": "Biologics Cold-Chain Temperature Excursion Prediction Across Distribution Hubs",
+      "elapsed_sec": 58.516,
+      "expected_profile": "industrial",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "pharma_manufacturing",
+        "immutability_profile": "industrial",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 0.6667,
+        "rationale": "quantum operational lock for 'Biologics Cold-Chain Temperature Excursion Prediction Across Distribution Hubs' → family=pharma_manufacturing, agent=industrial (scores pharma_manufacturing:8.0, industrial:1.6, agriculture_food:0.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "pharma_manufacturing",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Biologics Cold-Chain Temperature Excursion Prediction Across Distribution Hubs: 1. Model domain physics explicitly: edge compute "
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "pharma_manufacturing",
+        "immutability_profile": "industrial",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": false,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Biologics Cold-Chain Temperature Excursion Prediction Across Distribution Hubs: 1. Model domain physics explicitly: edge compute "
+      }
+    },
+    {
+      "slug": "volcanic_ash_reroute",
+      "topic_title": "Volcanic Ash Cloud Detection and Flight Path Rerouting Under IMC Conditions",
+      "elapsed_sec": 49.13,
+      "expected_profile": "aviation",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "aviation_intelligence",
+        "immutability_profile": "aviation",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.142,
+        "confidence": 0.6667,
+        "rationale": "quantum operational lock for 'Volcanic Ash Cloud Detection and Flight Path Rerouting Under IMC Conditions' → family=aviation_intelligence, agent=aviation (scores aviation:8.0, aviation_intelligence:8.0, aerial_quality_assurance:0.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "aviation_intelligence",
+        "foreign_hits": [],
+        "plan_excerpt": "Operational workflow for Volcanic Ash Cloud Detection and Flight Path Rerouting Under IMC Conditions: 1. Map operational workflows and telemetry for Volcanic As"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "aviation_intelligence",
+        "immutability_profile": "aviation",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": false,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Operational workflow for Volcanic Ash Cloud Detection and Flight Path Rerouting Under IMC Conditions: 1. Map operational workflows and telemetry for Volcanic As"
+      }
+    },
+    {
+      "slug": "submarine_sonar",
+      "topic_title": "Passive Sonar Contact Classification and Tracking in Littoral Waters",
+      "elapsed_sec": 78.313,
+      "expected_profile": "maritime",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "ocean_marine",
+        "immutability_profile": "maritime",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 0.6667,
+        "rationale": "quantum operational lock for 'Passive Sonar Contact Classification and Tracking in Littoral Waters' → family=ocean_marine, agent=maritime (scores ocean_marine:8.0, sonar_systems:3.0, maritime:1.2)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "ocean_marine",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Passive Sonar Contact Classification and Tracking in Littoral Waters: 1. Model domain physics explicitly: frame and telemetry spi"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "ocean_marine",
+        "immutability_profile": "maritime",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Passive Sonar Contact Classification and Tracking in Littoral Waters: 1. Model domain physics explicitly: frame and telemetry spi"
+      }
+    },
+    {
+      "slug": "vineyard_mildew",
+      "topic_title": "Vineyard Downy Mildew Early Warning from Canopy Hyperspectral Imagery",
+      "elapsed_sec": 42.617,
+      "expected_profile": "agriculture",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "viticulture",
+        "immutability_profile": "agriculture",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 0.6667,
+        "rationale": "quantum operational lock for 'Vineyard Downy Mildew Early Warning from Canopy Hyperspectral Imagery' → family=viticulture, agent=agriculture (scores viticulture:8.0, agriculture:2.0, agriculture_food:0.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "viticulture",
+        "foreign_hits": [],
+        "plan_excerpt": "Operational workflow for Vineyard Downy Mildew Early Warning from Canopy Hyperspectral Imagery: 1. Map operational workflows and telemetry for Vineyard Downy Mi"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "viticulture",
+        "immutability_profile": "agriculture",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": false,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Operational workflow for Vineyard Downy Mildew Early Warning from Canopy Hyperspectral Imagery: 1. Map operational workflows and telemetry for Vineyard Downy Mi"
+      }
+    },
+    {
+      "slug": "banking_aml",
+      "topic_title": "Anti-Money Laundering Transaction Graph Anomaly Detection in Retail Banking",
+      "elapsed_sec": 77.069,
+      "expected_profile": "cyber",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "cybersecurity",
+        "immutability_profile": "cyber",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 0.6667,
+        "rationale": "quantum operational lock for 'Anti-Money Laundering Transaction Graph Anomaly Detection in Retail Banking' → family=cybersecurity, agent=cyber (scores cybersecurity:8.0, forecasting:4.0, cyber:1.6)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "cybersecurity",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Anti-Money Laundering Transaction Graph Anomaly Detection in Retail Banking: 1. Model domain physics explicitly: frame and teleme"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "cybersecurity",
+        "immutability_profile": "cyber",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Anti-Money Laundering Transaction Graph Anomaly Detection in Retail Banking: 1. Model domain physics explicitly: frame and teleme"
+      }
+    },
+    {
+      "slug": "ems_ambulance",
+      "topic_title": "EMS Ambulance Dispatch Optimization and Hospital Diversion Under Surge Load",
+      "elapsed_sec": 54.202,
+      "expected_profile": "disaster",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "emergency_medicine",
+        "immutability_profile": "disaster",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.225,
+        "confidence": 0.6667,
+        "rationale": "quantum operational lock for 'EMS Ambulance Dispatch Optimization and Hospital Diversion Under Surge Load' → family=emergency_medicine, agent=disaster (scores emergency_medicine:8.0, disaster:2.0, agriculture:0.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "emergency_medicine",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for EMS Ambulance Dispatch Optimization and Hospital Diversion Under Surge Load: 1. Model domain physics explicitly: aftershock propa"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "emergency_medicine",
+        "immutability_profile": "disaster",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for EMS Ambulance Dispatch Optimization and Hospital Diversion Under Surge Load: 1. Model domain physics explicitly: operational load"
+      }
+    },
+    {
+      "slug": "landfill_methane",
+      "topic_title": "Landfill Methane Plume Quantification from Satellite Hyperspectral Overpasses",
+      "elapsed_sec": 58.83,
+      "expected_profile": "environmental",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "environmental_monitoring",
+        "immutability_profile": "environmental",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 0.6667,
+        "rationale": "quantum operational lock for 'Landfill Methane Plume Quantification from Satellite Hyperspectral Overpasses' → family=environmental_monitoring, agent=environmental (scores environmental_monitoring:8.0, environmental:2.0, groundwater_remediation:1.6)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "environmental_monitoring",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Landfill Methane Plume Quantification from Satellite Hyperspectral Overpasses: 1. Model domain physics explicitly: operational lo"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "environmental_monitoring",
+        "immutability_profile": "environmental",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": false,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Landfill Methane Plume Quantification from Satellite Hyperspectral Overpasses: 1. Model domain physics explicitly: operational lo"
+      }
+    },
+    {
+      "slug": "fab_lithography",
+      "topic_title": "Semiconductor Lithography Overlay Registration Error Correction at High-Volume Fab",
+      "elapsed_sec": 53.181,
+      "expected_profile": "industrial",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "semiconductor_computer_vision",
+        "immutability_profile": "industrial",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 0.9167,
+        "rationale": "quantum operational lock for 'Semiconductor Lithography Overlay Registration Error Correction at High-Volume F' → family=semiconductor_computer_vision, agent=industrial (scores semiconductor_computer_vision:11.0, semiconductor_manufacturing:4.6, semiconductor_anomaly_detection:3.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist",
+          "mammograph"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "semiconductor_computer_vision",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Semiconductor Lithography Overlay Registration Error Correction at High-Volume Fab: 1. Model domain physics explicitly: edge comp"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "semiconductor_computer_vision",
+        "immutability_profile": "industrial",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": false,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Semiconductor Lithography Overlay Registration Error Correction at High-Volume Fab: 1. Model domain physics explicitly: edge comp"
+      }
+    },
+    {
+      "slug": "perimeter_thermal",
+      "topic_title": "Critical Infrastructure Perimeter Intrusion Detection on Thermal Camera Arrays",
+      "elapsed_sec": 49.93,
+      "expected_profile": "computer_vision",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "defense_computer_vision",
+        "immutability_profile": "computer_vision",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 0.6667,
+        "rationale": "quantum operational lock for 'Critical Infrastructure Perimeter Intrusion Detection on Thermal Camera Arrays' → family=defense_computer_vision, agent=computer_vision (scores defense_computer_vision:8.0, cybersecurity:3.0, computer_vision:2.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist",
+          "mammograph"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "defense_computer_vision",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Critical Infrastructure Perimeter Intrusion Detection on Thermal Camera Arrays: 1. Model domain physics explicitly: schema drift "
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "defense_computer_vision",
+        "immutability_profile": "computer_vision",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": false,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Critical Infrastructure Perimeter Intrusion Detection on Thermal Camera Arrays: 1. Model domain physics explicitly: lighting-shif"
+      }
+    }
+  ]
+}

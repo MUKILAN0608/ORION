@@ -128,7 +128,25 @@ def _load_semantic_embedding_model():
 		_semantic_disabled_reason = "ORION_ENABLE_SEMANTIC_EMBEDDING is disabled for low-latency mode"
 		return None
 
-	model_name = os.getenv("ORION_EMBEDDING_MODEL", "all-MiniLM-L6-v2").strip() or "all-MiniLM-L6-v2"
+	model_name = os.getenv("ORION_EMBEDDING_MODEL", "").strip()
+	if not model_name:
+		try:
+			from semantic_engine.embedding_backend import load_embedding_model, resolve_embedding_model_name
+
+			use_power = os.getenv("ORION_QIPSR_POWER_MODE", "true").strip().lower() in {
+				"1",
+				"true",
+				"yes",
+				"on",
+			}
+			model_name = resolve_embedding_model_name(power=use_power)
+			_embedding_model = load_embedding_model(model_name, power=use_power)
+			if _embedding_model is not None:
+				logger.info("Semantic embedding enabled with model: %s", model_name)
+				return _embedding_model
+		except Exception:
+			pass
+		model_name = "intfloat/e5-large-v2"
 
 	try:
 		sentence_transformers = importlib.import_module("sentence_transformers")

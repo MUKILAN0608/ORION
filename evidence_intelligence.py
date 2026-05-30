@@ -34,6 +34,16 @@ _GENERATED_PLACEHOLDER_TERMS = (
     "operational environment",
     "mission benchmark",
     "domain-native method",
+    "unresolved domain",
+    "unresolved ecosystem",
+    "unresolved benchmark",
+    "forecasting intelligence",
+    "intelligence systems",
+    "optimization intelligence",
+    "analytics intelligence",
+    "domain ecosystem",
+    "operational benchmark",
+    "multimodal benchmark",
 )
 
 # (pattern, family, confidence_boost_when_in_abstract)
@@ -136,11 +146,27 @@ def _resolved_execution_profile(topic: str) -> Dict[str, Any]:
         return {}
 
 
+def _profile_field_clean(value: str) -> str:
+    v = str(value or "").replace("_", " ").strip()
+    low = v.lower()
+    forbidden = (
+        "unresolved",
+        "intelligence systems",
+        "forecasting intelligence",
+        "optimization intelligence",
+        "analytics intelligence",
+        "domain ecosystem",
+    )
+    if not v or any(term in low for term in forbidden):
+        return ""
+    return v
+
+
 def _fallback_methodology_family(text: str, topic: str = "") -> str:
     blob = f"{topic}\n{text}".lower()
     focus = _human_topic_phrase(topic or text, limit=4) or "Mission"
     profile = _resolved_execution_profile(topic or text[:240])
-    profile_method = str(profile.get("methodology_family") or "").replace("_", " ").strip()
+    profile_method = _profile_field_clean(str(profile.get("methodology_family") or ""))
     if any(k in blob for k in ("survival", "prognosis", "c-index", "risk score")):
         return f"{focus} prognosis model"
     if any(k in blob for k in ("tumor", "mri", "ct scan", "radiology", "lesion", "segmentation", "clinical imaging")):
@@ -162,7 +188,7 @@ def _fallback_benchmark_family(text: str, topic: str = "") -> str:
     blob = f"{topic}\n{text}".lower()
     focus = _human_topic_phrase(topic or text, limit=3) or "Mission"
     profile = _resolved_execution_profile(topic or text[:240])
-    evaluation_family = str(profile.get("evaluation_family") or "").replace("_", " ").strip()
+    evaluation_family = _profile_field_clean(str(profile.get("evaluation_family") or ""))
     if any(k in blob for k in ("segmentation", "lesion", "mask", "dice", "hausdorff")):
         return f"{focus} segmentation benchmark"
     if any(k in blob for k in ("detection", "triage", "classification", "auroc")):
@@ -376,6 +402,15 @@ def enrich_reference_evidence(ref: Dict[str, Any], topic: str = "") -> Dict[str,
     )
     if out.get("ontology_drift_detected"):
         out["evidence_strength"] = round(max(0.0, out["evidence_strength"] - 0.18), 4)
+    try:
+        from orion_literature_cognition import enrich_reference_literature_fields, is_forbidden_literature_text
+
+        out = enrich_reference_literature_fields(out, topic)
+        for key in ("methodology_family", "dominant_benchmark_family", "benchmark_importance", "novelty_role"):
+            if is_forbidden_literature_text(str(out.get(key) or "")):
+                out.pop(key, None)
+    except ImportError:
+        pass
     return out
 
 
@@ -388,7 +423,17 @@ def enrich_references_batch(
     if not rows:
         return []
     if all(str(r.get("methodology_family") or r.get("methodology") or "").strip() for r in rows):
-        return [enrich_reference_evidence(r, topic) for r in rows]
+        enriched_rows = []
+        for r in rows:
+            row = enrich_reference_evidence(r, topic)
+            try:
+                from orion_literature_cognition import enrich_reference_literature_fields
+
+                row = enrich_reference_literature_fields(row, topic)
+            except ImportError:
+                pass
+            enriched_rows.append(row)
+        return enriched_rows
     try:
         from semantic_engine.literature_methodology_qipsr import (
             analyze_literature_methodologies,
@@ -398,9 +443,22 @@ def enrich_references_batch(
         if methodology_qipsr_enabled():
             bundle = analyze_literature_methodologies(topic, rows, session_analysis=session_analysis)
             rows = list(bundle.get("enriched_refs") or rows)
+            cluster_names = [str(c.get("label") or "") for c in (bundle.get("clusters") or []) if c.get("label")]
+        else:
+            cluster_names = []
     except Exception:
-        pass
-    return [enrich_reference_evidence(r, topic) for r in rows]
+        cluster_names = []
+    enriched_rows: List[Dict[str, Any]] = []
+    for r in rows:
+        row = enrich_reference_evidence(r, topic)
+        try:
+            from orion_literature_cognition import enrich_reference_literature_fields
+
+            row = enrich_reference_literature_fields(row, topic, cluster_names=cluster_names)
+        except ImportError:
+            pass
+        enriched_rows.append(row)
+    return enriched_rows
 
 
 def build_evidence_intelligence_bundle(topic: str, ranked_refs: List[Dict[str, Any]]) -> Dict[str, Any]:

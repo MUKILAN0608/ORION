@@ -97,49 +97,15 @@ def _sanitize_cluster_label(label: str, *, topic: str = "") -> str:
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
-def _fallback_cluster_names(topic: str, domain_family: str = "") -> List[str]:
-    t = str(topic or "").lower()
-    family = str(domain_family or "").lower()
-    if family == "aviation_intelligence" or any(
-        k in t for k in ("aircraft", "runway", "ads-b", "atc", "airspace", "flight", "air traffic")
-    ):
-        return [
-            "Real-Time Air Traffic Congestion Prediction",
-            "Weather-Aware Airspace Coordination",
-            "Runway Occupancy and Scheduling Analytics",
-            "ADS-B Trajectory and ATC Coordination",
-        ]
-    if family in {"industrial_phm", "climate_systems"} or any(
-        k in t for k in ("ppe", "factory", "worker", "industrial safety", "hazard", "osha")
-    ):
-        return [
-            "Real-Time PPE Compliance Monitoring",
-            "Hazard-Aware Worker Safety Analytics",
-            "Factory Floor Vision and Risk Detection",
-            "Edge-Deployed Occupational Safety Systems",
-        ]
-    if family == "cybersecurity" or any(
-        k in t for k in ("soc", "edr", "threat", "intrusion", "siem", "xdr", "mitre")
-    ):
-        return [
-            "Enterprise SOC Threat Correlation",
-            "EDR-Centric Attack Chain Detection",
-            "Network Flow Anomaly Analytics",
-            "Analyst Triage and Containment Workflows",
-        ]
-    if family == "medical_imaging" or any(k in t for k in ("radiology", "mri", "ct", "histopathology", "clinical")):
-        return [
-            "Clinical Imaging Lesion Detection",
-            "Multi-Site Radiology Generalization",
-            "Uncertainty-Aware Diagnostic Support",
-            "Deployment-Safe Clinical Workflow Integration",
-        ]
-    return [
-        "Domain-Native Operational Modeling",
-        "Deployment-Aware Decision Analytics",
-        "Benchmark-Grounded Scientific Evaluation",
-        "Uncertainty-Aware Production Reasoning",
-    ]
+def _dynamic_cluster_names(payload: Dict[str, Any], topic: str) -> List[str]:
+    try:
+        from orion_scientific_cognition import dynamic_cluster_names_for_payload
+
+        merged = dict(payload)
+        merged["topic"] = topic
+        return dynamic_cluster_names_for_payload(merged)
+    except Exception:
+        return []
 
 
 def _extract_cluster_names(payload: Dict[str, Any], topic: str) -> List[str]:
@@ -163,7 +129,8 @@ def _extract_cluster_names(payload: Dict[str, Any], topic: str) -> List[str]:
             names.append(label)
     if names:
         return names[:12]
-    return _fallback_cluster_names(topic, family)
+    dynamic = _dynamic_cluster_names(payload, topic)
+    return dynamic[:12] if dynamic else []
 
 
 def _normalize_plan_from_problem_gap_constraints(payload: Dict[str, Any]) -> str:

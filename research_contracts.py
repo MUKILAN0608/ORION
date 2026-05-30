@@ -109,35 +109,71 @@ def _infer_publisher(ref: Dict[str, Any]) -> str:
 
 
 def _paper_novelty(ref: Dict[str, Any]) -> str:
+    try:
+        from orion_literature_cognition import extract_paper_novelty
+
+        return _dedupe_text_sentences(extract_paper_novelty(ref, str(ref.get("topic") or "")), limit=2, char_limit=240)
+    except ImportError:
+        pass
     title = _clean(ref.get("title"), limit=120)
-    methodology = _first_nonempty(ref.get("methodology_family"), ref.get("methodology"), fallback="the proposed method")
-    benchmark = _first_nonempty(ref.get("dominant_benchmark_family"), ref.get("benchmark_importance"), fallback="its benchmark setting")
-    novelty = _first_nonempty(ref.get("novelty_role"), ref.get("benchmark_importance"))
-    if novelty:
+    methodology = _first_nonempty(ref.get("methodology_family"), ref.get("methodology"), fallback="")
+    benchmark = _first_nonempty(ref.get("dominant_benchmark_family"), ref.get("benchmark_importance"), fallback="")
+    if not methodology or not benchmark:
         return _dedupe_text_sentences(
-            f"{title} is notable because it uses {methodology} to advance {novelty.lower()} within {benchmark}.",
+            f"{title} contributes operational evidence within the cited literature corpus, but novelty claims require stronger deployment validation.",
             limit=2,
             char_limit=220,
         )
     return _dedupe_text_sentences(
-        f"{title} differentiates itself by applying {methodology} under {benchmark} rather than relying on generic baseline reporting.",
+        f"{title} advances {methodology} with evaluation emphasis on {benchmark}; architectural and deployment novelty should be read against degraded-mode stress coverage.",
         limit=2,
         char_limit=220,
     )
 
 
 def _paper_contribution(ref: Dict[str, Any]) -> str:
-    methodology = _first_nonempty(ref.get("methodology_family"), ref.get("methodology"), fallback="a mission-aligned method")
-    benchmark = _first_nonempty(ref.get("dominant_benchmark_family"), ref.get("benchmark_importance"), fallback="a domain benchmark")
+    try:
+        from orion_literature_cognition import extract_paper_contribution
+
+        return _dedupe_text_sentences(extract_paper_contribution(ref, str(ref.get("topic") or "")), limit=2, char_limit=240)
+    except ImportError:
+        pass
+    methodology = _first_nonempty(ref.get("methodology_family"), ref.get("methodology"), fallback="")
+    benchmark = _first_nonempty(ref.get("dominant_benchmark_family"), ref.get("benchmark_importance"), fallback="")
     deployment = ", ".join(list(ref.get("deployment_signals") or [])[:2])
-    if deployment:
+    if methodology and benchmark and deployment:
         return _dedupe_text_sentences(
-            f"The paper contributes {methodology} evidence tied to {benchmark} and deployment considerations such as {deployment}.",
+            f"The paper contributes {methodology} evidence tied to {benchmark} with deployment signals including {deployment}.",
             limit=2,
             char_limit=220,
         )
     return _dedupe_text_sentences(
-        f"The paper contributes evidence on {methodology} within the {benchmark} ecosystem.",
+        "Evidence insufficiency: contribution claims are not fully grounded in disclosed deployment and benchmark protocols.",
+        limit=2,
+        char_limit=220,
+    )
+
+
+def _paper_deployment(ref: Dict[str, Any]) -> str:
+    try:
+        from orion_literature_cognition import extract_paper_deployment
+
+        return _dedupe_text_sentences(
+            extract_paper_deployment(ref, str(ref.get("topic") or "")),
+            limit=2,
+            char_limit=220,
+        )
+    except ImportError:
+        pass
+    signals = ", ".join(list(ref.get("deployment_signals") or [])[:3])
+    if signals:
+        return _dedupe_text_sentences(
+            f"Reported deployment context includes {signals}; failover and synchronization under peak load remain partially evidenced.",
+            limit=2,
+            char_limit=220,
+        )
+    return _dedupe_text_sentences(
+        "Field deployment validation is insufficiently documented for latency envelopes, broker failover, and operator-escalation coupling.",
         limit=2,
         char_limit=220,
     )
@@ -155,17 +191,23 @@ def _score_from_breakdown(evaluation: Any, key: str, default: float) -> float:
 
 
 def _paper_limitations(ref: Dict[str, Any]) -> List[str]:
+    try:
+        from orion_literature_cognition import extract_paper_limitations
+
+        return _dedupe(extract_paper_limitations(ref, str(ref.get("topic") or "")), limit=3)
+    except ImportError:
+        pass
     limitations: List[str] = []
-    methodology = _first_nonempty(ref.get("methodology_family"), ref.get("methodology"), fallback="the reported approach")
-    benchmark = _first_nonempty(ref.get("dominant_benchmark_family"), ref.get("benchmark_importance"), fallback="the benchmark setting")
+    methodology = _first_nonempty(ref.get("methodology_family"), ref.get("methodology"), fallback="")
+    benchmark = _first_nonempty(ref.get("dominant_benchmark_family"), ref.get("benchmark_importance"), fallback="")
     if float(ref.get("credibility_score", 0) or 0) < 0.55:
         limitations.append("Published methods do not consistently generalize under high-variance operating conditions.")
-    if bool(ref.get("deployment_vague_only")):
+    if bool(ref.get("deployment_vague_only")) and methodology:
         limitations.append(f"Deployment assumptions for {methodology} are underspecified in field conditions.")
-    if float(ref.get("reproducibility_signal", 0) or 0) < 0.4:
-        limitations.append(f"Reproducibility detail is limited for {benchmark}.")
-    if not list(ref.get("reported_metrics") or []):
-        limitations.append(f"Benchmark reporting is incomplete for {benchmark}.")
+    if float(ref.get("reproducibility_signal", 0) or 0) < 0.4 and benchmark:
+        limitations.append(f"Reproducibility protocols for {benchmark} lack hardware and preprocessing disclosure.")
+    if not list(ref.get("reported_metrics") or []) and benchmark:
+        limitations.append(f"Stress evaluation for {benchmark} omits degraded-mode and failover co-primary endpoints.")
     return _dedupe(limitations, limit=3)
 
 
@@ -234,29 +276,83 @@ def _domain_blob(topic: str, domain: Dict[str, Any]) -> str:
     ).lower()
 
 
+def _blob_has_phrase(blob: str, phrase: str) -> bool:
+    p = str(phrase or "").strip().lower()
+    if not p:
+        return False
+    if " " in p or len(p) > 4:
+        return p in blob
+    return re.search(rf"\b{re.escape(p)}\b", blob) is not None
+
+
 def _resolve_gap_domain_profile(topic: str, domain: Dict[str, Any]) -> str:
+    routed = str(domain.get("immutability_profile") or domain.get("specialized_agent") or "").strip()
+    if routed and routed != "general":
+        return routed
     blob = _domain_blob(topic, domain)
     family = str(domain.get("canonical_family") or "").lower()
+    if family in {"airport_operations", "supply_chain"} or any(
+        _blob_has_phrase(blob, k)
+        for k in (
+            "baggage",
+            "conveyor",
+            "rfid",
+            "bhs",
+            "ground handling",
+            "terminal transfer",
+            "luggage",
+        )
+    ):
+        return "airport_logistics"
     if family in {"aviation_intelligence"} or any(
-        k in blob for k in ("aviation", "air traffic", "airspace", "runway", "ads-b", "atc", "flight")
+        _blob_has_phrase(blob, k) for k in ("aviation", "air traffic", "airspace", "runway", "ads-b", "atc", "flight")
     ):
         return "aviation"
     if family in {"industrial_phm", "climate_systems"} or any(
-        k in blob for k in ("ppe", "factory", "worker safety", "industrial", "hazard", "manufacturing", "osha")
+        _blob_has_phrase(blob, k) for k in ("ppe", "factory", "worker safety", "industrial", "hazard", "manufacturing", "osha")
     ):
         return "industrial"
     if family == "cybersecurity" or any(
-        k in blob for k in ("soc", "edr", "threat", "intrusion", "malware", "siem", "xdr", "mitre")
+        _blob_has_phrase(blob, k) for k in ("soc", "edr", "threat", "intrusion", "malware", "siem", "xdr", "mitre")
     ):
         return "cyber"
     if family in {"medical_imaging"} or any(
-        k in blob for k in ("radiology", "mri", "ct", "histopathology", "clinical imaging", "lesion")
+        _blob_has_phrase(blob, k) for k in ("radiology", "mri", "ct scan", "ct imaging", "histopathology", "clinical imaging", "lesion", "mammograph", "pacs")
     ):
         return "medical_imaging"
     if family in {"forecasting", "climate_systems"} or any(
-        k in blob for k in ("forecast", "time series", "seasonality", "horizon")
+        _blob_has_phrase(blob, k) for k in ("forecast", "time series", "seasonality", "horizon")
     ):
         return "forecasting"
+    if family in {"construction_infrastructure", "geospatial_intelligence"} or any(
+        _blob_has_phrase(blob, k)
+        for k in (
+            "earthquake",
+            "seismic",
+            "aftershock",
+            "rescue",
+            "disaster response",
+            "rubble",
+            "infrastructure collapse",
+        )
+    ):
+        return "disaster"
+    if family in {"ocean_marine", "maritime_autonomy"} or any(
+        _blob_has_phrase(blob, k) for k in ("maritime", "vessel", "ais", "shipping lane", "port coordination")
+    ):
+        return "maritime"
+    if any(
+        _blob_has_phrase(blob, k)
+        for k in (
+            "blizzard",
+            "snowfall",
+            "black ice",
+            "weather radar",
+            "road condition",
+            "precipitation forecast",
+        )
+    ) and "factory" not in blob and "radiology" not in blob:
+        return "weather"
     return "general"
 
 
@@ -453,18 +549,18 @@ def _publication_gap_narrative(profile: str, topic: str, anchor_titles: Sequence
     return {
         "current_systems": (
             f"Current systems for {topic} optimize benchmark-centric accuracy, "
-            "but remain unstable when operating conditions, workload intensity, and coordination dependencies change in production."
+            "but destabilize when workload intensity, infrastructure coupling, and field operating conditions shift."
         ),
         "where_fail": (
-            "Systems fail under runtime stress when latency budgets tighten, data distributions shift, "
+            "Systems fail under runtime stress when latency budgets tighten, telemetry distributions shift, "
             "and cross-component dependencies amplify localized prediction errors."
         ),
         "why_fail": (
-            "Root causes include weak uncertainty calibration, limited temporal and structural adaptation, "
-            "and insufficient modeling of operational dependencies under dynamic environments."
+            "Root causes include weak uncertainty calibration, limited structural adaptation to regime change, "
+            "and insufficient modeling of cascading failure under dynamic field conditions."
         ),
         "consequences": (
-            "Operationally, this causes throughput degradation, coordination instability, reliability loss, "
+            "Operationally, this causes throughput degradation, coordination breakdown, reliability loss, "
             "and amplified risk during high-load operating periods."
         ),
         "scientific": (
@@ -480,8 +576,8 @@ def _publication_gap_narrative(profile: str, topic: str, anchor_titles: Sequence
             "scalability under stress, and uncertainty-aware operational decision quality."
         ),
         "framework": (
-            "A next-generation operational intelligence framework is required that jointly models domain signals, "
-            "dependency structure, uncertainty-aware decision policies, and scalable real-time adaptation under production constraints."
+            f"A next-generation {topic} framework is required that jointly models operational physics, "
+            "infrastructure topology, uncertainty-aware decision policies, and scalable field adaptation under production constraints."
         ),
     }
 
@@ -1455,8 +1551,15 @@ def build_literature_graph_contract(result: Dict[str, Any]) -> Dict[str, Any]:
             ref.get("methodology_family"),
             ref.get("methodology"),
             ref.get("dominant_benchmark_family"),
-            fallback="Mission-Aligned Evidence",
+            fallback="",
         )
+        if not cluster:
+            try:
+                from orion_literature_cognition import extract_methodology_identity
+
+                cluster = extract_methodology_identity(ref, topic, cluster_names=list(clusters.keys()))
+            except ImportError:
+                cluster = _clean(ref.get("title"), limit=60)
         cluster_id = clusters.setdefault(cluster, f"cluster-{len(clusters)+1}")
         if not any(node["id"] == cluster_id for node in nodes):
             nodes.append({"id": cluster_id, "type": "cluster", "label": _clean(cluster, limit=80)})
@@ -1466,8 +1569,10 @@ def build_literature_graph_contract(result: Dict[str, Any]) -> Dict[str, Any]:
         novelty_role = _first_nonempty(
             ref.get("novelty_role"),
             ref.get("benchmark_importance"),
-            fallback="Anchor evidence for the mission-aligned literature cluster.",
+            fallback="",
         )
+        if not novelty_role:
+            novelty_role = _paper_novelty(ref)
         nodes.append(
             {
                 "id": paper_id,
@@ -1486,7 +1591,7 @@ def build_literature_graph_contract(result: Dict[str, Any]) -> Dict[str, Any]:
                 "benchmark_ecosystem": _first_nonempty(ref.get("dominant_benchmark_family"), ref.get("benchmark_importance")),
                 "deployment_realism": _first_nonempty(
                     ", ".join(list(ref.get("deployment_signals") or [])[:3]),
-                    "Deployment detail remains limited.",
+                    _paper_deployment(ref),
                 ),
                 "scientific_contribution": _paper_contribution(ref),
                 "cluster": cluster_id,

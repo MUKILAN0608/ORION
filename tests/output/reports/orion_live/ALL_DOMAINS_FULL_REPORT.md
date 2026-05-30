@@ -33,7 +33,7 @@ The contribution is methodological and operational: a coupled aviation model tha
 
 ## 5. Technical Architecture
 
-Systems workflow for Real-Time Air Traffic Congestion Prediction with Weather-Aware Rerouting and Multi-Airport ATC Coordination: airspace occupancy propagation → trajectory synchronization across sectors → weather-front adaptation at regional boundaries → runway coordination under saturation → congestion diffusion analysis across connected airports → uncertainty-aware rerouting under latency envelopes → ATC-assisted conflict resolution with rollback-safe inference releases. Binding constraints: sub-minute inference latency; multi-airport ADS-B synchronization; controller-facing decision sup....
+### Operational lifecycle The program on Real-Time Air Traffic Congestion Prediction with Weather-Aware Rerouting and Multi-Airport ATC Coordination is engineered as a closed operational system—not an offline ML pipeline. The coordination spine follows: airspace occupancy synchronization across sectors → trajectory propagation modeling with radar-aligned timestamps → weather-front adaptation at regional boundaries → runway-state coordination under saturation → congestion diffusion estimation across connected airports → uncertainty-aware rerouting under latency envelopes → ATC-assisted conflict stabilization → multi-aircraft synchronization across metroplex graphs → adaptive routing recalibration as queue dynamics shift → deployment-stable airspace coordination. ### Infrastructure and deployment topology - ADS-B ingestion topology with stream buffering at regional ATM brokers - radar synchronization buses aligning runway and en-route state - distributed airport coordination services - airspace graph synchronization with distributed caching - rerouting failover logic when brokers or airport-edge inference nodes degrade - inference schedulers behind controller-facing APIs ### Failure recovery and degraded-mode operation - fallback ATC coordination when partial radar gaps appear - degraded rerouting mode preserving safety envelopes - emergency airspace stabilization during cascade overload - uncertainty-triggered escalation to controllers ### Adaptive feedback loops - congestion propagation estimates feed uncertainty recalibration - adaptive rerouting updates close the loop with runway-state sync - trajectory confidence adjustment under evolving weather fronts - continuous airspace coordination rather than one-pass prediction These loops prevent one-pass inference: operational conditions continuously reshape synchronization, confidence, and routing decisions. ### Human-in-the-loop coordination - ATC-assisted rerouting with controller override coordination - uncertainty escalation to operators before queue collapse ### Operational capabilities (not model inventory) - trajectory stabilization under multi-airport coupling - uncertainty-aware rerouting - distributed congestion coordination - runway–en-route synchronization ### Embedded runtime validation Runtime uncertainty monitors trajectory divergence under evolving weather-front conditions; calibration drift triggers broker throttling and controller alerts before latency budgets breach. ### Stress-integrated operation cascading rerouting instability, airport congestion propagation, and weather-front synchronization failure are exercised inside the live coordination loop—not as post-hoc tests. ### Binding operational constraints sub-minute inference latency; multi-airport ADS-B synchronization; controller-facing decision support; calibrated uncertainty under peak traffic ### Site-specific infrastructure assumptions ADS-B, runway occupancy, and weather-front feeds, ADS-B and runway-state stream fusion.
 
 ## 6. Benchmark Governance
 
@@ -62,6 +62,26 @@ From a deployment-readiness standpoint, the proposed direction is credible when 
 Scientific contribution maturity is sufficient for a systems-oriented venue when uncertainty calibration and multi-airport stress are demonstrated end-to-end. Translational potential is highest for metroplex operators already investing in ADS-B fusion; publication potential is strong with benchmark-grounded congestion metrics and explicit weather-front stress.
 
 Robustness expectations should assume rare-regime failure until proven otherwise; engineering readiness improves materially once failover paths and controller-API rollback are validated under sustained overload.
+
+## 12. Novelty and Originality Analysis
+
+Originality lies in treating airspace occupancy, trajectory propagation, runway coordination, and ATC-facing uncertainty as one coupled control problem rather than isolated forecasting modules. The contribution is methodological and operational: a coupled aviation model that links trajectory propagation, runway occupancy dynamics, and ATC coordination under uncertainty-aware decision policies. Deployment novelty lies in real-time stability across multi-airport synchronization and weather-aware rerouting stress. Robustness contribution targets rare-regime traffic, congestion diffusion,... Methodological clusters in corpus: Real Time Air Traffic Congestion Prediction, Weather Aware Airspace Coordination, Runway Occupancy and Scheduling Analytics. Distinct from prior art: Evidence floor remains limited for Real-Time Air Traffic Congestion Prediction with Weather-Aware Rerouting and Multi....
+
+## 13. Feasibility and Resource Analysis
+
+Feasibility is strongest where regional ATM centers already operate ADS-B fusion and controller APIs. Engineering effort concentrates on stream-buffer sizing, broker failover, and sub-minute inference—not novel model families. Compute: regional correlation clusters plus airport-edge preprocessors; staffing: ATC systems integration; timeline: phased metroplex rollout with stress replay gates. Operational constraints: sub-minute inference latency; multi-airport ADS-B synchronization; controller-facing decision support; calibrated uncertainty under peak traffic. Infrastructure assumptions: ADS-B, runway occupancy, and weather-front feeds, ADS-B and runway-state stream fusion. Evidence base: 12 ranked literature anchors inform scope and risk.
+
+## 14. Cross-Domain and Interdisciplinary Impact
+
+Aviation Intelligence Systems: Spatiotemporal coordination methods from metroplex traffic inform industrial flow monitoring and, at a systems level, telemetry correlation patterns useful in cybersecurity campaign analysis. Uncertainty-aware control loops parallel clinical triage under workload escalation. Modalities in scope: Unresolved Domain, Air Traffic, Atc, Real-Time Flight Congestion Prediction.
+
+## 15. Confidence and Uncertainty Assessment
+
+Confidence must be expressed as calibrated delay-risk and reroute stability—not point MAE alone. Uncertainty propagates across airspace graphs; desynchronization between runway and en-route state widens credible intervals abruptly. Monitoring strategy: continuous runtime calibration, drift detection on synchronization buses, and operator escalation when confidence bands breach policy thresholds.
+
+## 16. Future Research and Evolution Pathways
+
+Evolution pathways for Real-Time Air Traffic Congestion Prediction with Weather-Aware Rerouting and Multi-Airport ATC Coordination: - Network-scale stress suites coupling weather fronts, reroute cascades, and controller latency. - Federated ATM coordination benchmarks with explicit synchronization failure injection. - Operational digital twins linking runway occupancy to en-route diffusion at metroplex scale. Benchmark evolution: Temporal or document leakage across splits; Weak OOD / rare-regime coverage.
 
 
 ---
@@ -96,7 +116,7 @@ The contribution integrates occlusion-aware vision, multi-camera temporal fusion
 
 ## 5. Technical Architecture
 
-Systems workflow for Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors: hazard-zone camera synchronization → occlusion-aware temporal fusion on the edge → PPE and proximity violation scoring → supervisor escalation through plant dashboards → shift-long stability monitoring → OSHA-auditable containment actions when rare violations propagate. Binding constraints: sub-200ms edge latency; cross-camera synchronization; OSHA escalation workflows.
+### Operational lifecycle The program on Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors is engineered as a closed operational system—not an offline ML pipeline. The coordination spine follows: cross-camera synchronization across hazard zones → worker-state coordination on the factory floor → hazard-zone propagation analysis with occlusion-aware fusion → edge inference stabilization under sub-200ms budgets → supervisor escalation routing through plant dashboards → safety-confidence recalibration across shifts → deployment-resilient monitoring coordination. ### Infrastructure and deployment topology - edge camera synchronization on VLAN-isolated video ingest - factory-floor coordination buses for timestamp alignment - low-latency hazard routing to supervisor dashboards - industrial control integration for line-stop hooks - edge/cloud ATC-facing ATC-facing model registry with per-line calibration packs - distributed failover when GPUs throttle ### Failure recovery and degraded-mode operation - supervisor override coordination when false-alarm budgets spike - degraded edge monitoring during network degradation - emergency hazard escalation when cross-camera evidence desynchronizes ### Adaptive feedback loops - occlusion bursts trigger temporal fusion recalibration - alert-rate feedback adjusts supervisor routing thresholds - shift-long stability monitors re-weight hazard confidence These loops prevent one-pass inference: operational conditions continuously reshape synchronization, confidence, and routing decisions. ### Human-in-the-loop coordination - supervisor escalation workflows embedded in the alert path - safety intervention coordination before automated line stops - hazard-review synchronization across overlapping cameras ### Operational capabilities (not model inventory) - hazard-confidence calibration - multi-camera temporal fusion - PPE and proximity violation coordination - edge-stable hazard escalation ### Embedded runtime validation Continuous false-alarm budgeting and latency percentiles are monitored on the edge; drift in lighting or worker density triggers recalibration without waiting for offline retraining cycles. ### Stress-integrated operation cross-camera desynchronization, hazard-zone overload, and edge inference degradation are injected during live shifts to validate escalation timing. ### Binding operational constraints sub-200ms edge latency; cross-camera synchronization; OSHA escalation workflows ### Site-specific infrastructure assumptions multi-airport traffic synchronization fabric, ATC coordination and controller decision loops.
 
 ## 6. Benchmark Governance
 
@@ -125,6 +145,26 @@ Deployment readiness hinges on edge stability across heterogeneous lines rather 
 Scientific maturity is adequate for applied safety venues if rare violations and cross-camera stress are central evaluation axes. Scalability across plants depends on calibration discipline; publication potential is favorable with shift-long false-alarm reporting.
 
 Engineering readiness remains conditional until edge failover and network degradation scenarios are exercised at production alert rates.
+
+## 12. Novelty and Originality Analysis
+
+Originality lies in floor-coordinated hazard escalation—cross-camera synchronization, edge latency, and supervisor trust—not another standalone vision detector. The contribution integrates occlusion-aware vision, multi-camera temporal fusion, and uncertainty-calibrated hazard escalation for factory-floor safety. Deployment novelty is edge-stable inference under sub-200ms budgets and shift-long reliability. Robustness contribution focuses on rare PPE violations, cross-camera desynchronization, and operational false-alarm control. Methodological clusters in corpus: Real Time PPE Compliance Monitoring, Hazard Aware Worker Safety Analytics, Factory Floor Vision and Risk Detection. Distinct from prior art: Evidence floor remains limited for Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors..
+
+## 13. Feasibility and Resource Analysis
+
+Feasibility depends on edge GPU headroom per line and VLAN-isolated camera sync. Pilot plants can validate within one shift cycle if supervisor dashboards are co-deployed. Compute: line-edge GPUs with central registry; staffing: safety engineering and OT networking; timeline: site calibration packs before multi-line expansion. Operational constraints: sub-200ms edge latency; cross-camera synchronization; OSHA escalation workflows. Infrastructure assumptions: multi-airport traffic synchronization fabric, ATC coordination and controller decision loops. Evidence base: 9 ranked literature anchors inform scope and risk.
+
+## 14. Cross-Domain and Interdisciplinary Impact
+
+Industrial Safety Intelligence: Edge vision synchronization parallels airport-edge preprocessing and hospital GPU screening clusters. Supervisor escalation patterns resemble SOC analyst routing under alert saturation. Modalities in scope: Industrial Visual Or Sensor Streams, Industrial Operations, Ppe Compliance, Industrial Defect Detection.
+
+## 15. Confidence and Uncertainty Assessment
+
+Confidence ties to hazard escalation timing and false-alarm budgets. Occlusion and lighting shift widen uncertainty bands; edge overload can collapse calibration without obvious accuracy loss. Known robustness limits: Experimental rigor is weak in: Digital Twin and Computer Vision Combination for Manufacturing and.... Monitoring strategy: continuous runtime calibration, drift detection on synchronization buses, and operator escalation when confidence bands breach policy thresholds.
+
+## 16. Future Research and Evolution Pathways
+
+Evolution pathways for Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors: - Shift-long multi-site studies with explicit supervisor false-alarm budgets. - Cross-factory calibration transfer without full retraining. - Joint OT/IT resilience tests under camera and network degradation. Benchmark evolution: Temporal or document leakage across splits; Weak OOD / rare-regime coverage.
 
 
 ---
@@ -159,7 +199,7 @@ The contribution unifies EDR, network-flow, and analyst-triage reasoning into on
 
 ## 5. Technical Architecture
 
-Systems workflow for Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion: telemetry ingestion into normalized schemas → attack-sequence correlation across EDR and flow logs → lateral movement propagation modeling → analyst prioritization within SOC queues → containment orchestration through SIEM/XDR playbooks → remediation coordination with tenant-isolated audit trails. Binding constraints: sub-minute correlation latency; analyst triage budgets; schema-robust parsers.
+### Operational lifecycle The program on Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion is engineered as a closed operational system—not an offline ML pipeline. The coordination spine follows: telemetry stream synchronization into normalized schemas → attack-sequence propagation across EDR and flow logs → cross-host behavioral correlation → analyst-priority coordination within SOC queues → containment orchestration through SIEM/XDR playbooks → distributed remediation synchronization → uncertainty-aware escalation before queue saturation → SOC workflow stabilization under campaign load. ### Infrastructure and deployment topology - SIEM/XDR stream routing with Kafka-style telemetry brokers - distributed telemetry normalization and parser hot-swap - containment orchestration buses tied to tenant isolation - SOC synchronization infrastructure for analyst workbenches - regional correlation shards with failover ### Failure recovery and degraded-mode operation - containment rollback when false-positive chains appear - analyst override coordination preserving audit trails - telemetry recovery synchronization after schema drift events ### Adaptive feedback loops - alert-volume feedback reprioritizes attack-chain scoring - parser health loops adjust normalization before correlation degrades - campaign-scale load triggers dynamic shard scaling These loops prevent one-pass inference: operational conditions continuously reshape synchronization, confidence, and routing decisions. ### Human-in-the-loop coordination - analyst triage prioritization inside the correlation loop - SOC escalation routing with containment approval workflows ### Operational capabilities (not model inventory) - attack-path propagation analysis - schema-robust telemetry correlation - analyst-queue stabilization - distributed containment orchestration ### Embedded runtime validation Correlation engines continuously monitor chain confidence and triage depth; schema drift raises parser alerts before analyst queues saturate. ### Stress-integrated operation campaign-scale lateral movement, telemetry overload, and SIEM queue saturation are replayed through live parsers—not isolated offline corpora. ### Binding operational constraints sub-minute correlation latency; analyst triage budgets; schema-robust parsers ### Site-specific infrastructure assumptions siem_or_log_pipeline, reroute and ground-delay coordination hooks.
 
 ## 6. Benchmark Governance
 
@@ -188,6 +228,26 @@ Deployment readiness is plausible when correlation latency and analyst workflows
 Scientific contribution maturity is competitive for security venues if attack-chain reasoning is validated holistically. Translational potential is significant for SOCs with mature SIEM/XDR plumbing; publication potential depends on campaign-replay transparency.
 
 Robustness under schema drift and queue saturation should be treated as a release gate, not an afterthought.
+
+## 12. Novelty and Originality Analysis
+
+Originality lies in unifying attack-sequence propagation, analyst triage state, and containment orchestration into a single SOC coordination loop rather than channel-wise detectors. The contribution unifies EDR, network-flow, and analyst-triage reasoning into one attack-progression model with uncertainty-aware alert prioritization. Deployment novelty is enterprise-scale correlation within sub-minute latency budgets. Robustness contribution targets novel TTP generalization, schema drift, and analyst-queue stability under sustained campaigns. Methodological clusters in corpus: Adversarial Threat Threat Intelligence Analytics. Distinct from prior art: Underrepresented methodology ecosystems: Adversarial Threat 2, Adversarial Threat Diagn.... Open contradictions to resolve: Multiple benchmark families remain active in the same evidence pool; benchmark legitimacy is not....
+
+## 13. Feasibility and Resource Analysis
+
+Feasibility aligns with mature SIEM/XDR estates that can host parser hot-swap and correlation shards. Primary cost is schema-robust normalization and analyst workflow integration—not raw model training. Compute: tenant-isolated correlation shards; staffing: SOC engineering and detection engineering; timeline: campaign-replay validation before production routing. Operational constraints: sub-minute correlation latency; analyst triage budgets; schema-robust parsers. Infrastructure assumptions: siem_or_log_pipeline, reroute and ground-delay coordination hooks. Evidence base: 12 ranked literature anchors inform scope and risk.
+
+## 14. Cross-Domain and Interdisciplinary Impact
+
+Cybersecurity Operations Intelligence: Attack-chain propagation modeling shares structure with congestion diffusion on graphs and multi-camera hazard propagation. Analyst-queue stabilization informs radiologist worklist prioritization under volume stress. Modalities in scope: Network And System Telemetry, Security Monitoring, Threat, Network Security Analytics.
+
+## 15. Confidence and Uncertainty Assessment
+
+Chain-level confidence should drive triage, not per-alert scores. Schema drift and queue saturation inflate uncertainty faster than detection sensitivity changes. Known robustness limits: Experimental rigor is weak in: DEEP LEARNING AND GRAPH NEURAL NETWORKS FOR REAL-TIME CYBERSECURIT.... Monitoring strategy: continuous runtime calibration, drift detection on synchronization buses, and operator escalation when confidence bands breach policy thresholds.
+
+## 16. Future Research and Evolution Pathways
+
+Evolution pathways for Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion: - End-to-end campaign replay with live parser drift and analyst workload models. - Cross-tenant schema generalization benchmarks tied to containment outcomes. - Human-in-the-loop SOC simulators measuring escalation timing—not alert counts alone. Deployment priorities: Deployment realism is underspecified in: Cybersecurity Risk Modeling in Multi-Cloud Environments:.... Benchmark evolution: Temporal or document leakage across splits; Weak OOD / rare-regime coverage.
 
 
 ---
@@ -218,11 +278,11 @@ Clinical AI for Multi Site Mammography Screening with Clinician Calibrated Lesio
 
 ## 4. Scientific Contribution
 
-The proposed work advances Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment by closing Key bottlenecks are OOD robustness across sites, unstable calibration under class imbalance, and weak reproducibility across longitudinal evaluation protocols. while improving Clinically, this increases false callbacks, delays diagnostic confidence, and raises risk in high-stakes screening pathways. under realistic deployment constraints.
+The contribution couples multi-site scanner harmonization, lesion-context reasoning, and clinician-calibrated uncertainty for screening workflows. Deployment novelty is PACS-integrated triage with auditability under hospital IT governance. Robustness contribution targets prevalence shift, acquisition-quality degradation, and radiologist workload escalation.
 
 ## 5. Technical Architecture
 
-Systems workflow for Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment: scanner harmonization across sites → lesion-context reasoning with prevalence calibration → radiologist triage integration through PACS worklists → uncertainty-aware screening support → auditability synchronization for clinician overrides → workflow-aware deployment under hospital IT governance. Binding constraints: DICOM/PACS integration; reader workflow latency; prevalence-aware calibration.
+### Operational lifecycle The program on Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment is engineered as a closed operational system—not an offline ML pipeline. The coordination spine follows: scanner harmonization across screening sites → lesion-context reasoning with prevalence calibration → uncertainty-aware screening support → radiologist triage coordination through PACS worklists → workflow-aware inference adaptation during reading sessions → longitudinal screening consistency across cohorts → clinician escalation synchronization → deployment-safe diagnostic support. ### Infrastructure and deployment topology - PACS/RIS coordination gateways - scanner synchronization pipelines - radiologist workflow integration with auditability infrastructure - DICOM buffering and multi-site inference routing - hospital GPU clusters with release gates ### Failure recovery and degraded-mode operation - radiologist escalation routing for high-uncertainty cases - second-reader fallback when calibration boundaries shift - uncertainty-triggered review before recall surges ### Adaptive feedback loops - prevalence shift triggers harmonization recalibration - reader override rates feed confidence adjustment - acquisition-quality degradation tightens screening thresholds These loops prevent one-pass inference: operational conditions continuously reshape synchronization, confidence, and routing decisions. ### Human-in-the-loop coordination - radiologist confidence escalation inside the worklist - clinician verification loops with override capture - second-reader coordination for borderline findings ### Operational capabilities (not model inventory) - multi-site screening harmonization - uncertainty-calibrated triage - workflow-integrated lesion assessment - longitudinal consistency monitoring ### Embedded runtime validation Runtime calibration tracks scanner drift and worklist latency; drift beyond tolerance routes cases to second-read protocols automatically. ### Stress-integrated operation scanner drift, prevalence shift, and radiologist workload escalation are simulated within screening queues—not only on static holdout slices. ### Binding operational constraints DICOM/PACS integration; reader workflow latency; prevalence-aware calibration ### Site-specific infrastructure assumptions pacs_or_image_archive, clinical_review_loop.
 
 ## 6. Benchmark Governance
 
@@ -251,3 +311,23 @@ The program on Multi-Site Mammography Screening with Clinician-Calibrated Lesion
 Translational and publication potential increase when evaluation reports latency, synchronization, and failover behavior alongside accuracy metrics.
 
 Engineering readiness should be judged on operational envelopes, not offline scores alone.
+
+## 12. Novelty and Originality Analysis
+
+Originality lies in workflow-integrated, clinician-calibrated screening across sites—not leaderboard AUC on curated slices alone. The contribution couples multi-site scanner harmonization, lesion-context reasoning, and clinician-calibrated uncertainty for screening workflows. Deployment novelty is PACS-integrated triage with auditability under hospital IT governance. Robustness contribution targets prevalence shift, acquisition-quality degradation, and radiologist workload escalation. Methodological clusters in corpus: Clinical Imaging Prognostic Modeling. Distinct from prior art: Underrepresented methodology ecosystems: Clinical Imaging Imaging Delineation Intelligence 3. Open contradictions to resolve: Literature summary contains unresolved contradiction marker: 'however'..
+
+## 13. Feasibility and Resource Analysis
+
+Feasibility requires hospital IT alignment on PACS/RIS gates and multi-site harmonization windows. Clinical rollout should budget reader training and second-read protocols—not only GPU clusters. Compute: hospital GPU clusters with DICOM gateways; staffing: radiology informatics and QA; timeline: multi-site holdout before screening-scale release. Operational constraints: DICOM/PACS integration; reader workflow latency; prevalence-aware calibration. Infrastructure assumptions: pacs_or_image_archive, clinical_review_loop. Evidence base: 12 ranked literature anchors inform scope and risk.
+
+## 14. Cross-Domain and Interdisciplinary Impact
+
+Clinical Imaging Intelligence: Calibration under prevalence shift informs aviation rare-regime traffic and industrial shift-long drift. Auditability requirements mirror SOC containment traceability. Modalities in scope: Radiology Or Pathology Imaging, Clinical Workflow, Lesion.
+
+## 15. Confidence and Uncertainty Assessment
+
+Reader-trustworthy calibration matters more than ranking scores. Scanner drift and prevalence shift compound uncertainty across sites. Known robustness limits: Experimental rigor is weak in: Exploring AI Approaches for Breast Cancer Detection and Diagnosis:.... Monitoring strategy: continuous runtime calibration, drift detection on synchronization buses, and operator escalation when confidence bands breach policy thresholds.
+
+## 16. Future Research and Evolution Pathways
+
+Evolution pathways for Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment: - Longitudinal multi-site screening with reader-protocol disclosure. - Acquisition-aware harmonization under deliberate scanner drift. - Workflow-integrated outcomes beyond static AUC (callbacks, latency, overrides). Benchmark evolution: Temporal or document leakage across splits; Weak OOD / rare-regime coverage.

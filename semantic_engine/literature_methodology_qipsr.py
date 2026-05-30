@@ -123,6 +123,7 @@ _DOMAIN_CLUSTER_PREFIXS = {
     "geology_mining": "Geotechnical Systems",
     "retail_business": "Supply Chain Systems",
     "human_systems": "Human-Centered Systems",
+    "oncology": "Clinical Oncology",
 }
 
 
@@ -189,17 +190,42 @@ def _topic_similarity_phrase(topic: str, member_blobs: List[str], *, max_terms: 
     return " ".join(fallback)
 
 
-def _unique_label(label: str, used_labels: Set[str]) -> str:
-    candidate = (label or "").strip()[:110]
-    if not candidate:
-        candidate = "Mission-Aligned Cluster"
-    base = candidate
-    suffix = 2
-    while candidate.lower() in used_labels:
-        candidate = f"{base} {suffix}"[:110]
-        suffix += 1
-    used_labels.add(candidate.lower())
-    return candidate
+def _unique_label(label: str, used_labels: Set[str], *, topic: str = "", blob: str = "") -> str:
+    try:
+        from orion_literature_cognition import unique_methodology_label
+
+        result = unique_methodology_label(label, used_labels, topic=topic, blob=blob)
+    except ImportError:
+        result = (label or "").strip()[:110]
+        if not result or "mission-aligned" in result.lower() or "ecosystem" in result.lower():
+            tokens = [t.title() for t in re.findall(r"[a-z]{5,}", (topic or blob or "").lower())[:3]]
+            result = f"{' '.join(tokens)} Operational Modeling".strip() if tokens else "Evidence-Linked Methodology"
+        base = result
+        for suffix in ("Under Load", "Field Validation", "Cross-Site", "Edge-Stable", "Runtime-Aware"):
+            if result.lower() not in used_labels:
+                used_labels.add(result.lower())
+                return result
+            result = f"{base} {suffix}"[:110]
+        used_labels.add(result.lower())
+    domain_prefix = _cluster_domain_prefix(topic)
+    domain_terms = (
+        "neuro-oncology",
+        "clinical imaging",
+        "diagnostic",
+        "prognostic",
+        "maritime",
+        "adversarial",
+        "judicial",
+        "oceanographic",
+    )
+    if domain_prefix and domain_prefix.lower() not in result.lower():
+        if not any(term in result.lower() for term in domain_terms):
+            result = f"{domain_prefix} {result}"[:110].strip()
+            if result.lower() in used_labels:
+                result = unique_methodology_label(result, used_labels, topic=topic, blob=blob)
+            else:
+                used_labels.add(result.lower())
+    return result
 
 
 def _sanitize_label_hint(text: str) -> str:
@@ -245,7 +271,7 @@ def _cluster_domain_prefix(topic: str) -> str:
         family = resolve_domain_family(topic)
     except Exception:
         family = ""
-    if family == "medical_imaging":
+    if family in {"medical_imaging", "oncology"}:
         if any(k in tl for k in ("brain", "glioma", "neuro", "tumor")):
             return "Multimodal Neuro-Oncology"
         return "Clinical Imaging"
@@ -271,29 +297,50 @@ def _cluster_domain_prefix(topic: str) -> str:
     return _DOMAIN_CLUSTER_PREFIXS.get(family, _topic_similarity_phrase(topic, [topic]) or "Scientific")
 
 
+_PUBLICATION_CLUSTER_SUFFIXES: Dict[str, str] = {
+    "survival": "Prognostic Modeling",
+    "prognosis": "Risk Stratification",
+    "segmentation": "Imaging Delineation",
+    "delineation": "Lesion Boundary Modeling",
+    "lesion": "Morphology-Aware Detection",
+    "detection": "Field Screening Support",
+    "diagnostic": "Clinical Triage Integration",
+    "triage": "Workflow-Integrated Triage",
+    "graph": "Graph Reasoning Architectures",
+    "citation graph": "Citation Graph Analytics",
+    "transformer": "Attention-Based Modeling",
+    "forecast": "Horizon Forecasting",
+    "prediction": "Predictive Operations",
+    "temporal": "Temporal Dynamics",
+    "optimization": "Adaptive Resource Dispatch",
+    "scheduling": "Dispatch Coordination",
+    "dispatch": "Resource Dispatch Dynamics",
+    "intrusion": "Threat Escalation Dynamics",
+    "threat": "Adversarial Containment",
+    "federated": "Federated Coordination",
+    "distributed": "Distributed Stabilization",
+    "retrieval": "Evidence Retrieval",
+    "traffic": "Congestion Stabilization",
+    "congestion": "Queue Diffusion Control",
+    "runway": "Runway-State Propagation",
+    "seismic": "Infrastructure Recovery Modeling",
+    "lung": "Survival Pathway Modeling",
+    "oncology": "Therapeutic Response Modeling",
+}
+
+
 def _cluster_scientific_suffix(topic: str, methodology_hint: str, operational_hint: str, member_blobs: List[str]) -> str:
     blob = " ".join([topic, methodology_hint, operational_hint, _discriminative_keyphrases(member_blobs, topic, max_terms=3, exclude_topic=True)]).lower()
-    if any(k in blob for k in ("survival", "prognosis", "risk score", "calibration")):
-        return "Prognostic Modeling"
-    if any(k in blob for k in ("segmentation", "delineation", "lesion", "mask")):
-        return "Imaging Delineation Intelligence"
-    if any(k in blob for k in ("detection", "diagnostic", "triage", "screening")):
-        return "Diagnostic Evidence Analytics"
-    if any(k in blob for k in ("graph", "citation graph", "knowledge graph")):
-        return "Graph Reasoning Architectures"
-    if any(k in blob for k in ("transformer", "attention")):
-        return "Transformer Analytics"
-    if any(k in blob for k in ("forecast", "prediction", "temporal", "time series")):
-        return "Forecasting Intelligence"
-    if any(k in blob for k in ("optimization", "scheduling", "dispatch", "control")):
-        return "Operational Optimization Intelligence"
-    if any(k in blob for k in ("intrusion", "threat", "adversarial", "zero trust")):
-        return "Threat Intelligence Analytics"
-    if any(k in blob for k in ("federated", "distributed")):
-        return "Distributed Intelligence Analytics"
-    if any(k in blob for k in ("retrieval", "search", "rerank")):
-        return "Retrieval Intelligence"
-    return "Mission-Driven Scientific Intelligence"
+    for key, suffix in _PUBLICATION_CLUSTER_SUFFIXES.items():
+        if key in blob:
+            return suffix
+    if any(k in blob for k in ("synchronization", "consensus", "alignment")):
+        return "Runtime Synchronization"
+    if any(k in blob for k in ("recovery", "failover", "resilience")):
+        return "Recovery Stabilization"
+    if any(k in blob for k in ("calibration", "uncertainty")):
+        return "Uncertainty Calibration"
+    return "Operational Modeling"
 
 
 def _is_placeholderish(text: str) -> bool:
@@ -325,7 +372,7 @@ def _topic_grounded_cluster_label(
     prefix = _cluster_domain_prefix(topic)
     suffix = _cluster_scientific_suffix(topic, method_hint or semantic_hint, op_hint, member_blobs)
     label = " ".join(part for part in [prefix, suffix] if part).strip()
-    return label or fallback_label or topic_phrase or "Mission-Aligned Cluster"
+    return label or fallback_label or topic_phrase or _discriminative_keyphrases(member_blobs, topic, max_terms=3)[:80]
 
 
 def _extract_paper_evidence_values(blob: str) -> Dict[str, List[str]]:
@@ -589,6 +636,43 @@ def _build_ontology_native_cluster_label(
     return label[:110].strip()
 
 
+def _literature_max_clusters(n_papers: int) -> int:
+    try:
+        from config.pipeline_performance import literature_max_clusters
+
+        return literature_max_clusters(n_papers)
+    except ImportError:
+        cap = int(os.getenv("ORION_LITERATURE_MAX_CLUSTERS", "6"))
+        return max(2, min(cap, max(2, n_papers // 3)))
+
+
+def _consolidate_lineage_groups(
+    groups: Dict[str, List[int]],
+    *,
+    max_clusters: int,
+) -> Dict[str, List[int]]:
+    """Merge smallest lineage groups until cluster count is at most max_clusters."""
+    if max_clusters < 1 or len(groups) <= max_clusters:
+        return groups
+    merged: Dict[str, List[int]] = {k: list(v) for k, v in groups.items()}
+    while len(merged) > max_clusters:
+        sorted_keys = sorted(merged.keys(), key=lambda k: len(merged[k]))
+        small_key = sorted_keys[0]
+        small_members = merged.pop(small_key)
+        small_prefix = small_key.split("_")[0]
+        target_key = None
+        for k in sorted(merged.keys(), key=lambda x: -len(merged[x])):
+            if k.split("_")[0] == small_prefix:
+                target_key = k
+                break
+        if target_key is None and len(sorted_keys) > 1:
+            target_key = sorted_keys[1]
+        if target_key is None or target_key not in merged:
+            target_key = max(merged.keys(), key=lambda k: len(merged[k]))
+        merged[target_key] = merged[target_key] + small_members
+    return merged
+
+
 def analyze_literature_methodologies_ontology_native(
     topic: str,
     refs: List[Dict[str, Any]],
@@ -658,12 +742,17 @@ def analyze_literature_methodologies_ontology_native(
             deploy = str(deploy_list[0] if deploy_list else locked_deployment or "operational_ecosystem").strip()
         if _is_placeholderish(deploy):
             deploy = "topic-native deployment"
-        lineage_key = "|".join(
-            part.replace(" ", "_")
-            for part in (fam or locked_methodology or "mission_methodology", bench, deploy)
-            if str(part).strip()
-        )
+        fam_slug = re.sub(
+            r"[^\w]+",
+            "_",
+            (fam or locked_methodology or "mission_methodology").lower(),
+        ).strip("_")[:96]
+        lineage_key = fam_slug or "mission_methodology"
         groups.setdefault(lineage_key, []).append(i)
+
+    max_clusters = _literature_max_clusters(len(enriched_base))
+    if len(groups) > max_clusters:
+        groups = _consolidate_lineage_groups(groups, max_clusters=max_clusters)
 
     clusters_out: List[Dict[str, Any]] = []
     cluster_labels: Dict[str, str] = {}
@@ -676,6 +765,8 @@ def analyze_literature_methodologies_ontology_native(
         label = _unique_label(
             _build_ontology_native_cluster_label(topic, group_key, member_blobs, ontology_lock),
             used_cluster_names,
+            topic=topic,
+            blob=" ".join(member_blobs),
         )
         cluster_labels[group_key] = label
         group_id = f"ontology_cluster_{gid}"
@@ -690,6 +781,13 @@ def analyze_literature_methodologies_ontology_native(
                 ),
                 "count": len(member_idxs),
                 "sample_titles": [str(enriched_base[i].get("title", ""))[:100] for i in member_idxs[:4]],
+                "papers": [
+                    {
+                        "title": str(enriched_base[i].get("title", ""))[:140],
+                        "year": enriched_base[i].get("year"),
+                    }
+                    for i in member_idxs
+                ],
             }
         )
         dist_by_group[group_id] = len(member_idxs)
@@ -701,6 +799,7 @@ def analyze_literature_methodologies_ontology_native(
             row["methodology_family"] = label
             row["methodology_group_id"] = group_id
             row["methodology_cluster_id"] = gid
+            row["cluster_label"] = label
             row["methodology_confidence"] = 0.85
             row["methodology_source"] = "ontology_native_cluster"
             row["method_architectures"] = evidence_vals.get("method_architectures") or []
@@ -722,6 +821,17 @@ def analyze_literature_methodologies_ontology_native(
         brief_lines.append(f"- saturated_methodologies: {', '.join(saturated[:4])}")
     if underrep:
         brief_lines.append(f"- underrepresented_methodologies: {', '.join(underrep[:4])}")
+
+    cluster_name_list = [str(c.get("label") or "") for c in clusters_out if c.get("label")]
+    try:
+        from orion_literature_cognition import enrich_reference_literature_fields
+
+        enriched = [
+            enrich_reference_literature_fields(row, topic, cluster_names=cluster_name_list)
+            for row in enriched
+        ]
+    except ImportError:
+        pass
 
     return {
         "enriched_refs": enriched,
@@ -795,7 +905,8 @@ def analyze_literature_methodologies(
             f"literature embeddings shape {vecs.shape}, expected (*, {resolve_embedding_dim(cfg)})"
         )
     n = vecs.shape[0]
-    k = max(2, min(8, int(round(np.sqrt(n / 2))))) if n >= 4 else 1
+    max_k = _literature_max_clusters(n)
+    k = max(2, min(max_k, int(round(np.sqrt(n / 2))))) if n >= 4 else 1
     labels, centroids = _kmeans(vecs, k)
 
     cluster_members: Dict[int, List[int]] = {i: [] for i in range(k)}
@@ -858,7 +969,7 @@ def analyze_literature_methodologies(
         except ImportError:
             pass
         group_id = f"methodology_group_{cid}"
-        label = _unique_label(label, used_label_names)
+        label = _unique_label(label, used_label_names, topic=topic, blob=" ".join(member_blobs))
         cluster_labels[int(cid)] = label
         cluster_group_ids[int(cid)] = group_id
         agg_metrics: List[str] = []
@@ -915,7 +1026,7 @@ def analyze_literature_methodologies(
                 group_label = (
                     f"{' '.join(tokens)} Signal Analysis"
                     if tokens
-                    else f"Mission-Aligned Cluster {cid + 1}"
+                    else f"Topic-Aligned Methodology Cluster {cid + 1}"
                 )
             cluster_labels[int(cid)] = group_label
         group_id = cluster_group_ids.get(cid) or f"methodology_group_{cid}"
@@ -975,6 +1086,17 @@ def analyze_literature_methodologies(
 
     gap_novelty_brief = "\n".join(brief_lines)
     gap_signals = _compute_gap_signals(topic, vecs, labels, cluster_labels, blobs, cfg)
+
+    cluster_name_list = [str(c.get("label") or "") for c in clusters_out if c.get("label")]
+    try:
+        from orion_literature_cognition import enrich_reference_literature_fields
+
+        enriched = [
+            enrich_reference_literature_fields(row, topic, cluster_names=cluster_name_list)
+            for row in enriched
+        ]
+    except ImportError:
+        pass
 
     return {
         "enriched_refs": enriched,
@@ -1100,3 +1222,81 @@ def build_gap_novelty_qipsr_context(
     except Exception:
         pass
     return "\n".join(p for p in parts if p.strip())
+
+
+def derive_publication_cluster_labels(
+    topic: str,
+    refs: Optional[List[Dict[str, Any]]] = None,
+    *,
+    ontology_lock: Optional[Dict[str, Any]] = None,
+    limit: int = 6,
+) -> List[str]:
+    """Derive publication cluster labels from literature semantics (not hardcoded templates)."""
+    refs = [dict(r) for r in (refs or []) if isinstance(r, dict) and str(r.get("title", "")).strip()]
+    if not refs:
+        return []
+
+    try:
+        analysis = analyze_literature_methodologies(
+            topic,
+            refs,
+            ontology_lock=ontology_lock,
+        )
+    except Exception:
+        analysis = {}
+
+    names: List[str] = []
+    for row in list(analysis.get("clusters") or []):
+        label = str((row or {}).get("label") or "").strip()
+        if not label:
+            continue
+        try:
+            from config.orion_x_master_orchestration import is_forbidden_cluster_label
+
+            if is_forbidden_cluster_label(label):
+                continue
+        except ImportError:
+            pass
+        low = label.lower()
+        if any(
+            bad in low
+            for bad in (
+                "delineation intelligence",
+                "diagnostic evidence analytics",
+                "forecasting intelligence",
+                "mission-aligned cluster",
+                "signal analysis",
+            )
+        ):
+            continue
+        if label.lower() not in {n.lower() for n in names}:
+            names.append(label[:110])
+        if len(names) >= limit:
+            return names
+
+    if names:
+        return names[:limit]
+
+    fam_groups: Dict[str, List[Dict[str, Any]]] = {}
+    for ref in refs:
+        fam = str(ref.get("methodology_family") or ref.get("methodology") or "general").strip().lower()
+        fam_groups.setdefault(fam, []).append(ref)
+    max_clusters = _literature_max_clusters(len(refs))
+    sorted_groups = sorted(fam_groups.items(), key=lambda x: -len(x[1]))[:max_clusters]
+    blobs = [_paper_blob(r) for r in refs]
+    all_blobs = blobs[:]
+    used: Set[str] = set()
+    for cid, (_fam, members) in enumerate(sorted_groups):
+        member_blobs = [_paper_blob(m) for m in members]
+        base = _discriminative_cluster_label(member_blobs, all_blobs, topic, cid, used)
+        grounded = _topic_grounded_cluster_label(
+            topic,
+            member_blobs,
+            methodology_hint=base,
+            operational_hint=_discriminative_keyphrases(member_blobs, topic, max_terms=2, exclude_topic=True),
+            fallback_label=base,
+        )
+        label = (grounded or base).strip()[:110]
+        if label and label.lower() not in {n.lower() for n in names}:
+            names.append(label)
+    return names[:limit]

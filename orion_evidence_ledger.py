@@ -62,7 +62,7 @@ def _infer_cluster_label(ref: Dict[str, Any], *, deployment_family: str, benchma
     label = re.sub(r"\s+", " ", label)
     if len(label) > 88:
         label = label[:85].rstrip() + "..."
-    return label or "Mission-Aligned Evidence Cluster"
+    return label or f"{deployment} {methodology} Ecosystem".strip()
 
 
 def build_evidence_ledger(
@@ -146,7 +146,13 @@ def build_evidence_ledger(
     operational_failures = _dedupe(
         list(gap.get("operational_instability") or [])
         + list(gap.get("deployment_weaknesses") or [])
-        + [item for row in evidence_rows for item in row.get("limitations") or [] if "deploy" in item.lower() or "field" in item.lower()],
+        + list(gap.get("operational_bottlenecks") or [])
+        + [
+            item
+            for row in evidence_rows
+            for item in row.get("limitations") or []
+            if any(k in str(item).lower() for k in ("deploy", "field", "operational", "latency", "assimilation"))
+        ],
         limit=8,
     )
     robustness_failures = _dedupe(

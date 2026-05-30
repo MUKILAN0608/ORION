@@ -314,8 +314,11 @@ def resolve_domain_intelligence(
     ontology_lock: Optional[Dict[str, Any]] = None,
     seed_family: str = "",
 ) -> Dict[str, Any]:
+    from orion_quantum_domain_nlp import enrich_domain_intelligence, resolve_quantum_domain
+
     topic_blob = _norm(topic)
-    canonical = resolve_domain_family(topic, ontology_lock)
+    quantum = resolve_quantum_domain(topic, ontology_lock=ontology_lock, seed_family=seed_family)
+    canonical = str(quantum.get("canonical_family") or resolve_domain_family(topic, ontology_lock))
     if canonical == UNRESOLVED_DOMAIN and seed_family in DOMAIN_ALIAS_GROUPS:
         canonical = str(seed_family)
 
@@ -329,6 +332,11 @@ def resolve_domain_intelligence(
     keyword_hits = _keyword_hits(topic_blob, display_aliases or aliases)
     competing = _top_competing_families(topic_blob, canonical)
     candidates = _top_family_candidates(topic_blob)
+    if canonical and candidates:
+        candidates = sorted(
+            candidates,
+            key=lambda row: (0 if str(row.get("family") or "") == canonical else 1, -float(row.get("score") or 0.0)),
+        )
     ambiguity_flag, ambiguity_reason = _routing_ambiguity(candidates)
     hierarchy = _domain_hierarchy(
         family=canonical,
@@ -364,9 +372,12 @@ def resolve_domain_intelligence(
             if label and label not in blocked_terms:
                 blocked_terms.append(label)
 
-    return {
+    payload = {
         "canonical_family": canonical,
         "scientific_domain": scientific_domain or _humanize(canonical),
+        "immutability_profile": quantum.get("immutability_profile"),
+        "specialized_agent": quantum.get("specialized_agent"),
+        "quantum_domain": quantum,
         "primary_domain": hierarchy["primary_domain"],
         "secondary_domain": hierarchy["secondary_domain"],
         "subdomain": hierarchy["subdomain"],
@@ -400,6 +411,7 @@ def resolve_domain_intelligence(
         "ambiguity_reason": ambiguity_reason,
         "resolved": canonical != UNRESOLVED_DOMAIN,
     }
+    return enrich_domain_intelligence(payload, topic, ontology_lock=ontology_lock)
 
 
 def domain_classification_card(

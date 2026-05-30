@@ -23,6 +23,12 @@ _consumer: Optional[WorkflowEventConsumer] = None
 _consumer_task: Optional[asyncio.Task] = None
 
 
+def _quiet_kafka_client_logs() -> None:
+    """Reduce kafka-python coordinator noise during long pipeline runs."""
+    for name in ("kafka", "kafka.conn", "kafka.coordinator", "kafka.consumer"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
 async def startup_distributed() -> None:
     """Idempotent distributed layer initialization."""
     cfg = get_config()
@@ -30,6 +36,7 @@ async def startup_distributed() -> None:
         logger.info("ORION distributed layer disabled (ORION_DISTRIBUTED_ENABLED=false)")
         return
 
+    _quiet_kafka_client_logs()
     init_tracing()
     bus = SemanticEventBus.get()
     await bus.start()

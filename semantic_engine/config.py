@@ -56,10 +56,16 @@ class QIPSRConfig:
     fast_max_context_chars: int = _env_int("ORION_QIPSR_FAST_MAX_CONTEXT_CHARS", 2500)
     fast_max_topic_chars: int = _env_int("ORION_QIPSR_FAST_MAX_TOPIC_CHARS", 1200)
     embed_batch_size: int = _env_int("ORION_QIPSR_EMBED_BATCH_SIZE", 32)
+    # Fast / ultra path (legacy MiniLM bi-encoder)
     embedding_model: str = os.getenv(
         "ORION_QIPSR_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
     )
-    embedding_dim: int = _env_int("ORION_QIPSR_EMBEDDING_DIM", 384)
+    # Power QIPSR + domain semantic rerank — dense retrieval transformer (NOT MLM)
+    power_embedding_model: str = os.getenv(
+        "ORION_QIPSR_POWER_EMBEDDING_MODEL",
+        os.getenv("ORION_EMBEDDING_MODEL", "intfloat/e5-large-v2"),
+    )
+    embedding_dim: int = _env_int("ORION_QIPSR_EMBEDDING_DIM", 1024)
     use_pennylane: bool = _env_bool("ORION_QIPSR_USE_PENNYLANE", "true")
     use_gpu: bool = _env_bool("ORION_QIPSR_USE_GPU", "false")
     seed: int = _env_int("ORION_QIPSR_SEED", 42)

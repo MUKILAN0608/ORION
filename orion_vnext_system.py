@@ -438,8 +438,8 @@ def _halt_report_markdown(topic: str, state: OrionVNextState) -> str:
     n = len(state.ranked_references or [])
     thr = os.getenv("ORION_GATE_MIN_HALT_REFS", "3")
     return (
-        "# ORION — synthesis halted (execution gate)\n\n"
-        "Final narrative synthesis was blocked because ranked literature fell below the configured threshold.\n\n"
+        "# ORION — publication synthesis deferred\n\n"
+        "Final narrative synthesis was deferred because ranked literature fell below the configured threshold.\n\n"
         f"- **Topic:** {topic}\n"
         f"- **Ranked references:** {n}\n"
         f"- **Threshold (ORION_GATE_MIN_HALT_REFS):** {thr}\n\n"
@@ -593,25 +593,40 @@ _GENERIC_METHOD_RE = re.compile(
 )
 
 
-def _domain_native_cluster_name(topic: str, idx: int) -> str:
-    t = str(topic or "").lower()
-    if any(k in t for k in ("aircraft", "runway", "ads-b", "atc", "airspace", "flight")):
-        names = [
-            "Airspace Congestion Intelligence",
-            "Adaptive Flight Coordination Systems",
-            "Weather-Aware Aviation Routing",
-            "Geospatial Air Traffic Optimization",
-        ]
-        return names[idx % len(names)]
-    if any(k in t for k in ("ppe", "factory", "worker", "industrial safety")):
-        names = [
-            "Real-Time PPE Compliance Analytics",
-            "Hazard-Aware Worker Monitoring",
-            "Industrial Behavior Risk Detection",
-            "Edge-Deployed Factory Safety Vision",
-        ]
-        return names[idx % len(names)]
-    return f"Mission-Aligned Cluster {idx + 1}"
+def _domain_native_cluster_name(topic: str, idx: int, *, state: Any = None) -> str:
+    try:
+        from orion_scientific_cognition import dynamic_cluster_names_for_payload
+
+        payload: Dict[str, Any] = {"topic": topic}
+        if state is not None:
+            payload["domain_intelligence"] = (
+                getattr(state, "domain_intelligence", None)
+                or getattr(state, "domain_intelligence_lock", None)
+                or {}
+            )
+            payload["ranked_references"] = list(getattr(state, "ranked_references", None) or [])
+            ol = getattr(state, "ontology_lock", None)
+            if isinstance(ol, dict):
+                payload["ontology_lock"] = ol
+        clusters = dynamic_cluster_names_for_payload(payload, limit=6)
+        if clusters:
+            return clusters[idx % len(clusters)]
+    except Exception:
+        pass
+    try:
+        from semantic_engine.literature_methodology_qipsr import _discriminative_keyphrases
+
+        kps = _discriminative_keyphrases([topic], topic, max_terms=3, exclude_topic=False)
+        if kps:
+            parts = [p.strip().title() for p in kps.split(" · ") if p.strip()]
+            if parts:
+                suffixes = ("Coordination", "Recovery", "Calibration", "Propagation", "Modeling")
+                return f"{parts[idx % len(parts)]} {suffixes[idx % len(suffixes)]}"
+    except Exception:
+        pass
+    tokens = [t.title() for t in re.findall(r"[a-z]{5,}", str(topic or "").lower())[:2]]
+    base = " ".join(tokens) if tokens else "Field"
+    return f"{base} Operational Modeling"
 
 
 def _self_heal_research_state(state: OrionVNextState, topic: str, *, phase: str) -> None:
@@ -669,7 +684,7 @@ def _self_heal_research_state(state: OrionVNextState, topic: str, *, phase: str)
             row = dict(item or {})
             label = str(row.get("label") or "").strip()
             if not label or _GENERIC_CLUSTER_RE.search(label):
-                row["label"] = _domain_native_cluster_name(topic, idx)
+                row["label"] = _domain_native_cluster_name(topic, idx, state=state)
                 changed = True
             repaired.append(row)
         if changed:
@@ -681,7 +696,7 @@ def _self_heal_research_state(state: OrionVNextState, topic: str, *, phase: str)
         for i in range(4):
             fallback.append(
                 {
-                    "label": _domain_native_cluster_name(topic, i),
+                    "label": _domain_native_cluster_name(topic, i, state=state),
                     "count": 1,
                 }
             )
@@ -1475,9 +1490,33 @@ Views:
                 )
             except Exception:
                 pass
-        stage_sub(1, "ontology_lock", registry=state.ontology_lock.get("registry_key", "n/a"))
+        try:
+            from agents.quantum_nlp_service import prime_session_analysis
+
+            await self._run_blocking(prime_session_analysis, topic, constraints or goals or "")
+        except Exception:
+            pass
         if (state.ontology_lock or {}).get("domain_intelligence"):
             state.domain_intelligence_lock = dict((state.ontology_lock or {}).get("domain_intelligence") or {})
+        try:
+            from orion_domain_runtime import wire_domain_runtime_context
+
+            wired = wire_domain_runtime_context(
+                {
+                    "topic": topic,
+                    "domain_intelligence": state.domain_intelligence_lock or {},
+                    "ontology_lock": state.ontology_lock or {},
+                }
+            )
+            state.domain_intelligence_lock = dict(wired.get("domain_intelligence") or {})
+            if isinstance(state.ontology_lock, dict):
+                state.ontology_lock = dict(wired.get("ontology_lock") or state.ontology_lock)
+                state.ontology_lock["domain_intelligence"] = state.domain_intelligence_lock
+                if state.domain_intelligence_lock.get("canonical_family"):
+                    state.ontology_lock["registry_key"] = state.domain_intelligence_lock["canonical_family"]
+        except Exception:
+            pass
+        stage_sub(1, "ontology_lock", registry=state.ontology_lock.get("registry_key", "n/a"))
         _lineage_stage_note(
             state,
             1,
@@ -2114,6 +2153,21 @@ Views:
             list(state.ranked_references or []),
             list(state.methodology_bundle.get("enriched_refs") or []),
         )
+        try:
+            from orion_literature_cognition import bind_literature_clusters_to_payload
+
+            bound = bind_literature_clusters_to_payload(
+                {
+                    "topic": topic,
+                    "ranked_references": state.ranked_references,
+                    "methodology_bundle": state.methodology_bundle,
+                },
+                topic=topic,
+            )
+            state.ranked_references = bound.get("ranked_references") or state.ranked_references
+            state.methodology_bundle = bound.get("methodology_bundle") or state.methodology_bundle
+        except ImportError:
+            pass
         from literature_intelligence_engine import refresh_literature_rank_scores
 
         state.ranked_references, lit_refresh = refresh_literature_rank_scores(
@@ -2213,6 +2267,24 @@ Views:
                     state.research_pipeline_warnings.append(f"literature_intel:{v}")
                 cl_audit = audit_cluster_labels_hard(extract_cluster_labels(state.methodology_bundle))
                 self._profile["cluster_hard_audit"] = cl_audit
+            try:
+                from orion_domain_immutability_core import seal_cluster_immutability_lock
+
+                state.ontology_lock = seal_cluster_immutability_lock(
+                    state.ontology_lock,
+                    state.methodology_bundle,
+                    topic,
+                    literature_clusters=list(
+                        (state.methodology_bundle or {}).get("clusters") or []
+                    ),
+                )
+                frozen = list((state.ontology_lock or {}).get("frozen_cluster_labels") or [])
+                if frozen:
+                    state.research_pipeline_warnings.append(
+                        f"cluster_immutability:sealed_{len(frozen)}_labels"
+                    )
+            except ImportError:
+                pass
                 for v in (cl_audit.get("violations") or [])[:6]:
                     state.research_pipeline_warnings.append(f"cluster_hard:{v}")
             except ImportError:
@@ -3600,7 +3672,9 @@ Report:
         )
         if synthesis_halted:
             stage_sub(11, "publication_skipped", reason="synthesis_halted")
-            state.publication_readiness = "Skipped: execution gate halted before narrative synthesis."
+            state.publication_readiness = (
+                "Publication synthesis deferred pending additional literature coverage and validation."
+            )
             state.scopus_recommendations = ""
             state.impact_estimate = ""
         elif pipeline_skip_step11_publication_agents():

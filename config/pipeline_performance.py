@@ -202,7 +202,7 @@ def pipeline_agent_timeout_sec() -> float:
 
 def literature_bundle_k() -> int:
     if pipeline_power_execution():
-        return int(os.getenv("ORION_POWER_LITERATURE_BUNDLE_K", "42"))
+        return int(os.getenv("ORION_POWER_LITERATURE_BUNDLE_K", "55"))
     if _aggressive_fast():
         return int(os.getenv("ORION_VNEXT_LITERATURE_BUNDLE_K_FAST", "32"))
     if _perf_on():
@@ -272,7 +272,7 @@ def literature_orchestrator_caps(max_results: int) -> Dict[str, int]:
 def pipeline_methodology_ref_cap() -> int:
     """Cap the expensive literature methodology clustering pass."""
     if pipeline_power_execution():
-        return int(os.getenv("ORION_POWER_METHODOLOGY_REF_CAP", "18"))
+        return int(os.getenv("ORION_POWER_METHODOLOGY_REF_CAP", "36"))
     if _perf_on():
         return int(os.getenv("ORION_METHODOLOGY_REF_CAP_FAST", "16"))
     return int(os.getenv("ORION_METHODOLOGY_REF_CAP", "48"))
@@ -281,7 +281,7 @@ def pipeline_methodology_ref_cap() -> int:
 def pipeline_literature_intelligence_ref_cap() -> int:
     """Cap evidence-intelligence synthesis to the strongest ranked references."""
     if pipeline_power_execution():
-        return int(os.getenv("ORION_POWER_LITERATURE_INTELLIGENCE_REF_CAP", "16"))
+        return int(os.getenv("ORION_POWER_LITERATURE_INTELLIGENCE_REF_CAP", "32"))
     if _perf_on():
         return int(os.getenv("ORION_LITERATURE_INTELLIGENCE_REF_CAP_FAST", "14"))
     return int(os.getenv("ORION_LITERATURE_INTELLIGENCE_REF_CAP", "24"))
@@ -289,12 +289,28 @@ def pipeline_literature_intelligence_ref_cap() -> int:
 
 def literature_summary_cap() -> int:
     if pipeline_power_execution():
-        return int(os.getenv("ORION_POWER_LITERATURE_SUMMARY_MAX", "12"))
+        return int(os.getenv("ORION_POWER_LITERATURE_SUMMARY_MAX", "18"))
     if _aggressive_fast():
         return int(os.getenv("ORION_LITERATURE_SUMMARY_MAX_FAST", "8"))
     if _perf_on():
         return int(os.getenv("ORION_LITERATURE_SUMMARY_MAX_FAST", "10"))
     return int(os.getenv("ORION_LITERATURE_SUMMARY_MAX", "15"))
+
+
+def literature_max_clusters(n_papers: int = 0) -> int:
+    """Target cluster count — prefer multiple papers per cluster, not 1:1."""
+    cap = int(os.getenv("ORION_LITERATURE_MAX_CLUSTERS", "6"))
+    if n_papers <= 0:
+        return cap
+    return max(2, min(cap, max(2, n_papers // 3)))
+
+
+def literature_min_ranked_refs() -> int:
+    if pipeline_power_execution():
+        return int(os.getenv("ORION_POWER_LITERATURE_MIN_RANKED", "20"))
+    if _perf_on():
+        return int(os.getenv("ORION_LITERATURE_MIN_RANKED_FAST", "16"))
+    return int(os.getenv("ORION_LITERATURE_MIN_RANKED", "24"))
 
 
 def memory_retrieve_top_k() -> int:

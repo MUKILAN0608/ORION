@@ -288,5 +288,14 @@ def is_forbidden_cluster_label(label: str) -> bool:
         "advanced ai",
         "generalized analytics",
         "intelligent monitoring",
+        "operational intelligence",
+        "forecasting intelligence",
+        "coordination systems",
+        "optimization intelligence",
+        "analytics framework",
+        "mission systems",
+        "scheduling framework",
+        "framework intelligence",
+        "intelligence systems",
     )
     return any(f in low for f in forbidden_fragments)

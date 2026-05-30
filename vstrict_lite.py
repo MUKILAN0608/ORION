@@ -729,8 +729,15 @@ def lock_ontology(
 
         domain_intelligence = resolve_domain_intelligence(topic, seed_family=reg_key)
         canonical_family = str(domain_intelligence.get("canonical_family") or reg_key)
-        if canonical_family in BENCHMARK_REGISTRY:
+        if canonical_family and canonical_family not in {
+            "unresolved_domain",
+            "multimodal_ai",
+            "general_ml",
+            "general_ml_research",
+            "mission-defined",
+        }:
             reg_key = canonical_family
+            domain_intelligence["resolved"] = True
     except Exception:
         domain_intelligence = {
             "canonical_family": reg_key,
@@ -786,6 +793,20 @@ def lock_ontology(
             pass
     except ImportError:
         bench_route = route_benchmarks_for_ontology(lock_stub)
+
+    # Final sync: domain intelligence canonical family always wins over stale card mapping.
+    try:
+        di_family = str((domain_intelligence or {}).get("canonical_family") or "")
+        if di_family and di_family not in {
+            "unresolved_domain",
+            "multimodal_ai",
+            "general_ml",
+            "general_ml_research",
+        }:
+            reg_key = di_family
+    except Exception:
+        pass
+
     return {
         "locked": True,
         "immutable": True,

@@ -2,7 +2,7 @@
 ORION X — shared domain taxonomy and ontology-lock registry.
 
 Purpose:
-- one source of truth for broad 500+ domain alias matching
+- one source of truth for world-scale domain alias matching (1000+ canonical families, 35000+ surfaces)
 - map concrete mission phrases to canonical locked families
 - provide shared lock defaults used by methodology, benchmark, and execution engines
 """
@@ -14,6 +14,71 @@ from difflib import SequenceMatcher
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 UNRESOLVED_DOMAIN = "unresolved_domain"
+
+# Tokens that must not drive family routing on their own (prevents "and reasoning" collapse).
+_ROUTING_STOP_TOKENS: Set[str] = {
+    "a",
+    "an",
+    "and",
+    "or",
+    "the",
+    "with",
+    "for",
+    "to",
+    "of",
+    "in",
+    "on",
+    "at",
+    "by",
+    "from",
+    "into",
+    "via",
+    "as",
+    "is",
+    "are",
+    "was",
+    "were",
+    "be",
+    "been",
+    "being",
+    "this",
+    "that",
+    "these",
+    "those",
+    "it",
+    "its",
+    "their",
+    "our",
+    "your",
+    "analysis",
+    "analytics",
+    "intelligence",
+    "systems",
+    "system",
+    "modeling",
+    "model",
+    "prediction",
+    "monitoring",
+    "optimization",
+    "control",
+    "management",
+    "planning",
+    "assessment",
+    "forecasting",
+    "reasoning",
+    "synchronization",
+    "calibration",
+    "diagnostics",
+}
+
+
+def _meaningful_alias_tokens(alias: str) -> Set[str]:
+    return {token for token in _raw_keyword_tokens(alias) if token not in _ROUTING_STOP_TOKENS}
+
+
+def _alias_is_degenerate(alias: str) -> bool:
+    tokens = _meaningful_alias_tokens(alias)
+    return not tokens
 
 # Hard anti-collapse guard: these families can only win routing when the topic
 # explicitly carries anchor vocabulary for that family.
@@ -39,6 +104,25 @@ _FAMILY_ANCHOR_TOKENS: Dict[str, Tuple[str, ...]] = {
         "ct",
         "mri",
         "histopathology",
+    ),
+    "prosthetics_orthotics": (
+        "prosthetic",
+        "prosthetics",
+        "orthotic",
+        "orthotics",
+        "amputee",
+        "socket fit",
+        "gait",
+        "exoskeleton",
+    ),
+    "dermatology": (
+        "dermatology",
+        "dermatologic",
+        "skin lesion",
+        "melanoma",
+        "dermoscopy",
+        "eczema",
+        "psoriasis",
     ),
     "forecasting": (
         "forecast",
@@ -68,6 +152,36 @@ _FAMILY_ANCHOR_TOKENS: Dict[str, Tuple[str, ...]] = {
         "6g",
         "sdn",
         "qos",
+    ),
+    "computer_vision": (
+        "computer vision",
+        "object detection",
+        "segmentation",
+        "visual inspection",
+        "multi-camera",
+        "bounding box",
+        "opencv",
+        "yolo",
+        "camera feed",
+        "video analytics",
+    ),
+    "biodiversity_monitoring": (
+        "biodiversity",
+        "species",
+        "ecology",
+        "wildlife",
+        "habitat",
+        "conservation",
+    ),
+    "retail_business": (
+        "retail",
+        "shelf",
+        "store",
+        "commerce",
+        "sku",
+        "planogram",
+        "checkout",
+        "customer",
     ),
 }
 
@@ -1081,7 +1195,40 @@ _BASE_DOMAIN_ALIAS_GROUPS: Dict[str, Tuple[str, ...]] = {
     ),
 }
 
-_TARGET_DOMAIN_ALIAS_COUNT = 100
+from config.orion_x_global_domain_taxonomy import GLOBAL_DOMAIN_ALIAS_GROUPS as _GLOBAL_DOMAIN_ALIAS_GROUPS
+
+for _gk, _gv in _GLOBAL_DOMAIN_ALIAS_GROUPS.items():
+    if _gk not in _BASE_DOMAIN_ALIAS_GROUPS:
+        _BASE_DOMAIN_ALIAS_GROUPS[_gk] = _gv
+
+_TARGET_ROUTING_SURFACE_COUNT = 50000
+_TARGET_DOMAIN_ALIAS_COUNT = 120
+
+_DOMAIN_OPERATIONAL_PREFIXES: Tuple[str, ...] = (
+    "real-time",
+    "distributed",
+    "edge",
+    "multi-site",
+    "uncertainty-aware",
+    "large-scale",
+    "field-deployed",
+    "production-grade",
+    "mission-critical",
+    "cross-domain",
+)
+
+_DOMAIN_CONTEXT_SUFFIXES: Tuple[str, ...] = (
+    "coordination",
+    "synchronization",
+    "deployment",
+    "operations",
+    "workflows",
+    "infrastructure",
+    "telemetry",
+    "governance",
+    "validation",
+    "orchestration",
+)
 
 _DOMAIN_CONCEPT_HINTS: Dict[str, Tuple[str, ...]] = {
     "construction_infrastructure": (
@@ -1244,6 +1391,15 @@ _DOMAIN_SUFFIXES = (
     "assessment",
     "simulation",
     "management",
+    "forecasting",
+    "detection",
+    "classification",
+    "routing",
+    "calibration",
+    "diagnostics",
+    "fusion",
+    "correlation",
+    "prioritization",
 )
 
 
@@ -1302,6 +1458,7 @@ def _expand_domain_aliases(family: str, aliases: Tuple[str, ...]) -> Tuple[str, 
     for hint in _DOMAIN_CONCEPT_HINTS.get(family, ()):
         add(hint)
 
+    raw_pool = list(dict.fromkeys(_raw_keyword_tokens(" ".join(aliases))))
     token_pool = _keyword_tokens(" ".join(ordered))
     family_tokens = _keyword_tokens(family.replace("_", " "))
 
@@ -1312,23 +1469,28 @@ def _expand_domain_aliases(family: str, aliases: Tuple[str, ...]) -> Tuple[str, 
             add(f"{token} {suffix}")
         add(f"{token} systems")
         add(f"{token} intelligence")
-        if len(ordered) >= _TARGET_DOMAIN_ALIAS_COUNT:
-            return tuple(ordered[:_TARGET_DOMAIN_ALIAS_COUNT])
+        for ctx in _DOMAIN_CONTEXT_SUFFIXES:
+            add(f"{token} {ctx}")
 
     for left_idx, left in enumerate(token_pool):
-        for right in token_pool[left_idx + 1 :]:
+        for right in token_pool[left_idx + 1 : left_idx + 12]:
             add(f"{left} {right}")
             add(f"{left} {right} systems")
-            if len(ordered) >= _TARGET_DOMAIN_ALIAS_COUNT:
-                return tuple(ordered[:_TARGET_DOMAIN_ALIAS_COUNT])
 
     for family_token in family_tokens:
-        for token in token_pool:
+        for token in token_pool[:20]:
             add(f"{family_token} {token}")
-            if len(ordered) >= _TARGET_DOMAIN_ALIAS_COUNT:
-                return tuple(ordered[:_TARGET_DOMAIN_ALIAS_COUNT])
 
-    return tuple(ordered[: max(_TARGET_DOMAIN_ALIAS_COUNT, len(ordered))])
+    for left_idx, left in enumerate(raw_pool):
+        for right in raw_pool[left_idx + 1 : left_idx + 4]:
+            add(f"{left} {right}")
+
+    for prefix in _DOMAIN_OPERATIONAL_PREFIXES:
+        for token in token_pool[:18]:
+            add(f"{prefix} {token}")
+
+    cap = _TARGET_DOMAIN_ALIAS_COUNT
+    return tuple(ordered[:cap] if len(ordered) > cap else ordered)
 
 
 DOMAIN_ALIAS_GROUPS: Dict[str, Tuple[str, ...]] = {
@@ -1342,6 +1504,7 @@ _BASE_DOMAIN_SURFACES: Dict[str, Tuple[str, ...]] = {
             [
                 *list(_BASE_DOMAIN_ALIAS_GROUPS.get(family) or ()),
                 *list(_DOMAIN_CONCEPT_HINTS.get(family) or ()),
+                *list(DOMAIN_ALIAS_GROUPS.get(family) or ()),
                 family.replace("_", " "),
             ]
         )
@@ -1350,11 +1513,13 @@ _BASE_DOMAIN_SURFACES: Dict[str, Tuple[str, ...]] = {
 }
 
 _EXACT_DOMAIN_LOOKUP: Dict[str, str] = {}
-for _family in DOMAIN_ALIAS_GROUPS:
+for _family, _aliases in DOMAIN_ALIAS_GROUPS.items():
     for _surface in (
         _family,
         _family.replace("_", " "),
-        *(_BASE_DOMAIN_SURFACES.get(_family) or ()),
+        *list(_BASE_DOMAIN_ALIAS_GROUPS.get(_family) or ()),
+        *list(_DOMAIN_CONCEPT_HINTS.get(_family) or ()),
+        *_aliases,
     ):
         _normed_surface = _norm(str(_surface or ""))
         if _normed_surface and _normed_surface not in _EXACT_DOMAIN_LOOKUP:
@@ -1416,11 +1581,19 @@ def _candidate_families(blob: str, *, limit: int = 16) -> List[str]:
 
 
 def _alias_exact_hit(alias: str, blob: str, blob_raw_tokens: Set[str]) -> bool:
+    if _alias_is_degenerate(alias):
+        return False
     alias_tokens = _raw_keyword_tokens(alias)
     if not alias_tokens:
         return False
     if len(alias_tokens) == 1:
-        return alias_tokens[0] in blob_raw_tokens
+        token = alias_tokens[0]
+        if token in _ROUTING_STOP_TOKENS or len(token) <= 2:
+            return False
+        return token in blob_raw_tokens
+    meaningful = _meaningful_alias_tokens(alias)
+    if not meaningful or not meaningful.issubset(blob_raw_tokens):
+        return False
     return _norm(alias) in blob
 
 
@@ -1477,6 +1650,17 @@ def _passes_family_anchor_gate(blob: str, family: str) -> bool:
     return any(anchor in low for anchor in anchors)
 
 
+def _passes_compound_family_anchor_gate(blob: str, family: str) -> bool:
+    """Require industry prefix for compound families like gas_computer_vision."""
+    fam = str(family or "").lower()
+    low = _norm(blob)
+    if fam.endswith("_computer_vision") and fam not in {"computer_vision", "computer_vision_research"}:
+        prefix = fam[: -len("_computer_vision")].replace("_", " ")
+        if prefix and prefix not in low and "computer vision" not in low:
+            return False
+    return _passes_family_anchor_gate(blob, family)
+
+
 def _family_evidence_score(blob: str, family: str) -> Dict[str, Any]:
     raw_tokens = _raw_keyword_tokens(blob)
     raw_token_set = set(raw_tokens)
@@ -1488,12 +1672,18 @@ def _family_evidence_score(blob: str, family: str) -> Dict[str, Any]:
     partial_aliases = []
     token_richness = 0.0
     for alias in surfaces:
+        if _alias_is_degenerate(alias):
+            continue
         overlap = _alias_token_overlap(alias, raw_token_set)
         if overlap <= 0:
             continue
-        alias_token_count = len(_raw_keyword_tokens(alias))
         overlap_tokens = set(_raw_keyword_tokens(alias)) & raw_token_set
-        specificity_bonus = sum(_token_specificity(token) for token in overlap_tokens)
+        if not overlap_tokens or all(token in _ROUTING_STOP_TOKENS for token in overlap_tokens):
+            continue
+        alias_token_count = len(_raw_keyword_tokens(alias))
+        specificity_bonus = sum(_token_specificity(token) for token in overlap_tokens if token not in _ROUTING_STOP_TOKENS)
+        if specificity_bonus <= 0:
+            continue
         token_richness += specificity_bonus * (1.2 if alias_token_count > 1 else 0.65)
         partial_aliases.append((specificity_bonus, overlap, alias_token_count, len(_norm(alias)), alias))
     partial_aliases.sort(key=lambda item: (-item[0], -item[1], -item[2], -item[3], item[4]))
@@ -1554,6 +1744,11 @@ def rank_domain_candidates(blob: str, *, limit: int = 8) -> List[Dict[str, Any]]
     candidate_families = _candidate_families(normed_blob, limit=max(limit * 3, 18))
     ranked = [_family_evidence_score(normed_blob, family) for family in candidate_families]
     ranked = [row for row in ranked if float(row.get("score") or 0.0) > 0.0]
+    ranked = [
+        row
+        for row in ranked
+        if _passes_compound_family_anchor_gate(normed_blob, str(row.get("family") or ""))
+    ]
     ranked.sort(key=lambda row: (-float(row.get("score") or 0.0), str(row.get("family") or "")))
     return ranked[:limit]
 
@@ -1763,6 +1958,45 @@ def domain_lock_defaults(family: str) -> Dict[str, Any]:
     }
 
 
+def _topic_semantic_family_lock(blob: str) -> str:
+    """High-confidence family locks from mission vocabulary before shallow alias ranking."""
+    low = _norm(blob)
+    if any(k in low for k in ("retail shelf", "planogram", "store analytics", "shelf analytics")) or (
+        "retail" in low and "shelf" in low
+    ):
+        return "retail_business"
+    if any(k in low for k in ("computer vision", "object detection", "semantic segmentation", "multi-camera", "visual inspection")):
+        if "computer_vision" in DOMAIN_ALIAS_GROUPS:
+            return "computer_vision"
+    if "retail" in low and any(k in low for k in ("demand", "forecast", "inventory", "seasonality")):
+        return "retail_business"
+    if any(k in low for k in ("oceanographic", "ocean current", "marine climate", "marine current", "ocean marine")):
+        return "ocean_marine"
+    if any(k in low for k in ("contract clause", "regulatory compliance", "legal governance", "statute interpretation", "judicial precedent")):
+        return "legal_governance"
+    if "legal" in low and any(k in low for k in ("contract", "compliance", "regulatory", "clause", "statute")):
+        return "legal_governance"
+    if any(k in low for k in ("traffic signal", "corridor congestion", "intersection", "congestion wave")):
+        return "urban_transit"
+    if "prosthetic" in low and any(k in low for k in ("gait", "orthotic", "limb", "embedded sensor")):
+        return "prosthetics_orthotics"
+    if any(k in low for k in ("crop yield", "soil moisture", "precision agriculture")) or (
+        "satellite" in low and "crop" in low
+    ):
+        return "agriculture_food"
+    if any(k in low for k in ("water treatment", "municipal water", "scada")) and "plant" in low:
+        return "water_utilities"
+    if any(k in low for k in ("pulmonary embolism", "ct pulmonary")) and any(
+        k in low for k in ("pacs", "radiology", "worklist", "triage")
+    ):
+        return "medical_imaging"
+    if any(k in low for k in ("ev charging", "charging load")) and any(
+        k in low for k in ("substation", "grid", "distribution network")
+    ):
+        return "energy_systems"
+    return ""
+
+
 def resolve_domain_family(topic: str, ontology_lock: Optional[Dict[str, Any]] = None) -> str:
     lock = ontology_lock or {}
     candidates = [
@@ -1785,6 +2019,9 @@ def resolve_domain_family(topic: str, ontology_lock: Optional[Dict[str, Any]] = 
             return str(ranked[0].get("family") or UNRESOLVED_DOMAIN)
 
     blob = candidates[0]
+    semantic_lock = _topic_semantic_family_lock(blob)
+    if semantic_lock and semantic_lock in DOMAIN_ALIAS_GROUPS:
+        return semantic_lock
     exact = _EXACT_DOMAIN_LOOKUP.get(blob)
     if exact:
         return exact
@@ -1794,8 +2031,92 @@ def resolve_domain_family(topic: str, ontology_lock: Optional[Dict[str, Any]] = 
             best_family = str(row.get("family") or "")
             if not best_family:
                 continue
-            if not _passes_family_anchor_gate(blob, best_family):
+            if not _passes_compound_family_anchor_gate(blob, best_family):
                 continue
             if float(row.get("score") or 0.0) >= 4.5:
-                return best_family
+                return _semantic_family_override(blob, best_family, ranked)
     return UNRESOLVED_DOMAIN
+
+
+def _semantic_family_override(topic_blob: str, family: str, ranked: List[Dict[str, Any]]) -> str:
+    """Prefer operationally correct families when shallow alias scores misroute."""
+    low = str(topic_blob or "").lower()
+    ranked_families = {str(row.get("family") or "") for row in ranked if row.get("family")}
+
+    def _mentions(*terms: str) -> bool:
+        return any(term in low for term in terms)
+
+    if _mentions(
+        "ocean current",
+        "oceanographic",
+        "marine climate",
+        "marine current",
+        "buoy assimilation",
+        "marine forecasting",
+        "vessel traffic",
+        "ais fusion",
+        "port berth",
+    ):
+        if family not in {"ocean_marine", "maritime", "port_operations"} and "ocean_marine" in ranked_families:
+            return "ocean_marine"
+
+    if _mentions("contract clause", "regulatory compliance", "legal contract", "statute", "judicial precedent"):
+        if "legal_governance" in ranked_families:
+            return "legal_governance"
+        if family not in {"legal_governance", "regulatory_affairs", "regtech"} and "regulatory_affairs" in ranked_families:
+            return "regulatory_affairs"
+
+    if _mentions(
+        "mine hazard",
+        "borehole",
+        "subsurface instability",
+        "geology mining",
+        "mining hazard",
+        "autonomous mine",
+    ):
+        if family not in {"geology_mining", "mining_predictive_maintenance"} and "geology_mining" in ranked_families:
+            return "geology_mining"
+
+    if _mentions("breast imaging", "mammograph", "mammography", "bi-rads", "birads") and "medical_imaging" in ranked_families:
+        return "medical_imaging"
+    if _mentions("breast", "calcification") and _mentions("ultrasound", "lesion", "mammograph") and "medical_imaging" in ranked_families:
+        return "medical_imaging"
+
+    if _mentions(
+        "lung cancer",
+        "lung carcinoma",
+        "pulmonary oncology",
+        "survival prediction",
+        "tumor staging",
+    ) and "oncology" in ranked_families:
+        return "oncology"
+
+    if _mentions(
+        "computer vision",
+        "object detection",
+        "semantic segmentation",
+        "visual inspection",
+        "multi-camera",
+        "bounding box",
+        "video analytics",
+        "opencv",
+        "yolo",
+    ):
+        for cv_family in ("computer_vision", "computer_vision_research"):
+            if cv_family in ranked_families:
+                return cv_family
+
+    if _mentions("retail", "shelf", "store", "planogram", "sku") and "retail_business" in ranked_families:
+        return "retail_business"
+
+    if _mentions("construction", "helmet", "safety compliance", "hard hat") and "construction_safety" in ranked_families:
+        return "construction_safety"
+
+    if _mentions("pharmaceutical", "vial", "gmp", "fill-level") and any(
+        f in ranked_families for f in ("pharma_manufacturing", "pharmaceutical_engineering")
+    ):
+        for fam in ("pharma_manufacturing", "pharmaceutical_engineering"):
+            if fam in ranked_families:
+                return fam
+
+    return family
