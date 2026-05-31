@@ -1284,26 +1284,177 @@ def _spec_for_profile(profile: str) -> AgentSpec:
     return agent_for_profile(resolve_coarse_agent_id(profile))
 
 
-def methodology_steps(profile: str, topic: str) -> List[str]:
+def _methodology_spec_slots(
+    profile: str,
+) -> Dict[str, Any]:
     spec = _spec_for_profile(profile)
     infra = list(spec.get("infrastructure") or ())
     positives = list(spec.get("positive") or ())
     benchmarks = list(spec.get("benchmarks") or ())
     stress = list(spec.get("stress") or ())
+    return {
+        "ingest_primary": infra[0] if infra else (positives[0] if positives else "domain-native telemetry buses"),
+        "ingest_secondary": infra[1] if len(infra) > 1 else "cross-site reconciliation and replay services",
+        "ingest_tertiary": infra[2] if len(infra) > 2 else "",
+        "feature_primary": positives[0] if positives else "operational entity graphs",
+        "feature_secondary": positives[1] if len(positives) > 1 else (positives[0] if positives else "field coupling signals"),
+        "feature_tertiary": positives[2] if len(positives) > 2 else "",
+        "benchmark_primary": benchmarks[0] if benchmarks else "deployment KPIs",
+        "benchmark_secondary": benchmarks[1] if len(benchmarks) > 1 else "calibrated uncertainty",
+        "benchmark_extra": ", ".join(str(b) for b in benchmarks[2:5]) if len(benchmarks) > 2 else "",
+        "stress_primary": stress[0] if stress else "rare-event and infrastructure-stress regimes",
+        "stress_secondary": stress[1] if len(stress) > 1 else "cascading operational failures",
+        "stress_extra": ", ".join(str(s) for s in stress[2:5]) if len(stress) > 2 else "",
+        "deploy_path": infra[1] if len(infra) > 1 else "operational APIs with rollback-safe versioning and drift monitors",
+        "positives": positives,
+        "benchmarks": benchmarks,
+        "stress": stress,
+        "infra": infra,
+    }
 
-    ingest = infra[0] if infra else (positives[0] if positives else "domain-native telemetry buses")
-    features = positives[1] if len(positives) > 1 else (positives[0] if positives else "operational entity graphs")
-    train_target = benchmarks[0] if benchmarks else "deployment KPIs"
-    validate = stress[0] if stress else "rare-event and infrastructure-stress regimes"
-    deploy = infra[1] if len(infra) > 1 else "operational APIs with rollback-safe versioning and drift monitors"
+
+def methodology_power_steps(
+    profile: str,
+    topic: str,
+    *,
+    constraints: str = "",
+    gap_contract: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, str]]:
+    """Structured methodology stages with phase, action, deliverable, and validation hooks."""
+    gap_contract = gap_contract or {}
+    slots = _methodology_spec_slots(profile)
+    constraint_phrase = (constraints or "").strip() or "latency, synchronization, and reliability envelopes"
+    gap_limit = str(gap_contract.get("current_limitation") or "").strip()
+    gap_weak = str(gap_contract.get("scientific_weakness") or "").strip()
+    gap_challenge = str(gap_contract.get("unresolved_challenge") or "").strip()
+    gap_clause = gap_limit or gap_weak or gap_challenge
+
+    pos_join = ", ".join(str(p) for p in slots["positives"][:4]) or slots["feature_primary"]
+    bench_join = ", ".join(str(b) for b in slots["benchmarks"][:4]) or slots["benchmark_primary"]
+    stress_join = ", ".join(str(s) for s in slots["stress"][:4]) or slots["stress_primary"]
 
     return [
-        f"Ingest and align {ingest} with explicit timestamp synchronization and failover handoff.",
-        f"Build spatiotemporal features coupling {features} to measured telemetry envelopes.",
-        f"Train uncertainty-aware models with {train_target} as co-primary endpoints.",
-        f"Validate under {validate} before controlled release.",
-        f"Deploy behind {deploy}.",
+        {
+            "phase": "I — Evidence & synchronization",
+            "action": (
+                f"Ingest and harmonize {slots['ingest_primary']} with {slots['ingest_secondary']}, "
+                f"enforcing packet-level timestamp alignment, sequence integrity, and broker failover handoff "
+                f"for {topic}."
+            ),
+            "deliverable": f"Auditable telemetry corpus with gap replay and cross-site sync metadata for {pos_join}.",
+            "validation": f"Synchronization drift, ingest dropout, and late-arrival recovery under {constraint_phrase}.",
+        },
+        {
+            "phase": "II — Measurement & representation",
+            "action": (
+                f"Construct spatiotemporal representations coupling {slots['feature_primary']} and "
+                f"{slots['feature_secondary']} to measured telemetry envelopes"
+                + (f" with tertiary coupling to {slots['feature_tertiary']}." if slots["feature_tertiary"] else ".")
+            ),
+            "deliverable": "Schema-aligned feature tensors preserving modality structure and failure-case labels.",
+            "validation": (
+                f"Label fidelity, missing-data tolerance, and representation stability when {slots['stress_primary']} occurs."
+            ),
+        },
+        {
+            "phase": "III — Reasoning & uncertainty",
+            "action": (
+                f"Train uncertainty-calibrated models with co-primary endpoints {bench_join}, "
+                f"explicitly targeting {gap_clause or 'the mission scientific gap'}."
+            ),
+            "deliverable": "Versioned model artifacts with calibration reports and abstention/escalation thresholds.",
+            "validation": f"{slots['benchmark_secondary']} and OOD splits tied to domain-native holdout regimes.",
+        },
+        {
+            "phase": "IV — Domain physics & propagation",
+            "action": (
+                f"Model field propagation physics for {stress_join}, coupling inference to operational load spikes, "
+                f"queue saturation, and degraded-mode behavior—not leaderboard-only perturbations."
+            ),
+            "deliverable": "Physics-aware stress harness with propagation traces and recovery transients.",
+            "validation": f"Equilibrium recovery after {slots['stress_secondary']} with KPI restabilization gates.",
+        },
+        {
+            "phase": "V — Literature gap closure",
+            "action": (
+                "Instrument validation for each literature weakness: co-report synchronization quality, "
+                "failover recovery, and deployment KPIs under realistic load."
+            ),
+            "deliverable": "Gap-closure evidence ledger mapping claims to field-measured endpoints.",
+            "validation": "Each gap hypothesis must fail review if degraded-mode or noisy telemetry is omitted.",
+        },
+        {
+            "phase": "VI — Ablation & attribution",
+            "action": (
+                "Run controlled ablations over ingestion, representation, reasoning, and constraint-handling modules "
+                "so contribution is attributable—not feature stacking."
+            ),
+            "deliverable": "Ablation matrix linking component removals to benchmark and deployment deltas.",
+            "validation": "Mandatory comparison against strongest mission-native baselines.",
+        },
+        {
+            "phase": "VII — Stress & robustness",
+            "action": (
+                f"Execute coupled failure simulations: {stress_join} combined with broker loss, packet-loss bursts, "
+                f"telemetry corruption, and conflicting operator priorities."
+            ),
+            "deliverable": "Stress-test dossier with cascade timelines and human-system latency measurements.",
+            "validation": f"Recovery transients before release; no single-metric pass under {slots['stress_primary']}.",
+        },
+        {
+            "phase": "VIII — Deployment integration",
+            "action": (
+                f"Deploy behind {slots['deploy_path']}"
+                + (f" via {slots['ingest_tertiary']}." if slots["ingest_tertiary"] else ".")
+                + " Separate training releases from field inference with rollback-safe versioning and drift monitors."
+            ),
+            "deliverable": "Production integration runbook with operator escalation and audit trail.",
+            "validation": f"Shadow-mode parity, failover drills, and live {constraint_phrase} compliance.",
+        },
     ]
+
+
+def methodology_steps(profile: str, topic: str) -> List[str]:
+    return [step["action"] for step in methodology_power_steps(profile, topic)]
+
+
+def methodology_narrative_prose(
+    topic: str,
+    profile: str,
+    *,
+    constraints: str = "",
+    gap_contract: Optional[Dict[str, Any]] = None,
+) -> str:
+    """Publication-grade methodology section with phased work plan and validation gates."""
+    route = resolve_coarse_agent_id(profile)
+    constraint_phrase = (constraints or "").strip() or "latency, synchronization, and reliability envelopes"
+    power = methodology_power_steps(route, topic, constraints=constraints, gap_contract=gap_contract)
+    slots = _methodology_spec_slots(route)
+
+    lines = [
+        f"Methodology for {topic}",
+        "",
+        "This protocol is problem-native: each phase binds evidence acquisition, modeling, validation, "
+        "and deployment realism to domain-specific operational endpoints—not generic ML workflow scaffolding.",
+        "",
+    ]
+    current_phase = ""
+    step_num = 0
+    for block in power:
+        phase = block["phase"]
+        if phase != current_phase:
+            lines.append(f"{phase}")
+            current_phase = phase
+        step_num += 1
+        lines.append(f"{step_num}. {block['action']}")
+        lines.append(f"   Deliverable: {block['deliverable']}")
+        lines.append(f"   Validation: {block['validation']}")
+        lines.append("")
+
+    lines.append("Co-primary operational KPIs: " + (", ".join(str(b) for b in slots["benchmarks"][:5]) or slots["benchmark_primary"]) + ".")
+    lines.append("Mandatory stress regimes: " + (", ".join(str(s) for s in slots["stress"][:5]) or slots["stress_primary"]) + ".")
+    lines.append(f"Binding constraints: {constraint_phrase}.")
+    return "\n".join(lines)
 
 
 def deployment_prose(profile: str, topic: str) -> str:

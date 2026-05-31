@@ -1,0 +1,562 @@
+{
+  "summary": {
+    "topics": 15,
+    "total_sec": 1167.76,
+    "qnlp_only_leaks": 0,
+    "immutable_leaks": 0,
+    "healed": 0,
+    "audit_passed": 8,
+    "profile_match": 15
+  },
+  "results": [
+    {
+      "slug": "airport_baggage",
+      "topic_title": "AI-Based Intelligent Airport Baggage Tracking and Loss Prediction",
+      "elapsed_sec": 98.643,
+      "expected_profile": "airport_logistics",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "airport_operations",
+        "immutability_profile": "airport_logistics",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'AI-Based Intelligent Airport Baggage Tracking and Loss Prediction' → family=airport_operations, agent=airport_logistics (scores airport_logistics:16.5, airport_operations:8.0, aerial_tracking:0.64)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist",
+          "lesion",
+          "mammograph"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "airport_operations",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for AI-Based Intelligent Airport Baggage Tracking and Loss Prediction\nPhased protocol coupling domain physics, hardware-authentic inf"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "airport_operations",
+        "immutability_profile": "airport_logistics",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for AI-Based Intelligent Airport Baggage Tracking and Loss Prediction\nPhased protocol coupling domain physics, hardware-authentic inf"
+      }
+    },
+    {
+      "slug": "factory_ppe",
+      "topic_title": "Real-Time PPE and Hazard Detection on Factory Floor Camera Networks",
+      "elapsed_sec": 77.831,
+      "expected_profile": "industrial",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "industrial_phm",
+        "immutability_profile": "industrial",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 0.725,
+        "rationale": "quantum operational lock for 'Real-Time PPE and Hazard Detection on Factory Floor Camera Networks' → family=industrial_phm, agent=industrial (scores industrial:8.7, industrial_phm:8.0, agriculture_food:0.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "industrial_phm",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Real-Time PPE and Hazard Detection on Factory Floor Camera Networks\nPhased protocol coupling domain physics, hardware-authentic i"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "industrial_phm",
+        "immutability_profile": "industrial",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": false,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Real-Time PPE and Hazard Detection on Factory Floor Camera Networks\nPhased protocol coupling domain physics, hardware-authentic i"
+      }
+    },
+    {
+      "slug": "mammography_screening",
+      "topic_title": "Multi-Site Mammography Screening Triage with PACS Harmonization",
+      "elapsed_sec": 75.034,
+      "expected_profile": "medical_imaging",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "medical_imaging",
+        "immutability_profile": "medical_imaging",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.375,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'Multi-Site Mammography Screening Triage with PACS Harmonization' → family=medical_imaging, agent=medical_imaging (scores medical_imaging:18.0, clinical_control:7.0, mental_health_digital:7.0)"
+      },
+      "before": {
+        "foreign_hits": []
+      },
+      "qnlp_only": {
+        "canonical_family": "medical_imaging",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Multi-Site Mammography Screening Triage with PACS Harmonization\nPhased protocol coupling domain physics, hardware-authentic infra"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "medical_imaging",
+        "immutability_profile": "medical_imaging",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Multi-Site Mammography Screening Triage with PACS Harmonization\nPhased protocol coupling domain physics, hardware-authentic infra"
+      }
+    },
+    {
+      "slug": "snowfall_highway",
+      "topic_title": "Snowfall and Black-Ice Road Condition Forecast for Highway Maintenance",
+      "elapsed_sec": 76.416,
+      "expected_profile": "weather",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "highway_engineering",
+        "immutability_profile": "weather",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'Snowfall and Black-Ice Road Condition Forecast for Highway Maintenance' → family=highway_engineering, agent=weather (scores highway_engineering:17.0, weather:14.0, forecasting:1.6)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "highway_engineering",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Snowfall and Black-Ice Road Condition Forecast for Highway Maintenance\nPhased protocol coupling domain physics, hardware-authenti"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "highway_engineering",
+        "immutability_profile": "weather",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": false,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Snowfall and Black-Ice Road Condition Forecast for Highway Maintenance\nPhased protocol coupling domain physics, hardware-authenti"
+      }
+    },
+    {
+      "slug": "earthquake_rescue",
+      "topic_title": "Earthquake Aftershock GIS Mapping and Urban Rescue Coordination",
+      "elapsed_sec": 89.14,
+      "expected_profile": "disaster",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "construction_infrastructure",
+        "immutability_profile": "disaster",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.117,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'Earthquake Aftershock GIS Mapping and Urban Rescue Coordination' → family=construction_infrastructure, agent=disaster (scores disaster:17.025, construction_infrastructure:8.0, urban_mapping:3.2)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "construction_infrastructure",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Earthquake Aftershock GIS Mapping and Urban Rescue Coordination\nPhased protocol coupling domain physics, hardware-authentic infra"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "construction_infrastructure",
+        "immutability_profile": "disaster",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Earthquake Aftershock GIS Mapping and Urban Rescue Coordination\nPhased protocol coupling domain physics, hardware-authentic infra"
+      }
+    },
+    {
+      "slug": "soc_ransomware",
+      "topic_title": "SOC Alert Correlation and Containment for Ransomware Campaigns",
+      "elapsed_sec": 67.393,
+      "expected_profile": "cyber",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "cybersecurity",
+        "immutability_profile": "cyber",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.233,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'SOC Alert Correlation and Containment for Ransomware Campaigns' → family=cybersecurity, agent=cyber (scores cyber:12.5, cybersecurity:8.0, aerial_quality_assurance:0.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "cybersecurity",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for SOC Alert Correlation and Containment for Ransomware Campaigns\nPhased protocol coupling domain physics, hardware-authentic infras"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "cybersecurity",
+        "immutability_profile": "cyber",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for SOC Alert Correlation and Containment for Ransomware Campaigns\nPhased protocol coupling domain physics, hardware-authentic infras"
+      }
+    },
+    {
+      "slug": "atc_congestion",
+      "topic_title": "Weather-Aware ATC Congestion Prediction Using ADS-B Stream Fusion",
+      "elapsed_sec": 77.626,
+      "expected_profile": "aviation",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "aviation_intelligence",
+        "immutability_profile": "aviation",
+        "quantum_override": true,
+        "operational_ecosystem_lock": true,
+        "operational_semantics_score": 0.517,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'Weather-Aware ATC Congestion Prediction Using ADS-B Stream Fusion' → family=aviation_intelligence, agent=aviation (scores aviation:13.025, aviation_intelligence:10.0, aerospace_anomaly_detection:2.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "aviation_intelligence",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Weather-Aware ATC Congestion Prediction Using ADS-B Stream Fusion\nPhased protocol coupling domain physics, hardware-authentic inf"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "aviation_intelligence",
+        "immutability_profile": "aviation",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Weather-Aware ATC Congestion Prediction Using ADS-B Stream Fusion\nPhased protocol coupling domain physics, hardware-authentic inf"
+      }
+    },
+    {
+      "slug": "maritime_port",
+      "topic_title": "AIS Vessel Traffic Fusion and Port Berth Scheduling Optimization",
+      "elapsed_sec": 76.75,
+      "expected_profile": "maritime",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "port_operations",
+        "immutability_profile": "maritime",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.2,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'AIS Vessel Traffic Fusion and Port Berth Scheduling Optimization' → family=port_operations, agent=maritime (scores maritime:29.5, port_operations:8.0, aerial_scheduling:3.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "port_operations",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for AIS Vessel Traffic Fusion and Port Berth Scheduling Optimization\nPhased protocol coupling domain physics, hardware-authentic infr"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "port_operations",
+        "immutability_profile": "maritime",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for AIS Vessel Traffic Fusion and Port Berth Scheduling Optimization\nPhased protocol coupling domain physics, hardware-authentic infr"
+      }
+    },
+    {
+      "slug": "retail_demand",
+      "topic_title": "Retail Demand Forecasting with Seasonality and Promotional Lift",
+      "elapsed_sec": 64.326,
+      "expected_profile": "forecasting",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "retail_business",
+        "immutability_profile": "forecasting",
+        "quantum_override": false,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 1.0,
+        "rationale": "registry-aligned lock for 'Retail Demand Forecasting with Seasonality and Promotional Lift' → family=retail_business, agent=forecasting (scores forecasting:20.6, retail_business:18.0, aerial_forecasting:11.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "retail_business",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Retail Demand Forecasting with Seasonality and Promotional Lift\nPhased protocol coupling domain physics, hardware-authentic infra"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "retail_business",
+        "immutability_profile": "forecasting",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Retail Demand Forecasting with Seasonality and Promotional Lift\nPhased protocol coupling domain physics, hardware-authentic infra"
+      }
+    },
+    {
+      "slug": "hepatology_meld",
+      "topic_title": "Hepatology Cirrhosis MELD Scoring and Transplant Waitlist Triage",
+      "elapsed_sec": 65.623,
+      "expected_profile": "medical_imaging",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "hepatology",
+        "immutability_profile": "medical_imaging",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.1,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'Hepatology Cirrhosis MELD Scoring and Transplant Waitlist Triage' → family=hepatology, agent=medical_imaging (scores hepatology:12.6, medical_imaging:2.0, agriculture:0.0)"
+      },
+      "before": {
+        "foreign_hits": []
+      },
+      "qnlp_only": {
+        "canonical_family": "hepatology",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Hepatology Cirrhosis MELD Scoring and Transplant Waitlist Triage\nPhased protocol coupling domain physics, hardware-authentic infr"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "hepatology",
+        "immutability_profile": "medical_imaging",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": false,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Hepatology Cirrhosis MELD Scoring and Transplant Waitlist Triage\nPhased protocol coupling domain physics, hardware-authentic infr"
+      }
+    },
+    {
+      "slug": "warehouse_amr",
+      "topic_title": "Warehouse AMR Pick-Path Optimization Under Peak Terminal Load",
+      "elapsed_sec": 65.53,
+      "expected_profile": "industrial",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "warehouse_robotics",
+        "immutability_profile": "industrial",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 0.6667,
+        "rationale": "quantum operational lock for 'Warehouse AMR Pick-Path Optimization Under Peak Terminal Load' → family=warehouse_robotics, agent=industrial (scores warehouse_robotics:8.0, industrial:2.0, aerospace_anomaly_detection:0.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "warehouse_robotics",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Warehouse AMR Pick-Path Optimization Under Peak Terminal Load\nPhased protocol coupling domain physics, hardware-authentic infrast"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "warehouse_robotics",
+        "immutability_profile": "industrial",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": false,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Warehouse AMR Pick-Path Optimization Under Peak Terminal Load\nPhased protocol coupling domain physics, hardware-authentic infrast"
+      }
+    },
+    {
+      "slug": "mining_phm",
+      "topic_title": "Mining Haul-Truck Predictive Maintenance from Vibration Telemetry",
+      "elapsed_sec": 88.408,
+      "expected_profile": "industrial",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "mining_predictive_maintenance",
+        "immutability_profile": "industrial",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.133,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'Mining Haul-Truck Predictive Maintenance from Vibration Telemetry' → family=mining_predictive_maintenance, agent=industrial (scores mining_predictive_maintenance:18.6, industrial:11.0, aerospace_predictive_maintenance:9.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist",
+          "mammograph"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "mining_predictive_maintenance",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Mining Haul-Truck Predictive Maintenance from Vibration Telemetry\nPhased protocol coupling domain physics, hardware-authentic inf"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "mining_predictive_maintenance",
+        "immutability_profile": "industrial",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": false,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Mining Haul-Truck Predictive Maintenance from Vibration Telemetry\nPhased protocol coupling domain physics, hardware-authentic inf"
+      }
+    },
+    {
+      "slug": "wildfire_satellite",
+      "topic_title": "Wildfire Perimeter Spread Modeling from Satellite Thermal Imagery",
+      "elapsed_sec": 83.495,
+      "expected_profile": "disaster",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "wildfire_intelligence",
+        "immutability_profile": "disaster",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 0.6667,
+        "rationale": "quantum operational lock for 'Wildfire Perimeter Spread Modeling from Satellite Thermal Imagery' → family=wildfire_intelligence, agent=disaster (scores wildfire_intelligence:8.0, disaster:2.0, aerial_quality_assurance:0.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "wildfire_intelligence",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Wildfire Perimeter Spread Modeling from Satellite Thermal Imagery\nPhased protocol coupling domain physics, hardware-authentic inf"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "wildfire_intelligence",
+        "immutability_profile": "disaster",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": false,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Wildfire Perimeter Spread Modeling from Satellite Thermal Imagery\nPhased protocol coupling domain physics, hardware-authentic inf"
+      }
+    },
+    {
+      "slug": "pharma_gmp",
+      "topic_title": "Pharmaceutical Batch GMP Deviation Detection on Manufacturing Lines",
+      "elapsed_sec": 76.674,
+      "expected_profile": "industrial",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "pharma_manufacturing",
+        "immutability_profile": "industrial",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.083,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'Pharmaceutical Batch GMP Deviation Detection on Manufacturing Lines' → family=pharma_manufacturing, agent=industrial (scores pharma_manufacturing:22.6, industrial:16.6, pharmaceutical_discovery:16.0)"
+      },
+      "before": {
+        "foreign_hits": []
+      },
+      "qnlp_only": {
+        "canonical_family": "pharma_manufacturing",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Pharmaceutical Batch GMP Deviation Detection on Manufacturing Lines\nPhased protocol coupling domain physics, hardware-authentic i"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "pharma_manufacturing",
+        "immutability_profile": "industrial",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": false,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Pharmaceutical Batch GMP Deviation Detection on Manufacturing Lines\nPhased protocol coupling domain physics, hardware-authentic i"
+      }
+    },
+    {
+      "slug": "cyber_phishing",
+      "topic_title": "Enterprise Phishing Detection with MITRE-Aligned Threat Correlation",
+      "elapsed_sec": 82.294,
+      "expected_profile": "cyber",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "cybersecurity",
+        "immutability_profile": "cyber",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 0.7583,
+        "rationale": "quantum operational lock for 'Enterprise Phishing Detection with MITRE-Aligned Threat Correlation' → family=cybersecurity, agent=cyber (scores cyber:9.1, cybersecurity:8.0, aerospace_cyber_resilience:2.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "cybersecurity",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Enterprise Phishing Detection with MITRE-Aligned Threat Correlation\nPhased protocol coupling domain physics, hardware-authentic i"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "cybersecurity",
+        "immutability_profile": "cyber",
+        "sealed": true,
+        "healed": null,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Enterprise Phishing Detection with MITRE-Aligned Threat Correlation\nPhased protocol coupling domain physics, hardware-authentic i"
+      }
+    }
+  ]
+}

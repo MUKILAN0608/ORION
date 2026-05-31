@@ -106,6 +106,8 @@ def _collect_downstream_text(payload: Dict[str, Any]) -> str:
         str(summary.get("conclusion_summary") or ""),
         str(overview.get("problem_statement") or ""),
         str(blueprint.get("methodology_narrative") or ""),
+        str(payload.get("references_section") or ""),
+        str(payload.get("literature_review_narrative") or ""),
     ]
     domain = payload.get("domain_intelligence") or {}
     for key in ("primary_domain", "secondary_domain", "subdomain", "application_domain"):
@@ -121,7 +123,7 @@ def _collect_downstream_text(payload: Dict[str, Any]) -> str:
 def test_aviation_domain_classification_labels():
     domain = {"canonical_family": "aviation_intelligence", "scientific_domain": "networking"}
     labels = refine_domain_classification(domain, AVIATION_TOPIC)
-    assert labels["primary_domain"] == "Aviation Intelligence Systems"
+    assert labels["primary_domain"] == "Aviation Operational Systems"
 
 
 def test_domain_classification_overrides_multimodal_misroute():
@@ -132,9 +134,9 @@ def test_domain_classification_overrides_multimodal_misroute():
         "subdomain": "ai coordination systems",
     }
     labels = refine_domain_classification(domain, AVIATION_TOPIC)
-    assert labels["primary_domain"] == "Aviation Intelligence Systems"
+    assert labels["primary_domain"] == "Aviation Operational Systems"
     assert "multimodal" not in labels["primary_domain"].lower()
-    assert labels["secondary_domain"] == "Air Traffic Management AI"
+    assert labels["secondary_domain"] == "Air Traffic Management Engineering"
     assert "Real-Time Air Traffic Congestion Prediction" in labels["subdomain"]
     assert "networking" not in labels["primary_domain"].lower()
     assert "logistics" not in labels["application_domain"].lower()
@@ -142,7 +144,7 @@ def test_domain_classification_overrides_multimodal_misroute():
 
 def test_refine_payload_scrubs_orchestration_and_scores():
     out = refine_publication_payload(_aviation_pipeline_payload())
-    assert out["domain_intelligence"]["primary_domain"] == "Aviation Intelligence Systems"
+    assert out["domain_intelligence"]["primary_domain"] == "Aviation Operational Systems"
     assert "novelty realism" not in str(out.get("novelty", "")).lower()
     plan_text = str(out.get("plan", ""))
     assert (
@@ -206,8 +208,8 @@ def test_aviation_publication_contracts_downstream_sections():
 
     # Domain classification
     domain = payload["domain_intelligence"]
-    assert domain["primary_domain"] == "Aviation Intelligence Systems"
-    assert domain["secondary_domain"] == "Air Traffic Management AI"
+    assert domain["primary_domain"] == "Aviation Operational Systems"
+    assert domain["secondary_domain"] == "Air Traffic Management Engineering"
 
     # Research gap — publication prose, not numbered orchestration scaffold
     gap_contract = payload["research_gap_contract"]
@@ -224,6 +226,17 @@ def test_aviation_publication_contracts_downstream_sections():
     assert payload.get("literature_review_narrative")
     assert payload.get("stress_testing_narrative")
     assert payload.get("reproducibility_narrative")
+    assert payload.get("references_section")
+
+    lit = str(payload.get("literature_review_narrative") or "")
+    assert "[1]" in lit or "Graph Spatiotemporal" in lit
+    assert "Key finding" in lit or "Methodology:" in lit or "Senior reviewer synthesis" in lit or "Contribution:" in lit
+
+    novelty = str(payload.get("novelty") or "")
+    assert "Novelty relative to anchor literature" in novelty or "contribution" in novelty.lower()
+
+    refs = str(payload.get("references_section") or "")
+    assert "Graph Spatiotemporal" in refs or "[1]" in refs
 
     plan = str(payload.get("plan") or "")
     assert (
@@ -234,7 +247,7 @@ def test_aviation_publication_contracts_downstream_sections():
     assert "→" in plan or "ADS-B" in plan or "ads-b" in plan.lower() or "broker" in plan.lower()
 
     overview = payload["overview_contract"]
-    assert overview.get("domain_classification", {}).get("primary_domain") == "Aviation Intelligence Systems"
+    assert overview.get("domain_classification", {}).get("primary_domain") == "Aviation Operational Systems"
     problem = str(overview.get("problem_statement") or "")
     assert problem
     assert AVIATION_TOPIC.lower() not in problem.lower() or "operational problem" in problem.lower()
@@ -271,7 +284,7 @@ def test_aviation_legacy_adapter_exposes_refined_sections():
     payload = build_legacy_compatible_payload(seeded)
 
     assert payload["topic"] == AVIATION_TOPIC
-    assert payload["domain_intelligence"]["primary_domain"] == "Aviation Intelligence Systems"
+    assert payload["domain_intelligence"]["primary_domain"] == "Aviation Operational Systems"
 
     gap = str(payload.get("gap_dossier") or "")
     assert gap
@@ -300,12 +313,13 @@ def test_aviation_research_proposal_markdown_includes_domain_native_sections():
     """Markdown report should surface refined narratives, not generic networking baselines."""
     from orion_publication_adapter import build_legacy_compatible_payload
     from report.research_proposal_format import build_research_proposal_markdown
+    from research_contracts import build_publication_contracts
 
-    refined = build_legacy_compatible_payload(_aviation_pipeline_payload())
+    refined = build_legacy_compatible_payload(build_publication_contracts(_aviation_pipeline_payload()))
     markdown = build_research_proposal_markdown(refined)
 
-    assert "Aviation Intelligence Systems" in markdown
-    assert "Air Traffic Management AI" in markdown
+    assert "Aviation Operational Systems" in markdown
+    assert "Air Traffic Management Engineering" in markdown
     _assert_aviation_native(markdown)
     _assert_no_leakage(markdown)
 
@@ -340,7 +354,7 @@ def test_render_onscreen_reports_for_all_domains():
         assert "problem-driven methodology" not in text
 
         if domain == "aviation":
-            assert "aviation intelligence systems" in text
+            assert "aviation operational systems" in text
             assert "ads-b" in text or "atc" in text
         elif domain == "industrial":
             assert "ppe" in text or "factory" in text

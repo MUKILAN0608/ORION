@@ -48,15 +48,20 @@ else
   run_compose up -d --no-deps --force-recreate backend
 fi
 
-echo "Waiting for /health..."
-for i in $(seq 1 60); do
+echo "Waiting for /health (cold start can take ~5–6 min: embeddings + Kafka consumers + Neo4j)..."
+MAX_WAIT_SEC=420
+INTERVAL_SEC=5
+for ((elapsed=0; elapsed<MAX_WAIT_SEC; elapsed+=INTERVAL_SEC)); do
   if curl -sf http://127.0.0.1:8000/health >/dev/null 2>&1; then
-    echo "Backend ready."
+    echo "Backend ready (${elapsed}s)."
     curl -s http://127.0.0.1:8000/api/saas/health | python3 -m json.tool 2>/dev/null || \
       curl -s http://127.0.0.1:8000/api/saas/health
     exit 0
   fi
-  sleep 3
+  if (( elapsed > 0 && elapsed % 30 == 0 )); then
+    echo "  still waiting... ${elapsed}s / ${MAX_WAIT_SEC}s"
+  fi
+  sleep "$INTERVAL_SEC"
 done
-echo "Backend not ready — check: ${DOCKER[*]} logs orion-backend"
+echo "Backend not ready after ${MAX_WAIT_SEC}s — check: ${DOCKER[*]} logs orion-backend"
 exit 1

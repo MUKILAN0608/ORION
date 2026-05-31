@@ -1,0 +1,77 @@
+Wrote tests/output/reports/domain_60_final_check.json
+==============================================================================================================
+60-DOMAIN TEST — Quantum Domain NLP + Absolute Immutability (60 topics, 3329.11s)
+==============================================================================================================
+#   slug                     family                     profile            Q-leak  Imm-leak profOK healed
+--------------------------------------------------------------------------------------------------------------
+1   airport_baggage          airport_operations         airport_logistics  —       —        yes    —
+2   factory_ppe              industrial_phm             industrial         —       —        yes    —
+3   mammography_screening    medical_imaging            medical_imaging    —       —        yes    —
+4   snowfall_highway         highway_engineering        weather            —       —        yes    —
+5   earthquake_rescue        construction_infrastructu  disaster           —       —        yes    —
+6   soc_ransomware           cybersecurity              cyber              —       —        yes    —
+7   atc_congestion           aviation_intelligence      aviation           —       —        yes    —
+8   maritime_port            port_operations            maritime           —       —        yes    —
+9   retail_demand            retail_business            forecasting        —       —        yes    —
+10  hepatology_meld          hepatology                 medical_imaging    —       —        yes    —
+11  warehouse_amr            warehouse_robotics         industrial         —       —        yes    —
+12  mining_phm               mining_predictive_mainten  industrial         —       —        yes    —
+13  wildfire_satellite       wildfire_intelligence      disaster           —       —        yes    —
+14  pharma_gmp               pharma_manufacturing       industrial         —       —        yes    —
+15  cyber_phishing           cybersecurity              cyber              —       —        yes    —
+16  pathology_wsi            pathology_ai               medical_imaging    —       —        yes    —
+17  flood_hydrology          flood_risk                 disaster           —       —        yes    —
+18  semiconductor_defect     semiconductor_computer_vi  industrial         —       —        yes    —
+19  autonomous_vehicle       autonomous_vehicles        industrial         —       —        yes    —
+20  port_crane               ocean_marine               maritime           —       —        yes    —
+21  urban_traffic_signal     urban_transit              transportation     —       —        yes    —
+22  dermatology_lesion       dermatology                medical_imaging    —       —        yes    —
+23  radiology_ct_trauma      medical_imaging            medical_imaging    —       —        yes    —
+24  cps_scada_plc            cps_scada                  industrial         —       —        yes    —
+25  smart_grid_voltage       energy_systems             energy             —       —        yes    —
+26  water_treatment          water_utilities            environmental      —       —        yes    —
+27  oil_pipeline_leak        oil_gas_energy             energy             —       —        yes    —
+28  wind_turbine_pitch       renewable_wind             energy             —       —        yes    —
+29  solar_inverter           renewable_solar            energy             —       —        yes    —
+30  railway_signaling        railway_engineering        transportation     —       —        yes    —
+31  metro_crowding           rail_transit_systems       transportation     —       —        yes    —
+32  drone_delivery           last_mile_delivery         aviation           yes     —        yes    —
+33  leo_collision            space_debris               space              —       —        yes    —
+34  forest_carbon            forest_management          environmental      —       —        yes    —
+35  crop_yield               agriculture_food           agriculture        —       —        yes    —
+36  dairy_lameness           dairy_science              agriculture        —       —        yes    —
+37  fishery_quota            fisheries                  maritime           —       —        yes    —
+38  hotel_revenue            hospitality_travel         forecasting        —       —        yes    —
+39  insurance_aerial         aerial_monitoring          disaster           —       —        yes    —
+40  legal_contract           legal_governance           forecasting        —       —        yes    —
+41  education_dropout        education_learning         forecasting        —       —        yes    —
+42  energy_trading           price_optimization         forecasting        —       —        yes    —
+43  building_hvac            hvac_engineering           industrial         —       —        yes    —
+44  construction_safety      construction_safety        industrial         —       —        yes    —
+45  textile_defect           textile_manufacturing      industrial         —       —        yes    —
+46  glass_furnace            industrial_phm             industrial         —       —        yes    —
+47  ev_battery_bms           ev_battery_systems         industrial         —       —        yes    —
+48  hydrogen_electrolyzer    hydrogen_energy            energy             —       —        yes    —
+49  space_debris             space_debris               space              —       —        yes    —
+50  nuclear_instrument       nuclear_anomaly_detection  industrial         —       —        yes    —
+51  pulmonology_nodule       pulmonology                medical_imaging    —       —        yes    —
+52  biologics_cold_chain     pharma_manufacturing       industrial         —       —        yes    —
+53  volcanic_ash_reroute     aviation_intelligence      aviation           —       —        yes    —
+54  submarine_sonar          ocean_marine               maritime           —       —        yes    —
+55  vineyard_mildew          viticulture                agriculture        —       —        yes    —
+56  banking_aml              cybersecurity              cyber              —       —        yes    —
+57  ems_ambulance            emergency_medicine         disaster           —       —        yes    —
+58  landfill_methane         environmental_monitoring   environmental      —       —        yes    —
+59  fab_lithography          semiconductor_computer_vi  industrial         —       —        yes    —
+60  perimeter_thermal        defense_computer_vision    computer_vision    —       —        yes    —
+
+==============================================================================================================
+SUMMARY
+  topics: 60
+  total_sec: 3329.11
+  qnlp_only_leaks: 1
+  immutable_leaks: 0
+  healed: 0
+  audit_passed: 27
+  profile_match: 60
+==============================================================================================================

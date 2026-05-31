@@ -79,6 +79,7 @@ export interface OrionResult {
   executive_summary?: string;
   ranked_references?: LiteratureRef[];
   literature_references?: LiteratureRef[];
+  references_section?: string;
   literature_intelligence?: Record<string, unknown>;
   benchmark_intelligence?: {
     mandatory_baselines?: string[];
@@ -181,6 +182,7 @@ export interface OrionResult {
       id: string;
       title: string;
       subtitle?: string;
+      description?: string;
       kind?: string;
       order?: number;
       inputs?: string[];

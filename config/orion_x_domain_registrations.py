@@ -286,43 +286,43 @@ def _infer_profile_from_family_slug(family: str) -> str:
 
 _PUBLICATION_LABEL_OVERRIDES: Dict[str, Dict[str, str]] = {
     "aviation_intelligence": {
-        "primary_domain": "Aviation Intelligence Systems",
-        "secondary_domain": "Air Traffic Management AI",
+        "primary_domain": "Aviation Operational Systems",
+        "secondary_domain": "Air Traffic Management Engineering",
         "subdomain": "Real-Time Air Traffic Congestion Prediction",
         "application_domain": "Weather-Aware Flight Path Optimization and Airspace Coordination",
     },
     "industrial_phm": {
         "primary_domain": "Industrial Predictive Maintenance",
-        "secondary_domain": "Rotating Equipment Health Analytics",
+        "secondary_domain": "Rotating Equipment Health Engineering",
         "subdomain": "Vibration and Thermal Anomaly Detection",
         "application_domain": "Plant-Wide Asset Reliability and Downtime Reduction",
     },
     "pharma_manufacturing": {
-        "primary_domain": "Pharmaceutical Manufacturing Intelligence",
-        "secondary_domain": "GMP Batch Process Analytics",
+        "primary_domain": "Pharmaceutical Manufacturing Operations",
+        "secondary_domain": "GMP Batch Process Engineering",
         "subdomain": "Deviation Detection on Regulated Manufacturing Lines",
         "application_domain": "Batch Record Compliance and Line Stop Prevention",
     },
     "cybersecurity": {
-        "primary_domain": "Cybersecurity Operations Intelligence",
+        "primary_domain": "Cybersecurity Operations",
         "secondary_domain": "Threat Detection and Response",
         "subdomain": "SOC Alert Triage and Incident Correlation",
         "application_domain": "Enterprise Security Telemetry Fusion",
     },
     "medical_imaging": {
-        "primary_domain": "Medical Imaging Intelligence",
-        "secondary_domain": "Clinical Diagnostic Imaging AI",
+        "primary_domain": "Clinical Imaging Operations",
+        "secondary_domain": "Diagnostic Imaging Engineering",
         "subdomain": "Radiology Workflow and Lesion Detection",
         "application_domain": "Multi-Site Screening Harmonization",
     },
     "ocean_marine": {
-        "primary_domain": "Maritime Intelligence Systems",
+        "primary_domain": "Maritime Operational Systems",
         "secondary_domain": "Vessel Traffic and Port Operations",
         "subdomain": "AIS Fusion and Route Optimization",
         "application_domain": "Coastal Shipping Lane Coordination",
     },
     "forecasting": {
-        "primary_domain": "Forecasting Intelligence Systems",
+        "primary_domain": "Spatiotemporal Operational Forecasting",
         "secondary_domain": "Time-Series and Demand Forecasting",
         "subdomain": "Horizon-Aware Prediction Under Uncertainty",
         "application_domain": "Operational Planning and Resource Allocation",
@@ -479,10 +479,10 @@ def _publication_labels_for_family(family: str) -> Dict[str, str]:
     profile = immutability_profile_for_family(canon)
     profile_title = profile.replace("_", " ").title()
     return {
-        "primary_domain": f"{title} Intelligence Systems",
-        "secondary_domain": f"{profile_title} Analytics",
-        "subdomain": f"{title} Operational Modeling",
-        "application_domain": f"Field-Deployed {title} Coordination and Validation",
+        "primary_domain": f"{title} Operational Systems",
+        "secondary_domain": f"{profile_title} Engineering",
+        "subdomain": f"{title} Process Modeling",
+        "application_domain": f"Field-Deployed {title} Operations and Validation",
     }
 
 
@@ -506,7 +506,7 @@ def _synthetic_lock_defaults(family: str) -> Dict[str, Any]:
         "communication_assumptions": [f"{slug}_sensor_and_control_feedback"],
         "compute_constraints": [f"{slug}_edge_and_cloud_budget"],
         "regulatory_constraints": [f"{slug}_domain_compliance"],
-        "scientific_compatibility_family": f"{slug}_intelligence",
+        "scientific_compatibility_family": f"{slug}_operational_systems",
     }
 
 

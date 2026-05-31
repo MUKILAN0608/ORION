@@ -40,7 +40,10 @@ export function MethodologyPipeline({ result }: Props) {
       position: { x: index * 280, y: 50 + ((index % 2) * 120) },
       data: {
         title: step.title,
-        description: step.subtitle || "",
+        description: [step.subtitle, step.description, step.rationale]
+          .filter(Boolean)
+          .join(" ")
+          .slice(0, 520),
         icon: iconForKind(step.kind),
         confidence: step.kind === "deployment" ? 0.9 : step.kind === "validation" ? 0.94 : 0.96,
         active: true,

@@ -54,24 +54,26 @@ def build_ui_sections(result: Dict[str, Any]) -> List[Tuple[str, str]]:
             _s(problem_lock.get("statement") or overview.get("problem_statement")),
         ),
         ("3. Research Gap", _s(result.get("gap_dossier") or (result.get("research_gap_contract") or {}).get("summary"), 10000)),
-        ("4. Scientific Contribution", _s(result.get("novelty") or result.get("novelty_validation"), 8000)),
-        ("5. Technical Architecture", _s(result.get("plan"), 8000)),
-        ("6. Benchmark Governance", _s(result.get("dataset_benchmark_narrative"), 3000)),
-        ("7. Stress Testing", _s(result.get("stress_testing_narrative"), 2500)),
-        ("8. Deployment Realism", _s(result.get("deployment_realism_narrative"), 3000)),
+        ("4. Scientific Contribution & Novelty", _s(result.get("novelty") or result.get("novelty_validation"), 8000)),
+        ("5. Literature Review & Key Findings", _s(result.get("literature_review_narrative"), 10000)),
+        ("6. Methodology & Technical Architecture", _s(result.get("plan"), 8000)),
+        ("7. Benchmark Governance", _s(result.get("dataset_benchmark_narrative"), 3000)),
+        ("8. Stress Testing", _s(result.get("stress_testing_narrative"), 2500)),
+        ("9. Deployment Realism", _s(result.get("deployment_realism_narrative"), 3000)),
         (
-            "9. Risk Governance",
+            "10. Risk Governance",
             _s(
                 result.get("operational_risk_narrative")
                 or result.get("failure_diagnostics"),
                 3000,
             ),
         ),
-        ("10. Reproducibility", _s(result.get("reproducibility_narrative"), 2500)),
+        ("11. Reproducibility", _s(result.get("reproducibility_narrative"), 2500)),
         (
-            "11. Scientific Verdict",
+            "12. Scientific Verdict",
             _s(output_summary.get("conclusion_summary") or result.get("executive_summary"), 4000),
         ),
+        ("13. References", _s(result.get("references_section"), 12000)),
     ]
     return [(title, body) for title, body in sections if body.strip()]
 

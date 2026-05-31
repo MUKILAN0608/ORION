@@ -173,6 +173,16 @@ def score_ontology_native_entry(
         ):
             penalty += 0.45
     cred = 0.12 if str(entry.get("source") or "").lower() != "unknown" else 0.0
+    try:
+        from orion_domain_immutability_core import ai_architecture_only_score
+
+        ai_only = ai_architecture_only_score(text)
+        if ai_only >= 0.50:
+            penalty += 0.45
+        elif ai_only >= 0.38 and overlap < 0.30:
+            penalty += 0.28
+    except ImportError:
+        pass
     return round(max(0.0, min(1.0, 0.55 * overlap + cred - penalty)), 4)
 
 

@@ -51,6 +51,7 @@ export function compactOrionResult(result: OrionResult): OrionResult {
     plan: trimText((result as { plan?: string }).plan, 8000),
     research_gap_contract: result.research_gap_contract,
     methodology_blueprint: result.methodology_blueprint,
+    references_section: trimText((result as { references_section?: string }).references_section, 8000),
     literature_graph: result.literature_graph,
     literature_landscape: result.literature_landscape,
     dashboard_contract: result.dashboard_contract,

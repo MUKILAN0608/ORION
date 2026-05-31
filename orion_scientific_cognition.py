@@ -14,10 +14,12 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from orion_downstream_refinement import (
     _clean,
+    _clean_preserving_lines,
     _coarse_profile,
     _contains_forbidden,
     _profile_from_result,
     _scrub_text,
+    _scrub_text_preserve_lines,
 )
 from orion_family_agent_registry import family_agent_for
 
@@ -336,6 +338,7 @@ def build_cognition_context(result: Dict[str, Any]) -> Dict[str, Any]:
         "methodology_anchor": str(
             coarse_agent.get("methodology_anchor") or agent.get("methodology_anchor") or ""
         ),
+        "ranked_references": list(result.get("ranked_references") or [])[:24],
     }
     from orion_domain_physics_engine import enrich_cognition_context
 
@@ -1043,7 +1046,13 @@ def purge_visible_orchestration(result: Dict[str, Any]) -> Dict[str, Any]:
     for key in keys:
         val = out.get(key)
         if isinstance(val, str) and val:
-            cleaned = _vary_prose(_scrub_text(val), str(out.get("topic") or ""))
+            if key == "plan":
+                cleaned = "\n".join(
+                    _vary_prose(ln, str(out.get("topic") or "")) if ln.strip() else ln
+                    for ln in _scrub_text_preserve_lines(val).split("\n")
+                )
+            else:
+                cleaned = _vary_prose(_scrub_text(val), str(out.get("topic") or ""))
             if cleaned:
                 out[key] = cleaned
     for artifact_key in (
@@ -1113,7 +1122,8 @@ def apply_scientific_cognition(result: Dict[str, Any]) -> Dict[str, Any]:
 
     blueprint = dict(out.get("methodology_blueprint") or {})
     if out.get("plan"):
-        blueprint["methodology_narrative"] = _clean(str(out["plan"]).split("\n", 1)[0], limit=400)
+        blueprint["methodology_narrative"] = _clean_preserving_lines(str(out["plan"]), limit=3200)
+        blueprint["plan_context"] = blueprint["methodology_narrative"]
     out["methodology_blueprint"] = blueprint
 
     landscape = dict(out.get("literature_landscape") or {})

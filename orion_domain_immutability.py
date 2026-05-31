@@ -65,10 +65,11 @@ def seal_domain_immutability_lock(result: Dict[str, Any]) -> Dict[str, Any]:
     quantum = resolve_quantum_domain(topic, ontology_lock=ontology_lock)
     domain = enrich_domain_intelligence(domain, topic, ontology_lock=ontology_lock)
 
+    profile = str(quantum["immutability_profile"] or "general")
     lock = {
         "topic_title": topic,
         "canonical_family": quantum["canonical_family"],
-        "immutability_profile": quantum["immutability_profile"],
+        "immutability_profile": profile,
         "specialized_agent": quantum["specialized_agent"],
         "blocked_terms": quantum.get("blocked_terms") or [],
         "blocked_agents": quantum.get("blocked_agents") or [],
@@ -82,6 +83,16 @@ def seal_domain_immutability_lock(result: Dict[str, Any]) -> Dict[str, Any]:
         "ai_architecture_only_score": quantum.get("ai_architecture_only_score"),
         "sealed": True,
     }
+    try:
+        spec = agent_for_profile(profile)
+        if spec.get("benchmarks"):
+            lock["benchmark_native"] = list(spec["benchmarks"])
+        if spec.get("stress"):
+            lock["stress_native"] = list(spec["stress"])
+        if spec.get("infrastructure"):
+            lock["infrastructure_native"] = list(spec["infrastructure"])
+    except Exception:
+        pass
     out["domain_immutability_lock"] = lock
     out["domain_intelligence"] = domain
 
@@ -172,10 +183,48 @@ def _scrub_foreign_terms(text: str, foreign: Sequence[str]) -> str:
                 part = part.strip()
                 if len(part) >= 3:
                     out = re.sub(rf"(?<![a-z0-9]){re.escape(part)}(?![a-z0-9])", "", out, flags=re.I)
-    return re.sub(r"\s+", " ", out).strip()
+    return re.sub(r"[ \t]+", " ", out).strip()
+
+
+def _scrub_foreign_terms_preserve_lines(text: str, foreign: Sequence[str]) -> str:
+    return "\n".join(
+        line for line in (_scrub_foreign_terms(line, foreign) for line in str(text or "").splitlines()) if line
+    )
 
 
 def _regenerate_section(result: Dict[str, Any], key: str, profile: str, topic: str) -> str:
+    try:
+        from orion_domain_systems_cognition import (
+            SystemsDocumentMemory,
+            build_benchmark_governance,
+            build_failure_stress,
+            build_hardware_deployment,
+            build_operational_risk,
+            build_physics_methodology,
+            build_reproducibility_systems,
+        )
+        from orion_scientific_cognition import build_cognition_context
+
+        ctx = build_cognition_context(result)
+        memory = SystemsDocumentMemory(topic=topic, profile=profile)
+        gap = dict(result.get("research_gap_contract") or {})
+        constraints = str(result.get("constraints") or "")
+
+        if key == "plan":
+            return build_physics_methodology(topic, ctx, constraints, memory, gap_contract=gap)
+        if key == "deployment_realism_narrative":
+            return build_hardware_deployment(topic, ctx, memory)
+        if key == "dataset_benchmark_narrative":
+            return build_benchmark_governance(topic, ctx, memory)
+        if key == "stress_testing_narrative":
+            return build_failure_stress(topic, ctx, memory)
+        if key == "operational_risk_narrative":
+            return build_operational_risk(topic, ctx, memory)
+        if key == "reproducibility_narrative":
+            return build_reproducibility_systems(topic, ctx, memory)
+    except ImportError:
+        pass
+
     from orion_downstream_refinement import (
         build_dataset_benchmark_narrative,
         build_methodology_plan_prose,
@@ -188,7 +237,7 @@ def _regenerate_section(result: Dict[str, Any], key: str, profile: str, topic: s
     constraints = str(result.get("constraints") or "")
 
     if key == "plan":
-        return build_methodology_plan_prose(topic, profile, constraints)
+        return build_methodology_plan_prose(topic, profile, constraints, gap_contract=gap)
     if key == "deployment_realism_narrative":
         return deployment_prose(profile, topic)
     if key == "dataset_benchmark_narrative":
@@ -226,10 +275,15 @@ def apply_domain_immutability(result: Dict[str, Any]) -> Dict[str, Any]:
         if rebuilt:
             out[key] = rebuilt
 
+    _MULTILINE_NARRATIVE_KEYS = frozenset({"plan"})
+
     for key in _NARRATIVE_KEYS:
         val = out.get(key)
         if isinstance(val, str) and val:
-            out[key] = _scrub_foreign_terms(val, foreign)
+            if key in _MULTILINE_NARRATIVE_KEYS:
+                out[key] = _scrub_foreign_terms_preserve_lines(val, foreign)
+            else:
+                out[key] = _scrub_foreign_terms(val, foreign)
 
     gap = dict(out.get("research_gap_contract") or {})
     if gap.get("summary"):

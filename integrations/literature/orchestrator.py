@@ -83,18 +83,25 @@ def _composite_evidence_score(
 
     ont_score = 0.0
     ontology_first = False
+    ecosystem_firewall = False
     try:
         from config.orion_x_ontology_first_execution import ontology_first_execution_enabled
         from integrations.literature.ontology_native_filter import score_ontology_native_entry
 
         ontology_first = ontology_first_execution_enabled()
-        if ontology_first or ontology_lock:
+        try:
+            from orion_domain_immutability_core import literature_ecosystem_firewall_enabled
+
+            ecosystem_firewall = literature_ecosystem_firewall_enabled()
+        except ImportError:
+            pass
+        if ontology_first or ontology_lock or ecosystem_firewall:
             ont_score = score_ontology_native_entry(entry, topic, ontology_lock)
     except ImportError:
         pass
     authority_score = float((score_paper_credibility(entry) or {}).get("credibility_score", 0) or 0)
 
-    if ontology_first:
+    if ontology_first or ecosystem_firewall:
         # Semantic similarity explicitly last — ontology + venue dominate.
         if literature_use_citation_rules():
             return (

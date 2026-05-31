@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -22,6 +23,9 @@ _FORBIDDEN_DOWNSTREAM = (
     "mission-derived benchmark family",
     "explicit dataset required",
     "forecasting intelligence",
+    "optimization intelligence",
+    "coordination intelligence",
+    "analytics intelligence",
     "diagnostic evidence analytics",
     "governance advisory",
     "orchestration diagnostics",
@@ -32,6 +36,19 @@ _FORBIDDEN_DOWNSTREAM = (
     "operator_review_loop",
     "multiple_modalities",
     "partial improvements",
+    "adaptive synchronization",
+    "runtime coordination",
+    "operational dependencies",
+    "deployment intelligence",
+    "orchestration dynamics",
+    "generalized scalability",
+    "generic optimization framework",
+    "collect-preprocess-train",
+    "single-modality baseline",
+    "multimodal baseline",
+    "framework 2",
+    "framework 3",
+    "intelligence systems",
 )
 
 _PROFILE_TO_REGISTRY_FAMILY: Dict[str, str] = {
@@ -60,25 +77,25 @@ _FORBIDDEN_DOMAIN_LABELS = (
 
 _FAMILY_PUBLICATION_LABELS: Dict[str, Dict[str, str]] = {
     "aviation_intelligence": {
-        "primary_domain": "Aviation Intelligence Systems",
-        "secondary_domain": "Air Traffic Management AI",
+        "primary_domain": "Aviation Operational Systems",
+        "secondary_domain": "Air Traffic Management Engineering",
         "subdomain": "Real-Time Air Traffic Congestion Prediction",
         "application_domain": "Weather-Aware Flight Path Optimization and Airspace Coordination",
     },
     "industrial_phm": {
-        "primary_domain": "Industrial Safety Intelligence",
-        "secondary_domain": "Occupational Risk Analytics",
+        "primary_domain": "Industrial Safety Operations",
+        "secondary_domain": "Occupational Risk Engineering",
         "subdomain": "Real-Time PPE and Hazard Monitoring",
         "application_domain": "Factory-Floor Safety Coordination under Edge Constraints",
     },
     "cybersecurity": {
-        "primary_domain": "Cybersecurity Operations Intelligence",
+        "primary_domain": "Cybersecurity Operations",
         "secondary_domain": "SOC Threat Detection and Response",
         "subdomain": "EDR and Network Telemetry Correlation",
         "application_domain": "Enterprise-Scale Analyst Triage and Containment",
     },
     "medical_imaging": {
-        "primary_domain": "Clinical Imaging Intelligence",
+        "primary_domain": "Clinical Imaging Operations",
         "secondary_domain": "Diagnostic Decision Support",
         "subdomain": "Multi-Site Screening Deployment",
         "application_domain": "Radiology Workflow-Integrated Lesion Assessment",
@@ -90,8 +107,8 @@ _FAMILY_PUBLICATION_LABELS: Dict[str, Dict[str, str]] = {
         "application_domain": "Infrastructure-Constrained Real-Time Decision Support",
     },
     "pharma_manufacturing": {
-        "primary_domain": "Pharmaceutical Manufacturing Intelligence",
-        "secondary_domain": "GMP Batch Process Analytics",
+        "primary_domain": "Pharmaceutical Manufacturing Operations",
+        "secondary_domain": "GMP Batch Process Engineering",
         "subdomain": "Deviation Detection on Regulated Manufacturing Lines",
         "application_domain": "Batch Record Compliance and Line Stop Prevention",
     },
@@ -103,6 +120,24 @@ def _clean(text: Any, *, limit: int = 900) -> str:
     if len(value) <= limit:
         return value
     return value[: limit - 3].rstrip() + "..."
+
+
+def _clean_preserving_lines(text: Any, *, limit: int = 3200) -> str:
+    """Clean per line while keeping methodology section structure."""
+    lines: List[str] = []
+    for raw in str(text or "").splitlines():
+        line = re.sub(r"[ \t]+", " ", raw).strip()
+        if line:
+            lines.append(line)
+    value = "\n".join(lines)
+    if len(value) <= limit:
+        return value
+    trimmed = value[: limit - 3].rsplit("\n", 1)[0]
+    return trimmed.rstrip() + "\n..."
+
+
+def _scrub_text_preserve_lines(text: str) -> str:
+    return "\n".join(line for line in (_scrub_text(raw) for raw in str(text or "").splitlines()) if line)
 
 
 def _contains_forbidden(text: str) -> bool:
@@ -134,8 +169,12 @@ def sanitize_publication_payload(result: Dict[str, Any]) -> Dict[str, Any]:
 
     def _clean_field(key: str, value: str) -> str:
         cleaned = _HALT_SCRUB_RE.sub("", value)
-        cleaned = _scrub_text(cleaned)
-        cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,;-")
+        if key in {"plan", "methodology_narrative", "plan_context", "description", "subtitle", "references_section", "literature_review_narrative", "novelty", "novelty_validation"}:
+            cleaned = _scrub_text_preserve_lines(cleaned)
+            cleaned = _clean_preserving_lines(cleaned, limit=3200)
+        else:
+            cleaned = _scrub_text(cleaned)
+            cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,;-")
         if key == "publication_readiness" and (
             not cleaned or _HALT_SCRUB_RE.search(value) or len(cleaned) < 12
         ):
@@ -278,6 +317,183 @@ def build_scientific_contribution_prose(topic: str, profile: str, gap_contract: 
     return _clean(contribution_prose(topic, profile, gap_contract=gap_contract), limit=680)
 
 
+def _literature_findings_max_refs() -> int:
+    return int(os.getenv("ORION_LITERATURE_FINDINGS_MAX_REFS", "24"))
+
+
+def _literature_novelty_max_refs() -> int:
+    return int(os.getenv("ORION_LITERATURE_NOVELTY_MAX_REFS", "12"))
+
+
+def _literature_references_max_refs() -> int:
+    return int(os.getenv("ORION_LITERATURE_REFERENCES_MAX_REFS", "60"))
+
+
+def _enrich_ranked_references(result: Dict[str, Any], topic: str) -> List[Dict[str, Any]]:
+    refs = [r for r in list(result.get("ranked_references") or []) if isinstance(r, dict)]
+    if not refs:
+        return []
+    try:
+        from orion_literature_cognition import enrich_reference_literature_fields
+        from orion_scientific_cognition import build_cognition_context
+
+        ctx = build_cognition_context(result)
+        clusters = list(result.get("cluster_names") or [])
+        return [
+            enrich_reference_literature_fields(r, topic, ctx, cluster_names=clusters)
+            for r in refs
+        ]
+    except ImportError:
+        return refs
+
+
+def _ref_limitation_snippet(ref: Dict[str, Any]) -> str:
+    for key in ("limitations", "weaknesses", "methodology_limitations", "deployment_limitations"):
+        raw = ref.get(key)
+        if isinstance(raw, str) and raw.strip():
+            return _clean(raw, limit=220)
+        if isinstance(raw, list):
+            parts = [str(x).strip() for x in raw if str(x).strip()]
+            if parts:
+                return _clean("; ".join(parts[:2]), limit=220)
+    rel = ref.get("relevance_score")
+    if rel is not None and float(rel or 0) < 0.55:
+        return "Peripheral mission alignment; operational deployment evidence is limited."
+    metrics = list(ref.get("reported_metrics") or [])
+    if not metrics:
+        return "Evaluation metrics and deployment endpoints are under-documented."
+    return ""
+
+
+def _ref_finding_snippet(ref: Dict[str, Any]) -> str:
+    for key in (
+        "key_finding",
+        "finding",
+        "summary",
+        "abstract",
+        "mission_relevance_rationale",
+        "connection_summary",
+    ):
+        raw = ref.get(key)
+        if isinstance(raw, str) and raw.strip():
+            return _clean(raw, limit=280)
+    meth = str(ref.get("methodology_family") or ref.get("methodology") or "").strip()
+    datasets = [str(d) for d in list(ref.get("mentioned_datasets") or [])[:3] if str(d).strip()]
+    metrics = [str(m) for m in list(ref.get("reported_metrics") or [])[:4] if str(m).strip()]
+    parts: List[str] = []
+    if meth:
+        parts.append(f"Demonstrates {meth}")
+    if datasets:
+        parts.append(f"on {', '.join(datasets)}")
+    if metrics:
+        parts.append(f"reporting {', '.join(metrics)}")
+    return _clean(" ".join(parts), limit=280) if parts else ""
+
+
+def build_literature_findings_prose(
+    result: Dict[str, Any],
+    topic: str,
+    *,
+    synthesis: str = "",
+) -> str:
+    """Per-paper literature review with findings, limitations, and mission relevance."""
+    refs = [r for r in list(result.get("ranked_references") or []) if isinstance(r, dict)][
+        : _literature_findings_max_refs()
+    ]
+    clusters = [str(c) for c in list(result.get("cluster_names") or []) if str(c).strip()][:6]
+    dedicated = _scrub_text(synthesis)
+    lines: List[str] = [
+        f"Literature review for {topic}",
+        "",
+    ]
+    if clusters:
+        lines.append(f"Evidence clusters: {', '.join(clusters)}.")
+    lines.append(f"The ranked corpus contains {len(refs)} anchor papers selected for mission alignment.")
+    lines.append("")
+
+    if not refs:
+        lines.append("No ranked references were attached to this run.")
+        return "\n".join(lines)
+
+    for idx, ref in enumerate(refs, start=1):
+        title = _clean(ref.get("title"), limit=180) or "Untitled"
+        venue = _clean(ref.get("venue") or ref.get("journal"), limit=90)
+        year = str(ref.get("year") or ref.get("published") or "n.d.")
+        cites = str(ref.get("citations") or "0")
+        cluster = _clean(
+            ref.get("cluster_label") or ref.get("methodology_group_id") or ref.get("cluster_name"),
+            limit=80,
+        )
+        finding = _ref_finding_snippet(ref)
+        limitation = _ref_limitation_snippet(ref)
+        meth = _clean(ref.get("methodology_family") or ref.get("methodology"), limit=100)
+
+        lines.append(f"[{idx}] {title}")
+        meta = f"    {venue} ({year}) · Citations: {cites}"
+        if cluster:
+            meta += f" · Cluster: {cluster}"
+        lines.append(meta)
+        if meth:
+            lines.append(f"    Methodology: {meth}")
+        if finding:
+            lines.append(f"    Key finding: {finding}")
+        if limitation:
+            lines.append(f"    Limitation: {limitation}")
+        lines.append("")
+
+    if dedicated and dedicated.lower() not in "\n".join(lines).lower():
+        lines.extend(["Synthesis:", dedicated])
+    return _clean_preserving_lines("\n".join(lines), limit=12000)
+
+
+def build_novelty_with_literature_prose(
+    topic: str,
+    profile: str,
+    result: Dict[str, Any],
+    gap_contract: Dict[str, Any],
+) -> str:
+    """Scientific contribution and novelty explicitly contrasted with anchor literature."""
+    base = build_scientific_contribution_prose(topic, profile, gap_contract)
+    refs = [r for r in list(result.get("ranked_references") or []) if isinstance(r, dict)][
+        : _literature_novelty_max_refs()
+    ]
+    gap_weak = _clean(gap_contract.get("scientific_weakness") or gap_contract.get("current_limitation"), limit=220)
+    lines = [base, "", "Novelty relative to anchor literature:"]
+
+    if gap_weak:
+        lines.append(f"- Closes gap: {gap_weak}")
+
+    for ref in refs[:10]:
+        title = _clean(ref.get("title"), limit=100)
+        if not title:
+            continue
+        limitation = _ref_limitation_snippet(ref)
+        finding = _ref_finding_snippet(ref)
+        if limitation:
+            lines.append(f"- Versus [{title}]: addresses {limitation}")
+        elif finding:
+            lines.append(f"- Extends [{title}] by targeting deployment realism beyond {finding[:120]}")
+        else:
+            lines.append(f"- Differentiates from [{title}] through domain-native validation and stress coupling.")
+
+    blueprint = dict(result.get("methodology_blueprint") or {})
+    anchor_papers = [str(p).strip() for p in list(blueprint.get("anchor_papers") or []) if str(p).strip()][:3]
+    if anchor_papers:
+        lines.append(f"- Anchor papers informing the protocol: {', '.join(anchor_papers)}.")
+
+    return _clean_preserving_lines("\n".join(lines), limit=3200)
+
+
+def build_references_section(result: Dict[str, Any]) -> str:
+    from report.ieee_references import build_ieee_references_section
+
+    refs = list(result.get("ranked_references") or result.get("literature_references") or [])
+    body = build_ieee_references_section(
+        refs, title="References", max_refs=_literature_references_max_refs()
+    ).strip()
+    return body.lstrip("#").strip() if body.startswith("#") else body
+
+
 def build_verdict_prose(result: Dict[str, Any], gap_contract: Dict[str, Any]) -> str:
     """Senior reviewer verdict — does not restate research gap prose."""
     from orion_scientific_realism import ReportNarrativeMemory, build_senior_verdict
@@ -297,15 +513,24 @@ def build_stress_testing_prose(profile: str, topic: str) -> str:
     return _clean(stress_prose(_coarse_profile(profile), topic), limit=700)
 
 
-def build_methodology_plan_prose(topic: str, profile: str, constraints: str) -> str:
-    from orion_domain_specialized_agents import methodology_steps
+def build_methodology_plan_prose(
+    topic: str,
+    profile: str,
+    constraints: str,
+    *,
+    gap_contract: Optional[Dict[str, Any]] = None,
+) -> str:
+    from orion_domain_specialized_agents import methodology_narrative_prose
 
-    constraint_phrase = _clean(constraints, limit=120) or "latency, synchronization, and reliability envelopes"
-    route = _coarse_profile(profile)
-    steps = methodology_steps(route, topic)
-    lines = [f"Operational workflow for {topic}:"] + [f"{i}. {step}" for i, step in enumerate(steps, 1)]
-    lines.append(f"Runtime constraints: {constraint_phrase}.")
-    return "\n".join(lines)
+    return _clean_preserving_lines(
+        methodology_narrative_prose(
+            topic,
+            _coarse_profile(profile),
+            constraints=constraints,
+            gap_contract=gap_contract,
+        ),
+        limit=3200,
+    )
 
 
 def build_deployment_narrative(topic: str, profile: str, result: Dict[str, Any]) -> str:
@@ -329,7 +554,7 @@ def build_dataset_benchmark_narrative(topic: str, profile: str, result: Dict[str
             for bad in ("multimodal", "single-modality", "fusion baseline", "networking", "queueing")
         )
     ][:4]
-    refs = list(result.get("ranked_references") or [])[:6]
+    refs = list(result.get("ranked_references") or [])[:12]
     datasets = []
     metrics = []
     for ref in refs:
@@ -358,7 +583,13 @@ def build_literature_review_narrative(
     profile: str,
     landscape: Dict[str, Any],
     cluster_names: Sequence[str],
+    *,
+    result: Optional[Dict[str, Any]] = None,
 ) -> str:
+    if result and list(result.get("ranked_references") or []):
+        consensus = _scrub_text(str(landscape.get("literature_consensus") or ""))
+        return build_literature_findings_prose(result, topic, synthesis=consensus)
+
     from orion_domain_specialized_agents import literature_gap_prose
 
     clusters = ", ".join(list(cluster_names)[:4]) if cluster_names else "domain-native methodological lines"
@@ -371,7 +602,7 @@ def build_literature_review_narrative(
 def build_reproducibility_prose(result: Dict[str, Any]) -> str:
     infra = list((result.get("infrastructure_assumptions_lock") or {}).get("assumptions") or [])[:4]
     constraints = _clean(result.get("constraints"), limit=200)
-    refs = list(result.get("ranked_references") or [])[:3]
+    refs = list(result.get("ranked_references") or [])[:8]
     dataset_hint = ", ".join(
         str((ref or {}).get("title") or "")[:60] for ref in refs if isinstance(ref, dict)
     )
@@ -385,17 +616,26 @@ def build_reproducibility_prose(result: Dict[str, Any]) -> str:
     )
 
 
-def _extract_plan_steps(plan: str, *, limit: int = 8) -> List[Dict[str, str]]:
+def _extract_plan_steps(plan: str, *, limit: int = 12) -> List[Dict[str, str]]:
     """Parse numbered methodology steps from inline or multiline plan prose."""
     text = str(plan or "").strip()
     if not text:
         return []
     steps: List[Dict[str, str]] = []
+    for match in re.finditer(r"(?:^|\n)(\d+)\.\s+(.+?)(?=\n\s*(?:Deliverable|Validation|\d+\.)|\Z)", text, re.S):
+        body = re.sub(r"\s+", " ", match.group(2)).strip(" .")
+        if not body:
+            continue
+        steps.append({"title": body[:100], "subtitle": body[:480]})
+        if len(steps) >= limit:
+            return steps
     for match in re.finditer(r"(?:^|\s)(\d+)\.\s+(.+?)(?=(?:\s\d+\.\s+)|$)", text, re.S):
         body = re.sub(r"\s+", " ", match.group(2)).strip(" .")
         if not body:
             continue
-        steps.append({"title": body[:80], "subtitle": body[:220]})
+        if any(body == s.get("subtitle") for s in steps):
+            continue
+        steps.append({"title": body[:100], "subtitle": body[:480]})
         if len(steps) >= limit:
             return steps
     for line in text.split("\n"):
@@ -403,7 +643,7 @@ def _extract_plan_steps(plan: str, *, limit: int = 8) -> List[Dict[str, str]]:
         if line and line[0].isdigit() and ". " in line:
             body = line.split(". ", 1)[-1].strip()
             if body:
-                steps.append({"title": body[:80], "subtitle": body[:220]})
+                steps.append({"title": body[:100], "subtitle": body[:480]})
     return steps[:limit]
 
 
@@ -449,14 +689,18 @@ def _sync_methodology_blueprint(out: Dict[str, Any]) -> Dict[str, Any]:
     contract_hints = _contract_trace_hints(out)
 
     def _enrich_subtitle(step: Dict[str, Any], *, step_index: int = 0) -> Dict[str, Any]:
-        subtitle = _clean(str(step.get("subtitle") or step.get("title") or ""), limit=220)
+        subtitle = _clean(str(step.get("subtitle") or step.get("title") or ""), limit=480)
+        description = _clean(str(step.get("description") or ""), limit=720)
         if step_index == 0 and context_lead and context_lead.lower() not in subtitle.lower():
-            subtitle = _clean(f"{context_lead} {subtitle}", limit=220)
+            subtitle = _clean(f"{context_lead} {subtitle}", limit=480)
         if contract_hints:
             hint = contract_hints[step_index % len(contract_hints)]
             if hint.lower() not in subtitle.lower():
-                subtitle = _clean(f"{subtitle} {hint}", limit=220)
-        return {**step, "subtitle": subtitle}
+                subtitle = _clean(f"{subtitle} {hint}", limit=480)
+        enriched = {**step, "subtitle": subtitle}
+        if description:
+            enriched["description"] = description
+        return enriched
 
     if existing_steps:
         merged_steps: List[Dict[str, Any]] = []
@@ -465,16 +709,42 @@ def _sync_methodology_blueprint(out: Dict[str, Any]) -> Dict[str, Any]:
                 merged_steps.append(base)
                 continue
             merged = dict(base)
+            existing_sub = _clean(str(merged.get("subtitle") or merged.get("title") or ""), limit=480)
             if idx < len(parsed):
                 plan_step = parsed[idx]
-                merged["subtitle"] = _clean(
-                    str(plan_step.get("subtitle") or plan_step.get("title") or merged.get("subtitle") or ""),
-                    limit=220,
+                plan_body = _clean(
+                    str(plan_step.get("subtitle") or plan_step.get("title") or ""),
+                    limit=480,
                 )
+                if plan_body:
+                    merged["execution_alignment"] = plan_body
+                    # Preserve rich blueprint subtitles; only backfill thin steps from plan.
+                    if len(existing_sub) < 100 and not merged.get("rationale"):
+                        merged["subtitle"] = plan_body
+                    elif plan_body.lower() not in existing_sub.lower():
+                        merged["description"] = _clean(
+                            f"{existing_sub} Execution alignment: {plan_body}",
+                            limit=720,
+                        )
             if not str(merged.get("rationale") or "").strip():
                 merged["rationale"] = _clean(
                     "This stage keeps the workflow accountable to the stated mission gap and operational constraints.",
-                    limit=220,
+                    limit=320,
+                )
+            validation = list(merged.get("validation_focus") or [])
+            checks = list(merged.get("checks") or [])
+            if validation or checks:
+                merged["description"] = _clean(
+                    " ".join(
+                        part
+                        for part in [
+                            str(merged.get("description") or merged.get("subtitle") or ""),
+                            f"Validation: {', '.join(str(v) for v in validation[:3])}." if validation else "",
+                            f"Checks: {', '.join(str(c) for c in checks[:2])}." if checks else "",
+                        ]
+                        if part
+                    ),
+                    limit=720,
                 )
             merged_steps.append(_enrich_subtitle(merged, step_index=idx))
         blueprint["steps"] = merged_steps
@@ -492,9 +762,9 @@ def _sync_methodology_blueprint(out: Dict[str, Any]) -> Dict[str, Any]:
             )
             for idx, step in enumerate(parsed)
         ]
-    lead = plan.split("\n", 1)[0].strip()
-    if lead:
-        blueprint["methodology_narrative"] = _clean(lead, limit=400)
+    if plan.strip():
+        blueprint["methodology_narrative"] = _clean_preserving_lines(plan, limit=3200)
+        blueprint["plan_context"] = blueprint["methodology_narrative"]
     out["methodology_blueprint"] = blueprint
     return out
 
@@ -537,13 +807,15 @@ def _sanitize_literature_landscape(landscape: Dict[str, Any], cluster_names: Seq
 def _downstream_self_heal(out: Dict[str, Any], *, topic: str, profile: str, gap_contract: Dict[str, Any]) -> Dict[str, Any]:
     """Regenerate any downstream field that still carries orchestration or validator leakage."""
     checks = (
-        ("novelty", lambda: build_scientific_contribution_prose(topic, profile, gap_contract)),
-        ("novelty_validation", lambda: build_scientific_contribution_prose(topic, profile, gap_contract)),
-        ("plan", lambda: build_methodology_plan_prose(topic, profile, str(out.get("constraints") or ""))),
+        ("novelty", lambda: build_novelty_with_literature_prose(topic, profile, out, gap_contract)),
+        ("novelty_validation", lambda: build_novelty_with_literature_prose(topic, profile, out, gap_contract)),
+        ("plan", lambda: build_methodology_plan_prose(
+            topic, profile, str(out.get("constraints") or ""), gap_contract=gap_contract
+        )),
         ("deployment_realism_narrative", lambda: build_deployment_narrative(topic, profile, out)),
         ("dataset_benchmark_narrative", lambda: build_dataset_benchmark_narrative(topic, profile, out)),
         ("literature_review_narrative", lambda: build_literature_review_narrative(
-            topic, profile, dict(out.get("literature_landscape") or {}), list(out.get("cluster_names") or [])
+            topic, profile, dict(out.get("literature_landscape") or {}), list(out.get("cluster_names") or []), result=out
         )),
         ("stress_testing_narrative", lambda: build_stress_testing_prose(profile, topic)),
         ("reproducibility_narrative", lambda: build_reproducibility_prose(out)),
@@ -577,6 +849,7 @@ def refine_publication_payload(result: Dict[str, Any]) -> Dict[str, Any]:
             out["ranked_references"] = enrich_references_batch(refs, topic)
         except Exception:
             pass
+    out["ranked_references"] = _enrich_ranked_references(out, topic)
     domain = dict(out.get("domain_intelligence") or {})
     profile = _profile_from_result(out)
     gap_contract = dict(out.get("research_gap_contract") or {})
@@ -603,7 +876,7 @@ def refine_publication_payload(result: Dict[str, Any]) -> Dict[str, Any]:
         problem_lock["statement"] = research_statement
         out["problem_statement_lock"] = problem_lock
 
-    novelty = build_scientific_contribution_prose(topic, profile, gap_contract)
+    novelty = build_novelty_with_literature_prose(topic, profile, out, gap_contract)
     if novelty:
         out["novelty"] = novelty
         out["novelty_validation"] = novelty
@@ -618,18 +891,23 @@ def refine_publication_payload(result: Dict[str, Any]) -> Dict[str, Any]:
     landscape = _sanitize_literature_landscape(dict(out.get("literature_landscape") or {}), cluster_names)
     out["literature_landscape"] = landscape
 
-    methodology_narrative = _clean(build_methodology_plan_prose(topic, profile, constraints), limit=1200)
+    methodology_narrative = _clean_preserving_lines(
+        build_methodology_plan_prose(topic, profile, constraints, gap_contract=gap_contract),
+        limit=3200,
+    )
     blueprint = _sanitize_methodology_blueprint(dict(out.get("methodology_blueprint") or {}))
     if methodology_narrative:
-        blueprint["methodology_narrative"] = methodology_narrative.split("\n", 1)[0]
+        blueprint["methodology_narrative"] = methodology_narrative
+        blueprint["plan_context"] = methodology_narrative
     out["methodology_blueprint"] = blueprint
-    out["plan"] = build_methodology_plan_prose(topic, profile, constraints)
+    out["plan"] = build_methodology_plan_prose(topic, profile, constraints, gap_contract=gap_contract)
 
     out["deployment_realism_narrative"] = build_deployment_narrative(topic, profile, out)
     out["dataset_benchmark_narrative"] = build_dataset_benchmark_narrative(topic, profile, out)
     out["literature_review_narrative"] = build_literature_review_narrative(
-        topic, profile, landscape, cluster_names
+        topic, profile, landscape, cluster_names, result=out
     )
+    out["references_section"] = build_references_section(out)
 
     output_summary = dict(out.get("output_summary_contract") or {})
     output_summary["conclusion_summary"] = build_verdict_prose(out, gap_contract)
@@ -656,13 +934,57 @@ def refine_publication_payload(result: Dict[str, Any]) -> Dict[str, Any]:
 
     out = apply_scientific_realism(out)
     out = apply_scientific_cognition(out)
+
+    if not str(out.get("operational_risk_narrative") or "").strip():
+        try:
+            from orion_domain_systems_cognition import SystemsDocumentMemory, build_operational_risk
+            from orion_scientific_cognition import build_cognition_context, _resolve_cognition_profile
+
+            ctx = build_cognition_context(out)
+            profile = _resolve_cognition_profile(out)
+            memory = SystemsDocumentMemory(topic=topic, profile=profile)
+            out["operational_risk_narrative"] = build_operational_risk(topic, ctx, memory)
+        except ImportError:
+            pass
+
+    findings = build_literature_findings_prose(
+        out,
+        topic,
+        synthesis=str((out.get("literature_landscape") or {}).get("literature_consensus") or ""),
+    )
+    critique = str(out.get("literature_review_narrative") or "").strip()
+    if critique and critique.lower() not in findings.lower():
+        out["literature_review_narrative"] = _clean_preserving_lines(
+            f"{findings}\n\nReviewer synthesis:\n{critique}",
+            limit=12000,
+        )
+    else:
+        out["literature_review_narrative"] = findings
+    out["novelty"] = build_novelty_with_literature_prose(topic, profile, out, gap_contract)
+    out["novelty_validation"] = out["novelty"]
+    out["references_section"] = build_references_section(out)
+
     out = _sync_methodology_blueprint(out)
 
     try:
         from orion_domain_immutability import apply_domain_immutability
 
-        out = apply_domain_immutability(out)
-        out.pop("_domain_immutability_audit", None)
+        for _attempt in range(3):
+            out = apply_domain_immutability(out)
+            audit = out.get("_domain_immutability_audit") or {}
+            if audit.get("passed"):
+                break
+        audit = out.pop("_domain_immutability_audit", None)
+        if isinstance(audit, dict):
+            out["_domain_immutability_summary"] = {
+                "passed": audit.get("passed"),
+                "domain_passed": (audit.get("domain") or {}).get("passed"),
+                "cluster_passed": (audit.get("clusters") or {}).get("passed"),
+                "native_passed": (audit.get("benchmark_stress_human") or {}).get("passed"),
+                "literature_contaminated": (audit.get("literature_ecosystem") or {}).get(
+                    "contaminated_count", 0
+                ),
+            }
         out.pop("_domain_consistency_validation", None)
     except ImportError:
         pass
@@ -676,11 +998,15 @@ def refine_publication_payload(result: Dict[str, Any]) -> Dict[str, Any]:
             "dataset_benchmark_narrative",
             "literature_review_narrative",
             "stress_testing_narrative",
+            "operational_risk_narrative",
             "executive_summary",
         ):
             val = out.get(key)
             if isinstance(val, str) and val and detect_generic_methodology_hard(val):
-                out[key] = _scrub_text(val)
+                if key == "plan":
+                    out[key] = _scrub_text_preserve_lines(val)
+                else:
+                    out[key] = _scrub_text(val)
     except ImportError:
         pass
 

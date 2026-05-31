@@ -12,8 +12,11 @@ from typing import Any, Dict, List, Optional, Sequence, Set
 _FORBIDDEN_LIT = re.compile(
     r"(?i)(unresolved domain|unresolved ecosystem|unresolved benchmark|"
     r"intelligence systems|forecasting intelligence|optimization intelligence|"
-    r"analytics intelligence|framework intelligence|domain ecosystem|"
+    r"analytics intelligence|framework intelligence|coordination framework|"
+    r"domain ecosystem|mission systems|"
     r"deployment detail remains limited|benchmark reporting is incomplete|"
+    r"methodology improves performance|evaluation weakness remains|"
+    r"unresolved domain ecosystem|contributes evidence on|"
     r"reproducibility detail is limited|mission-aligned evidence|"
     r"mission-aligned cluster|differentiates itself by applying|"
     r"operational benchmark|multimodal benchmark|generic baseline reporting|"
@@ -21,7 +24,8 @@ _FORBIDDEN_LIT = re.compile(
     r"the reported approach|anchor evidence for the mission|"
     r"deployment intelligence|adaptive synchronization|domain signals|"
     r"operational dependencies|runtime coordination|collect/preprocess/train|"
-    r"generic feature extraction|generic robustness)"
+    r"generic feature extraction|generic robustness|orchestration dynamics|"
+    r"generalized scalability|optimization intelligence|coordination intelligence)"
 )
 
 _NUMBERED_VARIANT = re.compile(r"\b\d+\s*$|\bvariant\s*\d+\b", re.I)
@@ -185,6 +189,11 @@ def _limitation_phrase(blob: str, ref: Dict[str, Any], profile: str) -> str:
         "weather": "sensor-grid dropout and visibility-collapse coupling are underrepresented in stress tests",
         "forecasting": "regime-shift holdouts and promotional-lift propagation are absent from evaluation design",
         "computer_vision": "multi-camera clock drift and calibration collapse under burst load are not co-primary endpoints",
+        "transportation": "signal-phase drift and corridor queue spillback under multimodal load are not co-evaluated",
+        "energy": "voltage oscillation under inverter dropout and load-step propagation is under-tested",
+        "agriculture": "soil-moisture sensor dropout and seasonal regime shift are absent from holdout design",
+        "environmental": "gauge failure under precipitation-front propagation is not a co-primary endpoint",
+        "space": "ephemeris drift and tracking-station dropout coupling are thinly stressed",
     }
     if re.search(r"\blimitation|\bhowever|\bfuture work|\bweak\b", blob, flags=re.I):
         m = re.search(r"(?:however|limitation[s]?)[^.]{20,160}\.", blob, flags=re.I)
@@ -216,7 +225,9 @@ def _methodology_from_title(title: str) -> str:
             "modeling",
         )
         if not any(phrase.lower().endswith(s) for s in action_suffixes):
-            phrase = f"{phrase} Modeling"
+            phrase = f"{phrase} {action_suffixes[len(words) % len(action_suffixes)].title()}"
+        if is_forbidden_literature_text(phrase):
+            return ""
         return phrase
     return head[:60]
 
@@ -321,7 +332,8 @@ def extract_paper_novelty(ref: Dict[str, Any], topic: str, ctx: Optional[Dict[st
 
     custom = _clean(ref.get("novelty_role") or ref.get("scientific_contribution") or "", limit=200)
     if custom and not is_forbidden_literature_text(custom):
-        return custom
+        if not re.search(r"(?i)contributes evidence on|unresolved domain ecosystem", custom):
+            return custom
 
     detail_parts: List[str] = []
     arch = _architecture_phrase(blob_low)
@@ -344,6 +356,11 @@ def extract_paper_novelty(ref: Dict[str, Any], topic: str, ctx: Optional[Dict[st
         "weather": "nowcast fusion under roadside sensor-dropout and visibility-collapse",
         "forecasting": "regime-shift-aware horizon forecasting under demand-hierarchy shock propagation",
         "computer_vision": "multi-camera temporal fusion under frame-dropout and calibration drift",
+        "transportation": "corridor signal coordination under queue spillback and phase-drift propagation",
+        "energy": "voltage stability control under inverter dropout and load-step shock",
+        "agriculture": "field-scale yield forecasting under sensor dropout and seasonal regime shift",
+        "environmental": "watershed nowcasting under gauge failure and precipitation-front coupling",
+        "space": "conjunction screening under ephemeris drift and tracking-station dropout",
     }.get(profile, "")
     if not detail_parts and profile_novelty:
         detail_parts.append(profile_novelty)
@@ -424,6 +441,11 @@ def extract_scientific_contribution_bottleneck(
         "weather": "nowcast stability under sensor dropout and visibility-collapse regimes",
         "forecasting": "demand propagation under regime shift and promotional-lift shock",
         "computer_vision": "multi-camera inference stability under calibration drift and frame burst load",
+        "transportation": "corridor throughput collapse under signal-phase drift and multimodal queue spillback",
+        "energy": "grid voltage instability under inverter dropout and load-step propagation",
+        "agriculture": "yield forecasting under soil-moisture sensor dropout and seasonal regime shift",
+        "environmental": "watershed response under gauge failure and precipitation-front propagation",
+        "space": "conjunction assessment under ephemeris drift and tracking-station dropout",
     }
     custom = profile_bottleneck.get(profile, "")
     if custom:
@@ -452,6 +474,11 @@ def extract_paper_evaluation_weaknesses(
         "weather": "Sensor-grid dropout and maintenance-dispatch coupling are underrepresented in stress design.",
         "forecasting": "Regime-shift and promotional-lift propagation are absent from longitudinal holdout design.",
         "computer_vision": "Multi-camera synchronization drift and calibration collapse under burst frames are omitted.",
+        "transportation": "Signal-phase drift, corridor spillback, and degraded-mode dispatch coupling are under-stressed.",
+        "energy": "Inverter dropout, voltage oscillation, and load-step propagation are not co-primary KPIs.",
+        "agriculture": "Soil-moisture sensor dropout and seasonal regime shift are absent from field holdouts.",
+        "environmental": "Gauge failure and precipitation-front propagation are not jointly evaluated.",
+        "space": "Ephemeris drift and tracking-station dropout are thinly represented in stress replay.",
     }
     if re.search(r"\bsynthetic\b|\bsimulat|\bclean split\b|\biid\b", blob):
         out.append("Evaluation conditions appear synthetic or IID-heavy relative to field telemetry variance.")

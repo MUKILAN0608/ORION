@@ -28,7 +28,7 @@ RUN chmod +x /entrypoint.sh
 
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=360s --retries=5 \
   CMD curl -sf http://localhost:8000/health || exit 1
 
 ENTRYPOINT ["/entrypoint.sh"]

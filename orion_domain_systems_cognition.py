@@ -26,7 +26,11 @@ _FORBIDDEN_VISIBLE = re.compile(
     r"governance agent|hallucination agent|ontology-native execution|pipeline warning|"
     r"synthesis halted|runtime coordination|operational dependencies|domain signals|"
     r"generalized operational|ai coordination systems|mission-aligned cluster|"
-    r"collect\s*[-–>]\s*preprocess|novelty realism|gap coverage score)"
+    r"collect\s*[-–>]\s*preprocess|novelty realism|gap coverage score|"
+    r"adaptive synchronization|deployment intelligence|orchestration dynamics|"
+    r"generalized scalability|generic optimization framework|forecasting intelligence|"
+    r"optimization intelligence|coordination intelligence|analytics intelligence|"
+    r"intelligence systems|framework\s+\d+)"
 )
 
 from orion_domain_physics_engine import (
@@ -82,6 +86,28 @@ def _infra(ctx: Dict[str, Any], topic: str) -> Dict[str, str]:
     return compose_infra(ctx, topic)
 
 
+def _literature_anchor_lines(ctx: Dict[str, Any], *, limit: int = 8) -> List[str]:
+    refs = [r for r in list(ctx.get("ranked_references") or []) if isinstance(r, dict)][:limit]
+    lines: List[str] = []
+    for idx, ref in enumerate(refs, start=1):
+        title = _clean(ref.get("title"), limit=110)
+        if not title:
+            continue
+        finding = _clean(
+            ref.get("scientific_contribution") or ref.get("key_finding") or ref.get("summary"),
+            limit=140,
+        )
+        limitation = _clean(
+            ref.get("limitations") if isinstance(ref.get("limitations"), str) else "",
+            limit=120,
+        )
+        if isinstance(ref.get("limitations"), list):
+            limitation = _clean("; ".join(str(x) for x in ref.get("limitations")[:2]), limit=120)
+        detail = finding or limitation
+        lines.append(f"- [{idx}] {title}" + (f" — {detail}" if detail else ""))
+    return lines
+
+
 def extract_literature_weaknesses(refs: Sequence[Dict[str, Any]], ctx: Dict[str, Any]) -> List[str]:
     found: List[str] = []
     for ref in refs:
@@ -110,7 +136,7 @@ def extract_literature_weaknesses(refs: Sequence[Dict[str, Any]], ctx: Dict[str,
     )
     if corpus_gap:
         found.append(corpus_gap)
-    return list(dict.fromkeys(found))[:8]
+    return list(dict.fromkeys(found))[:14]
 
 
 def build_physics_methodology(
@@ -118,8 +144,11 @@ def build_physics_methodology(
     ctx: Dict[str, Any],
     constraints: str,
     memory: SystemsDocumentMemory,
+    *,
+    gap_contract: Optional[Dict[str, Any]] = None,
 ) -> str:
     profile = str(ctx.get("profile") or "general")
+    gap_contract = gap_contract or {}
     phys = _physics(ctx, topic)
     hw = _infra(ctx, topic)
     prop = _pick(list(phys.get("propagation") or ()), topic + profile, 2)
@@ -127,12 +156,101 @@ def build_physics_methodology(
     for p in prop + eq:
         memory.note(p, "physics")
 
-    weakness_steps: List[str] = []
-    for i, w in enumerate(memory.weaknesses[:4]):
-        weakness_steps.append(f"Close literature gap: {w[:120]} — instrument validation tied to field KPIs.")
+    try:
+        from orion_domain_specialized_agents import methodology_power_steps
+
+        power = methodology_power_steps(
+            profile,
+            topic,
+            constraints=constraints,
+            gap_contract=gap_contract,
+        )
+    except ImportError:
+        power = []
 
     prop_a = prop[0] if prop else (memory.anchor or f"{topic.split()[0]} field propagation")
     eq_a = eq[0] if eq else "recovery transients under partial infrastructure failure"
+    benchmarks = ", ".join(str(b) for b in list(ctx.get("benchmarks") or [])[:4])
+    stress_modes = ", ".join(str(s) for s in list(ctx.get("stress") or [])[:4])
+
+    weakness_lines: List[str] = []
+    for w in memory.weaknesses[:6]:
+        weakness_lines.append(f"Close literature gap: {w[:140]} — instrument validation tied to field KPIs.")
+
+    if power:
+        for block in power:
+            phase = block.get("phase", "")
+            if "Evidence" in phase:
+                block["action"] = (
+                    f"Deploy {hw.get('broker', 'stream brokers')} with {hw.get('telemetry', 'packet-level timestamp alignment')}. "
+                    f"{block['action']}"
+                )
+            elif "propagation" in phase.lower():
+                block["action"] = (
+                    f"Model domain physics explicitly: {prop_a} coupled to measured telemetry envelopes. "
+                    f"{block['action']}"
+                )
+            elif "Reasoning" in phase:
+                if benchmarks:
+                    block["validation"] = f"{block['validation']} Co-primary KPIs: {benchmarks}."
+            elif "Stress" in phase:
+                block["action"] = (
+                    f"Engineer {hw.get('failover', 'redundancy/failover')} and {hw.get('packet_loss', 'packet-loss recovery')}. "
+                    f"{block['action']}"
+                )
+                if stress_modes:
+                    block["validation"] = f"{block['validation']} Stress focus: {stress_modes}."
+            elif "Deployment" in phase:
+                block["action"] = (
+                    f"{block['action']} Apply {hw.get('consensus', 'consensus coordination')} and "
+                    f"{hw.get('edge', 'edge arbitration')} for degraded-mode operation."
+                )
+
+        if weakness_lines:
+            for block in power:
+                if "gap closure" in block.get("phase", "").lower():
+                    block["action"] = f"{weakness_lines[0]} {block['action']}"
+                    if len(weakness_lines) > 1:
+                        block["deliverable"] = f"{block['deliverable']} Secondary gap: {weakness_lines[1][:120]}."
+
+        lines = [
+            f"Domain-physics methodology for {topic}",
+            "",
+            "Phased protocol coupling domain physics, hardware-authentic infrastructure, literature gap closure, "
+            "and deployment-grade validation gates.",
+            "",
+        ]
+        current_phase = ""
+        step_num = 0
+        for block in power:
+            phase = str(block.get("phase") or "")
+            if phase and phase != current_phase:
+                lines.append(phase)
+                current_phase = phase
+            step_num += 1
+            lines.append(f"{step_num}. {block.get('action', '')}")
+            if block.get("deliverable"):
+                lines.append(f"   Deliverable: {block['deliverable']}")
+            if block.get("validation"):
+                lines.append(f"   Validation: {block['validation']}")
+            lines.append("")
+        lines.append(f"Equilibrium target: validate {eq_a} under partial infrastructure failure.")
+        c = _clean(constraints, limit=200)
+        if c:
+            lines.append(f"Binding constraints: {c}.")
+        anchor_lines = _literature_anchor_lines(ctx, limit=8)
+        if anchor_lines:
+            lines.append("")
+            lines.append("Literature anchors:")
+            lines.extend(anchor_lines)
+        memory.anchor = prop[0] if prop else memory.anchor
+        body = "\n".join(lines)
+        return "\n".join(_vary_prose(ln, topic) if ln.strip() else ln for ln in body.split("\n"))
+
+    weakness_steps: List[str] = []
+    for w in memory.weaknesses[:6]:
+        weakness_steps.append(f"Close literature gap: {w[:120]} — instrument validation tied to field KPIs.")
+
     base_steps = [
         f"Model domain physics explicitly: {prop_a} coupled to measured telemetry envelopes.",
         f"Deploy {hw.get('broker', 'stream brokers')} with {hw.get('telemetry', 'packet-level timestamp alignment')}.",
@@ -142,7 +260,7 @@ def build_physics_methodology(
         f"Apply {hw.get('consensus', 'consensus coordination')} and {hw.get('edge', 'edge arbitration')} for degraded-mode operation.",
     ]
     if weakness_steps:
-        base_steps[2:2] = weakness_steps[:2]
+        base_steps[2:2] = weakness_steps[:3]
 
     lines = [f"Domain-physics methodology for {topic}:"]
     for i, step in enumerate(base_steps[:7], 1):
@@ -150,8 +268,14 @@ def build_physics_methodology(
     c = _clean(constraints, limit=140)
     if c:
         lines.append(f"Binding constraints: {c}.")
+    anchor_lines = _literature_anchor_lines(ctx, limit=8)
+    if anchor_lines:
+        lines.append("")
+        lines.append("Literature anchors:")
+        lines.extend(anchor_lines)
     memory.anchor = prop[0] if prop else memory.anchor
-    return _vary_prose("\n".join(lines), topic)
+    body = "\n".join(lines)
+    return "\n".join(_vary_prose(ln, topic) if ln.strip() else ln for ln in body.split("\n"))
 
 
 def build_hardware_deployment(topic: str, ctx: Dict[str, Any], memory: SystemsDocumentMemory) -> str:
@@ -257,7 +381,7 @@ def build_deep_literature_critique(
     dim_text = " ".join(f"{name}: {body}" for name, body in dimensions)
 
     per_paper: List[str] = []
-    papers_per_cluster = int(os.getenv("ORION_LITERATURE_CRITIQUE_PAPERS_PER_CLUSTER", "4"))
+    papers_per_cluster = int(os.getenv("ORION_LITERATURE_CRITIQUE_PAPERS_PER_CLUSTER", "6"))
     if literature_clusters:
         for cluster in literature_clusters[:6]:
             label = str(cluster.get("label") or "").strip()
@@ -287,18 +411,18 @@ def build_deep_literature_critique(
                     )
                 )
     else:
-        for ref in list(refs)[:16]:
+        for ref in list(refs)[:24]:
             critique = _reviewer_paper_critique(ref, topic, ctx, anchor)
             if critique:
                 per_paper.append(critique)
 
-    for w in memory.weaknesses[:3]:
+    for w in memory.weaknesses[:6]:
         memory.note(w, "weakness")
 
     body = f"{corpus} {dim_text}"
     if per_paper:
         body += " Cluster-level critique: " + " ".join(per_paper)
-    return _vary_prose(_clean(body, limit=3200), topic)
+    return _vary_prose(_clean(body, limit=8000), topic)
 
 
 def build_failure_stress(topic: str, ctx: Dict[str, Any], memory: SystemsDocumentMemory) -> str:
@@ -315,16 +439,35 @@ def build_failure_stress(topic: str, ctx: Dict[str, Any], memory: SystemsDocumen
         except Exception:
             stress_modes = []
 
+    profile_stress = {
+        "aviation": "weather-front reroute storms, ADS-B dropout bursts, runway saturation cascades",
+        "industrial": "camera dropout bursts, motion-blur perturbations, edge-GPU throttling",
+        "cyber": "schema-drift replay, analyst-queue saturation, campaign burst load",
+        "medical_imaging": "scanner drift, reader-fatigue escalation, prevalence-shift holdouts",
+        "airport_logistics": "RFID dropout, conveyor spillback, misroute recovery overload",
+        "maritime": "AIS gaps, berth spillback, lane-congestion coupling",
+        "disaster": "communication blackout, aftershock diffusion, rescue-corridor overload",
+        "weather": "sensor-grid dropout, visibility collapse, dispatch coupling shock",
+        "forecasting": "regime-shift shock, promotional-lift propagation, horizon calibration collapse",
+        "computer_vision": "frame burst load, calibration drift, multi-camera sync loss",
+        "transportation": "signal-phase drift, corridor spillback, degraded-mode dispatch overload",
+        "energy": "inverter dropout, voltage oscillation, load-step propagation",
+        "agriculture": "soil-moisture sensor dropout, seasonal regime shift, field-scale latency spikes",
+        "environmental": "gauge failure, precipitation-front propagation, watershed response lag",
+        "space": "ephemeris drift, tracking-station dropout, conjunction screening overload",
+    }
+    stress_detail = profile_stress.get(profile, ", ".join(stress_modes[:3]) if stress_modes else "profile-native stress modes")
+
     prop_a = prop[0] if prop else ""
     eq_a = eq[0] if eq else ""
     text = (
         f"Operational failure simulation for {topic} must mirror field physics—not leaderboard perturbations. "
         f"Primary failure physics: {prop_a} leading to {eq_a} and cascading instability across subsystems. "
+        f"Domain-native stress envelope: {stress_detail}. "
         f"Scenarios inject partial broker loss, packet-loss bursts, queue saturation, telemetry corruption, and conflicting operator priorities—"
-        f"measuring recovery transients before KPI restabilization. "
-        f"Coupled-system collapse tests combine {', '.join(stress_modes[:3]) or 'profile-native stress modes'} "
-        "with nonlinear degradation, failover instability, and degraded-mode human escalation overload. "
-        "Equilibrium recovery dynamics are tracked until field KPIs restabilize—not only immediate error spikes."
+        f"measuring recovery transients, temporal drift, spatial propagation failure, and recursive destabilization before KPI restabilization. "
+        f"Coupled-system collapse tests combine nonlinear degradation, failover instability, degraded-mode human escalation overload, "
+        "and recovery equilibrium oscillation until field KPIs restabilize—not only immediate error spikes."
     )
     return _vary_prose(_clean(text, limit=900), topic)
 
@@ -353,6 +496,11 @@ def build_benchmark_governance(topic: str, ctx: Dict[str, Any], memory: SystemsD
         "weather": "nowcast skill under sensor dropout, dispatch coupling latency, visibility-collapse recovery",
         "forecasting": "regime-shift MAPE, promotional-lift propagation error, horizon calibration stability",
         "computer_vision": "multi-camera sync drift, inference latency under burst frames, calibration collapse rate",
+        "transportation": "corridor throughput stability, signal-phase recovery time, queue spillback depth",
+        "energy": "voltage stability index, inverter dropout recovery, load-step propagation latency",
+        "agriculture": "yield forecast skill under sensor dropout, seasonal regime calibration, field-scale latency",
+        "environmental": "gauge-failure recovery, precipitation-front propagation error, watershed response latency",
+        "space": "conjunction screening latency, ephemeris drift recovery, tracking-station dropout resilience",
     }
     kpi_line = metrics or profile_kpis.get(profile, "field-native operational KPIs tied to synchronization and failover")
     text = (
@@ -534,6 +682,7 @@ def apply_domain_systems_synthesis(result: Dict[str, Any], ctx: Optional[Dict[st
         clusters = list(cluster_lock["cluster_labels"])
         out["cluster_names"] = clusters
     gap = str((out.get("research_gap_contract") or {}).get("summary") or out.get("gap_dossier") or "")
+    gap_contract = dict(out.get("research_gap_contract") or {})
 
     try:
         from orion_literature_cognition import enrich_reference_literature_fields
@@ -550,7 +699,7 @@ def apply_domain_systems_synthesis(result: Dict[str, Any], ctx: Optional[Dict[st
     memory = SystemsDocumentMemory(topic=topic, profile=profile)
     memory.weaknesses = extract_literature_weaknesses(refs, ctx)
 
-    out["plan"] = build_physics_methodology(topic, ctx, constraints, memory)
+    out["plan"] = build_physics_methodology(topic, ctx, constraints, memory, gap_contract=gap_contract)
     out["deployment_realism_narrative"] = build_hardware_deployment(topic, ctx, memory)
     out["literature_review_narrative"] = build_deep_literature_critique(topic, ctx, clusters, refs, memory)
     out["stress_testing_narrative"] = build_failure_stress(topic, ctx, memory)
@@ -588,7 +737,14 @@ def apply_domain_systems_synthesis(result: Dict[str, Any], ctx: Optional[Dict[st
     for key in narrative_keys:
         val = out.get(key)
         if isinstance(val, str) and val:
-            out[key] = scrub_systems_prose(_scrub_text(_vary_prose(val, topic)))
+            if key == "plan":
+                out[key] = "\n".join(
+                    scrub_systems_prose(_scrub_text(_vary_prose(ln, topic)))
+                    for ln in val.split("\n")
+                    if ln.strip()
+                )
+            else:
+                out[key] = scrub_systems_prose(_scrub_text(_vary_prose(val, topic)))
 
     for artifact in (
         "orchestration_diagnostics",

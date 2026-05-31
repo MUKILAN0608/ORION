@@ -580,7 +580,9 @@ def _render_contract_final_report(
 
 
 _GENERIC_CLUSTER_RE = re.compile(
-    r"\bvariant\b|\bframework\b|diagnostic learning systems|scientific modeling systems|methodology group",
+    r"\bvariant\b|\bframework\s*\d+\b|diagnostic learning systems|scientific modeling systems|"
+    r"methodology group|forecasting intelligence|optimization intelligence|"
+    r"coordination intelligence|analytics intelligence|intelligence systems|mission systems",
     re.I,
 )
 _GENERIC_GAP_RE = re.compile(
@@ -686,6 +688,15 @@ def _self_heal_research_state(state: OrionVNextState, topic: str, *, phase: str)
             if not label or _GENERIC_CLUSTER_RE.search(label):
                 row["label"] = _domain_native_cluster_name(topic, idx, state=state)
                 changed = True
+            elif label:
+                try:
+                    from orion_domain_immutability_core import is_forbidden_generic_cluster
+
+                    if is_forbidden_generic_cluster(label):
+                        row["label"] = _domain_native_cluster_name(topic, idx, state=state)
+                        changed = True
+                except ImportError:
+                    pass
             repaired.append(row)
         if changed:
             bundle["clusters"] = repaired
@@ -2267,6 +2278,10 @@ Views:
                     state.research_pipeline_warnings.append(f"literature_intel:{v}")
                 cl_audit = audit_cluster_labels_hard(extract_cluster_labels(state.methodology_bundle))
                 self._profile["cluster_hard_audit"] = cl_audit
+                for v in (cl_audit.get("violations") or [])[:6]:
+                    state.research_pipeline_warnings.append(f"cluster_hard:{v}")
+            except ImportError:
+                pass
             try:
                 from orion_domain_immutability_core import seal_cluster_immutability_lock
 
@@ -2283,10 +2298,6 @@ Views:
                     state.research_pipeline_warnings.append(
                         f"cluster_immutability:sealed_{len(frozen)}_labels"
                     )
-            except ImportError:
-                pass
-                for v in (cl_audit.get("violations") or [])[:6]:
-                    state.research_pipeline_warnings.append(f"cluster_hard:{v}")
             except ImportError:
                 pass
         quantum_scores = {

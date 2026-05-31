@@ -1,5 +1,6 @@
 import type { OrionResult } from "../types/orion";
 import { extractCoreProblemStatement } from "./researchBrief";
+import { buildLiteratureFindingsBlock, buildNoveltyBlock, buildReferencesBlock } from "./literatureReport";
 import { sanitizeResearchText } from "./sanitizeReport";
 
 export type EnterpriseOutputSection = {
@@ -143,7 +144,7 @@ function governanceSectionDefs(result: OrionResult): EnterpriseOutputSection[] {
   ];
 }
 
-/** Full 11-section report for PDF (sections 1–11, no constraints). */
+/** Full publication report sections for PDF export. */
 export function buildFullReportOutputSections(
   result: OrionResult,
   topic: string
@@ -154,16 +155,40 @@ export function buildFullReportOutputSections(
     { id: "gap", title: "3. Research Gap", body: str(result.gap_dossier || result.gap, 10000) },
     {
       id: "contribution",
-      title: "4. Scientific Contribution",
-      body: str(result.novelty || result.novelty_validation, 8000),
+      title: "4. Scientific Contribution & Novelty",
+      body: buildNoveltyBlock(result),
+    },
+    {
+      id: "literature",
+      title: "5. Literature Review & Key Findings",
+      body: buildLiteratureFindingsBlock(result, topic),
     },
     {
       id: "architecture",
-      title: "5. Technical Architecture",
+      title: "6. Methodology & Technical Architecture",
       body: [str(result.plan, 8000), str(result.hypotheses, 5000)].filter(Boolean).join("\n\n"),
     },
-    { id: "benchmark", title: "6. Benchmark Governance", body: benchmarkGovernance(result) },
-    ...governanceSectionDefs(result),
+    { id: "benchmark", title: "7. Benchmark Governance", body: benchmarkGovernance(result) },
+    { id: "stress", title: "8. Stress Testing", body: stressBlock(result) },
+    { id: "deployment", title: "9. Deployment Realism", body: deploymentRealism(result) },
+    { id: "risk", title: "10. Risk Governance", body: riskGovernance(result) },
+    { id: "repro", title: "11. Reproducibility", body: reproducibility(result) },
+    {
+      id: "verdict",
+      title: "12. Scientific Verdict",
+      body: (() => {
+        const verdict = evalScoresBlock(result);
+        const readiness = str(result.publication_readiness, 1500);
+        const scoreDump =
+          readiness && /novelty_score|feasibility_score|overall_score|score_breakdown/i.test(readiness);
+        return [verdict, scoreDump ? "" : readiness].filter(Boolean).join("\n\n");
+      })(),
+    },
+    {
+      id: "references",
+      title: "13. References",
+      body: buildReferencesBlock(result),
+    },
   ];
 
   return defs.filter((s) => s.body.trim().length > 0);

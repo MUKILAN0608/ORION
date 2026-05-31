@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 # Re-export profile resolution from downstream refinement
 from orion_downstream_refinement import (
     _clean,
+    _clean_preserving_lines,
     _contains_forbidden,
     _profile_from_result,
     _registry_family_for_topic,
@@ -591,7 +592,9 @@ def apply_scientific_realism(result: Dict[str, Any]) -> Dict[str, Any]:
     out["overview_contract"] = overview
 
     blueprint = dict(out.get("methodology_blueprint") or {})
-    blueprint["methodology_narrative"] = _clean(out["plan"].split("\n")[0], limit=400)
+    if out.get("plan"):
+        blueprint["methodology_narrative"] = _clean_preserving_lines(str(out["plan"]), limit=3200)
+        blueprint["plan_context"] = blueprint["methodology_narrative"]
     out["methodology_blueprint"] = blueprint
 
     risk = build_operational_risk_narrative(profile, topic)

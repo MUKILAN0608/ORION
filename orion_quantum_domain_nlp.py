@@ -226,6 +226,22 @@ def transformer_rerank_domain_candidates(
                     }
                 )
         reranked.sort(key=lambda x: -float(x.get("score") or 0.0))
+        try:
+            from config.orion_x_domain_registrations import immutability_profile_for_family
+            from orion_domain_immutability_core import ai_architecture_only_score
+
+            for row in reranked:
+                fam = str(row.get("family") or "")
+                prof = immutability_profile_for_family(fam) if fam else ""
+                passage = _candidate_passage_text(row)
+                passage_ai = ai_architecture_only_score(passage)
+                op = _operational_semantics_score(f"{topic} {passage}", prof)
+                if passage_ai >= 0.35 and op < 0.38:
+                    row["score"] = float(row.get("score") or 0.0) - passage_ai * 45.0
+                    row["ai_architecture_penalty"] = True
+            reranked.sort(key=lambda x: -float(x.get("score") or 0.0))
+        except ImportError:
+            pass
         return reranked
     except Exception:
         try:
@@ -240,6 +256,22 @@ def transformer_rerank_domain_candidates(
                     {**row, "score": float(row.get("score") or 0.0) + sim * 55.0, "transformer_sim": sim}
                 )
             reranked.sort(key=lambda x: -float(x.get("score") or 0.0))
+            try:
+                from config.orion_x_domain_registrations import immutability_profile_for_family
+                from orion_domain_immutability_core import ai_architecture_only_score
+
+                for row in reranked:
+                    fam = str(row.get("family") or "")
+                    prof = immutability_profile_for_family(fam) if fam else ""
+                    passage = _candidate_passage_text(row)
+                    passage_ai = ai_architecture_only_score(passage)
+                    op = _operational_semantics_score(f"{topic} {passage}", prof)
+                    if passage_ai >= 0.35 and op < 0.38:
+                        row["score"] = float(row.get("score") or 0.0) - passage_ai * 45.0
+                        row["ai_architecture_penalty"] = True
+                reranked.sort(key=lambda x: -float(x.get("score") or 0.0))
+            except ImportError:
+                pass
             return reranked
         except Exception:
             return candidates
@@ -384,7 +416,9 @@ def resolve_quantum_domain(
         from orion_domain_immutability_core import ai_architecture_only_score
 
         ai_arch_score = ai_architecture_only_score(blob)
-        if ai_arch_score >= 0.45 and op_semantics < 0.35:
+        if ai_arch_score >= 0.35 and op_semantics < 0.42:
+            confidence = max(0.0, confidence - ai_arch_score * 0.35)
+        elif ai_arch_score >= 0.45 and op_semantics < 0.35:
             confidence = max(0.0, confidence - ai_arch_score * 0.25)
     except ImportError:
         pass
@@ -394,8 +428,23 @@ def resolve_quantum_domain(
 
     if registry_family in _UNRESOLVED_FAMILIES and shallow_candidates:
         top = shallow_candidates[0]
-        if float(top.get("transformer_sim") or 0.0) >= 0.42 and top.get("family"):
-            registry_family = str(top["family"])
+        top_family = str(top.get("family") or "")
+        try:
+            from config.orion_x_domain_registrations import immutability_profile_for_family
+
+            top_profile = immutability_profile_for_family(top_family) if top_family else ""
+        except Exception:
+            top_profile = ""
+        top_op = _operational_semantics_score(blob, top_profile) if top_profile else 0.0
+        if (
+            float(top.get("transformer_sim") or 0.0) >= 0.42
+            and top_family
+            and operational_ecosystem_lock
+            and ai_arch_score < 0.40
+            and top_op >= op_lock_threshold * 0.85
+            and not top.get("ai_architecture_penalty")
+        ):
+            registry_family = top_family
 
     quantum_family = str(agent_route.get("canonical_family") or registry_family)
     quantum_profile = str(
@@ -473,6 +522,7 @@ def resolve_quantum_domain(
         and registry_family not in (UNRESOLVED_DOMAIN, "general_intelligence", "multimodal_ai")
         and agent_id.endswith("_mapping")
         and registry_family != quantum_family
+        and not (ai_arch_score >= 0.42 and op_semantics < op_lock_threshold)
     ):
         final_family = registry_family
         quantum_profile = str(
@@ -489,6 +539,7 @@ def resolve_quantum_domain(
             and final_family != registry_family
             and not override
             and float(agent_route.get("confidence") or 0.0) < 0.82
+            and not (ai_arch_score >= 0.40 and op_semantics < op_lock_threshold)
         ):
             final_family = registry_family
             quantum_profile = str(
@@ -501,7 +552,7 @@ def resolve_quantum_domain(
         final_family in _UNRESOLVED_FAMILIES
         or registry_family in _UNRESOLVED_FAMILIES
         or confidence < 0.38
-    )
+    ) and not (ai_arch_score >= 0.50 and op_semantics < 0.35)
     gemini_route: Dict[str, Any] = {}
     if needs_gemini:
         gemini_route = gemini_quantum_domain_resolve(
@@ -536,6 +587,30 @@ def resolve_quantum_domain(
             from config.orion_x_domain_registrations import immutability_profile_for_family
 
             quantum_profile = immutability_profile_for_family(final_family)
+
+    # Absolute lock: AI-architecture similarity cannot override weak operational fit.
+    if ai_arch_score >= 0.48 and op_semantics < 0.38:
+        op_family = _operational_semantics_score(blob, quantum_profile)
+        op_agent = _operational_semantics_score(blob, str(agent_route.get("immutability_profile") or ""))
+        if op_agent > op_family + 0.06 and str(agent_route.get("canonical_family") or ""):
+            final_family = str(agent_route.get("canonical_family"))
+            quantum_profile = str(
+                agent_route.get("immutability_profile")
+                or profile_for_registry_family(final_family)
+                or quantum_profile
+            )
+            override = True
+        elif final_family in _UNRESOLVED_FAMILIES or final_family in (
+            "general_intelligence",
+            "multimodal_ai",
+            "stream_processing",
+        ):
+            final_family = quantum_family or final_family
+            quantum_profile = str(
+                agent_route.get("immutability_profile")
+                or profile_for_registry_family(final_family)
+                or quantum_profile
+            )
 
     return {
         "canonical_family": final_family,

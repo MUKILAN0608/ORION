@@ -1,0 +1,308 @@
+{
+  "summary": {
+    "topics": 8,
+    "total_sec": 406.16,
+    "qnlp_only_leaks": 0,
+    "immutable_leaks": 0,
+    "healed": 0,
+    "audit_passed": 8,
+    "profile_match": 8
+  },
+  "results": [
+    {
+      "slug": "airport_baggage",
+      "topic_title": "AI-Based Intelligent Airport Baggage Tracking and Loss Prediction",
+      "elapsed_sec": 60.894,
+      "expected_profile": "airport_logistics",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "airport_operations",
+        "immutability_profile": "airport_logistics",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'AI-Based Intelligent Airport Baggage Tracking and Loss Prediction' → family=airport_operations, agent=airport_logistics (scores airport_logistics:16.5, airport_operations:8.0, aerial_tracking:0.64)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist",
+          "lesion",
+          "mammograph"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "airport_operations",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for AI-Based Intelligent Airport Baggage Tracking and Loss Prediction\nPhased protocol coupling domain physics, hardware-authentic inf"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "airport_operations",
+        "immutability_profile": "airport_logistics",
+        "sealed": true,
+        "healed": false,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for AI-Based Intelligent Airport Baggage Tracking and Loss Prediction\nPhased protocol coupling domain physics, hardware-authentic inf"
+      }
+    },
+    {
+      "slug": "factory_ppe",
+      "topic_title": "Real-Time PPE and Hazard Detection on Factory Floor Camera Networks",
+      "elapsed_sec": 49.481,
+      "expected_profile": "industrial",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "industrial_phm",
+        "immutability_profile": "industrial",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 0.725,
+        "rationale": "quantum operational lock for 'Real-Time PPE and Hazard Detection on Factory Floor Camera Networks' → family=industrial_phm, agent=industrial (scores industrial:8.7, industrial_phm:8.0, agriculture_food:0.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "industrial_phm",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Real-Time PPE and Hazard Detection on Factory Floor Camera Networks\nPhased protocol coupling domain physics, hardware-authentic i"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "industrial_phm",
+        "immutability_profile": "industrial",
+        "sealed": true,
+        "healed": false,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Real-Time PPE and Hazard Detection on Factory Floor Camera Networks\nPhased protocol coupling domain physics, hardware-authentic i"
+      }
+    },
+    {
+      "slug": "mammography_screening",
+      "topic_title": "Multi-Site Mammography Screening Triage with PACS Harmonization",
+      "elapsed_sec": 48.843,
+      "expected_profile": "medical_imaging",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "medical_imaging",
+        "immutability_profile": "medical_imaging",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.375,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'Multi-Site Mammography Screening Triage with PACS Harmonization' → family=medical_imaging, agent=medical_imaging (scores medical_imaging:18.0, clinical_control:7.0, mental_health_digital:7.0)"
+      },
+      "before": {
+        "foreign_hits": []
+      },
+      "qnlp_only": {
+        "canonical_family": "medical_imaging",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Multi-Site Mammography Screening Triage with PACS Harmonization\nPhased protocol coupling domain physics, hardware-authentic infra"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "medical_imaging",
+        "immutability_profile": "medical_imaging",
+        "sealed": true,
+        "healed": false,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Multi-Site Mammography Screening Triage with PACS Harmonization\nPhased protocol coupling domain physics, hardware-authentic infra"
+      }
+    },
+    {
+      "slug": "snowfall_highway",
+      "topic_title": "Snowfall and Black-Ice Road Condition Forecast for Highway Maintenance",
+      "elapsed_sec": 50.223,
+      "expected_profile": "weather",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "highway_engineering",
+        "immutability_profile": "weather",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.0,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'Snowfall and Black-Ice Road Condition Forecast for Highway Maintenance' → family=highway_engineering, agent=weather (scores highway_engineering:17.0, weather:14.0, forecasting:1.6)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "highway_engineering",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Snowfall and Black-Ice Road Condition Forecast for Highway Maintenance\nPhased protocol coupling domain physics, hardware-authenti"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "highway_engineering",
+        "immutability_profile": "weather",
+        "sealed": true,
+        "healed": false,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Snowfall and Black-Ice Road Condition Forecast for Highway Maintenance\nPhased protocol coupling domain physics, hardware-authenti"
+      }
+    },
+    {
+      "slug": "earthquake_rescue",
+      "topic_title": "Earthquake Aftershock GIS Mapping and Urban Rescue Coordination",
+      "elapsed_sec": 51.674,
+      "expected_profile": "disaster",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "construction_infrastructure",
+        "immutability_profile": "disaster",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.117,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'Earthquake Aftershock GIS Mapping and Urban Rescue Coordination' → family=construction_infrastructure, agent=disaster (scores disaster:17.025, construction_infrastructure:8.0, urban_mapping:3.2)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "construction_infrastructure",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Earthquake Aftershock GIS Mapping and Urban Rescue Coordination\nPhased protocol coupling domain physics, hardware-authentic infra"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "construction_infrastructure",
+        "immutability_profile": "disaster",
+        "sealed": true,
+        "healed": false,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Earthquake Aftershock GIS Mapping and Urban Rescue Coordination\nPhased protocol coupling domain physics, hardware-authentic infra"
+      }
+    },
+    {
+      "slug": "soc_ransomware",
+      "topic_title": "SOC Alert Correlation and Containment for Ransomware Campaigns",
+      "elapsed_sec": 43.424,
+      "expected_profile": "cyber",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "cybersecurity",
+        "immutability_profile": "cyber",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.233,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'SOC Alert Correlation and Containment for Ransomware Campaigns' → family=cybersecurity, agent=cyber (scores cyber:12.5, cybersecurity:8.0, aerial_quality_assurance:0.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "cybersecurity",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for SOC Alert Correlation and Containment for Ransomware Campaigns\nPhased protocol coupling domain physics, hardware-authentic infras"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "cybersecurity",
+        "immutability_profile": "cyber",
+        "sealed": true,
+        "healed": false,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for SOC Alert Correlation and Containment for Ransomware Campaigns\nPhased protocol coupling domain physics, hardware-authentic infras"
+      }
+    },
+    {
+      "slug": "atc_congestion",
+      "topic_title": "Weather-Aware ATC Congestion Prediction Using ADS-B Stream Fusion",
+      "elapsed_sec": 50.888,
+      "expected_profile": "aviation",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "aviation_intelligence",
+        "immutability_profile": "aviation",
+        "quantum_override": true,
+        "operational_ecosystem_lock": true,
+        "operational_semantics_score": 0.517,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'Weather-Aware ATC Congestion Prediction Using ADS-B Stream Fusion' → family=aviation_intelligence, agent=aviation (scores aviation:13.025, aviation_intelligence:10.0, aerospace_anomaly_detection:2.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "aviation_intelligence",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Weather-Aware ATC Congestion Prediction Using ADS-B Stream Fusion\nPhased protocol coupling domain physics, hardware-authentic inf"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "aviation_intelligence",
+        "immutability_profile": "aviation",
+        "sealed": true,
+        "healed": false,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for Weather-Aware ATC Congestion Prediction Using ADS-B Stream Fusion\nPhased protocol coupling domain physics, hardware-authentic inf"
+      }
+    },
+    {
+      "slug": "maritime_port",
+      "topic_title": "AIS Vessel Traffic Fusion and Port Berth Scheduling Optimization",
+      "elapsed_sec": 48.211,
+      "expected_profile": "maritime",
+      "profile_match": true,
+      "qnlp": {
+        "canonical_family": "port_operations",
+        "immutability_profile": "maritime",
+        "quantum_override": true,
+        "operational_ecosystem_lock": false,
+        "operational_semantics_score": 0.2,
+        "confidence": 1.0,
+        "rationale": "quantum operational lock for 'AIS Vessel Traffic Fusion and Port Berth Scheduling Optimization' → family=port_operations, agent=maritime (scores maritime:29.5, port_operations:8.0, aerial_scheduling:3.0)"
+      },
+      "before": {
+        "foreign_hits": [
+          "pacs",
+          "radiologist"
+        ]
+      },
+      "qnlp_only": {
+        "canonical_family": "port_operations",
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for AIS Vessel Traffic Fusion and Port Berth Scheduling Optimization\nPhased protocol coupling domain physics, hardware-authentic infr"
+      },
+      "qnlp_plus_immutable": {
+        "canonical_family": "port_operations",
+        "immutability_profile": "maritime",
+        "sealed": true,
+        "healed": false,
+        "audit_passed": true,
+        "absolute_directive": true,
+        "foreign_hits": [],
+        "plan_excerpt": "Domain-physics methodology for AIS Vessel Traffic Fusion and Port Berth Scheduling Optimization\nPhased protocol coupling domain physics, hardware-authentic infr"
+      }
+    }
+  ]
+}

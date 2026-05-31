@@ -49,6 +49,10 @@ def _narrative_blob(payload: Dict[str, Any]) -> str:
             "stress_testing_narrative",
             "dataset_benchmark_narrative",
             "literature_review_narrative",
+            "operational_risk_narrative",
+            "novelty",
+            "executive_summary",
+            "gap_dossier",
         )
     )
 
@@ -82,6 +86,7 @@ def run_case(slug: str, topic: str) -> Dict[str, Any]:
     after_immutable = _narrative_blob(immutable)
 
     audit = immutable.get("_domain_immutability_audit") or {}
+    summary = immutable.get("_domain_immutability_summary") or {}
     lock = immutable.get("domain_immutability_lock") or {}
     expected = EXPECTED_PROFILE_BY_SLUG.get(slug, "")
     actual_profile = str(lock.get("immutability_profile") or qnlp.get("immutability_profile") or "")
@@ -115,8 +120,8 @@ def run_case(slug: str, topic: str) -> Dict[str, Any]:
             "canonical_family": lock.get("canonical_family"),
             "immutability_profile": lock.get("immutability_profile"),
             "sealed": lock.get("sealed"),
-            "healed": audit.get("healed"),
-            "audit_passed": audit.get("passed"),
+            "healed": bool(audit.get("healed")),
+            "audit_passed": bool(audit.get("passed")) if audit else bool(summary.get("passed")),
             "absolute_directive": audit.get("absolute_directive"),
             "foreign_hits": _foreign_hits(after_immutable, foreign),
             "plan_excerpt": (immutable.get("plan") or "")[:160],

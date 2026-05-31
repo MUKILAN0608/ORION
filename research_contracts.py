@@ -1045,11 +1045,11 @@ def _make_method_step(
         "id": step_id,
         "title": _clean(title, limit=80),
         "kind": kind,
-        "subtitle": _clean(subtitle, limit=220),
+        "subtitle": _clean(subtitle, limit=480),
         "inputs": _dedupe(inputs, limit=5),
         "checks": _dedupe(checks, limit=5),
         "outputs": _dedupe(outputs, limit=4),
-        "rationale": _clean(rationale or subtitle, limit=220),
+        "rationale": _clean(rationale or subtitle, limit=420),
         "failure_modes": _dedupe(failure_modes, limit=4),
         "literature_basis": _dedupe(literature_basis, limit=4),
         "validation_focus": _dedupe(validation_focus, limit=4),
@@ -1497,7 +1497,7 @@ def build_methodology_blueprint(result: Dict[str, Any]) -> Dict[str, Any]:
         f"This blueprint is problem-native: it starts from {topic}, targets the gap that {str(gap_contract.get('current_limitation') or '').lower()}, "
         f"evaluates under {str((benchmark_lock or {}).get('family') or 'mission benchmarks').lower()}, and deploys through "
         f"{str((deployment_lock or {}).get('family') or 'the target workflow').lower()}.",
-        limit=400,
+        limit=3200,
     )
     return {
         "title": f"{_clean(domain.get('scientific_domain') or topic, limit=120)} Methodology Blueprint",

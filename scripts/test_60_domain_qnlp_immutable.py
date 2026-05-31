@@ -102,7 +102,11 @@ def main() -> int:
                 )
         print("=" * 110)
 
-    ok = summary["immutable_leaks"] == 0 and summary["profile_match"] == len(results)
+    ok = (
+        summary["immutable_leaks"] == 0
+        and summary["profile_match"] == len(results)
+        and summary.get("audit_passed", 0) == len(results)
+    )
     return 0 if ok else 1
 
 
