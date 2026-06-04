@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import cytoscape, { type Core, type LayoutOptions } from "cytoscape";
 import fcose from "cytoscape-fcose";
-import type { LiteratureRef } from "../../types/orion";
+import type { LiteratureRef, OrionResult } from "../../types/orion";
 import {
-  buildResearchCytoscapeElements,
+  buildResearchCytoscapeElementsFromResult,
   CLUSTER_PALETTE,
 } from "../../utils/researchCytoscapeGraph";
+import { literatureGraphFromResult, maxCorpusScale } from "../../utils/literatureGraphContract";
 import { GRAPH_EDGE_LEGEND } from "../../utils/literatureConnections";
 
 cytoscape.use(fcose);
@@ -40,6 +41,7 @@ type Props = {
   loading: boolean;
   expanded?: boolean;
   labelMap?: Map<string, string>;
+  result?: OrionResult | null;
 };
 
 export function ResearchPaperMap({
@@ -50,6 +52,7 @@ export function ResearchPaperMap({
   loading,
   expanded,
   labelMap,
+  result,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<Core | null>(null);
@@ -62,16 +65,29 @@ export function ResearchPaperMap({
     relevance?: number;
   } | null>(null);
 
+  const contract = useMemo(() => literatureGraphFromResult(result ?? null), [result]);
+  const corpusScale = useMemo(() => maxCorpusScale(contract, refs.length), [contract, refs.length]);
+
   const elements = useMemo(
-    () => buildResearchCytoscapeElements(refs, topic, yearMin, yearMax, labelMap),
-    [refs, topic, yearMin, yearMax, labelMap]
+    () => buildResearchCytoscapeElementsFromResult(refs, topic, yearMin, yearMax, result ?? null, labelMap),
+    [refs, topic, yearMin, yearMax, labelMap, result]
+  );
+
+  const layoutOpts = useMemo(
+    (): LayoutOptions => ({
+      ...LAYOUT_OPTS,
+      padding: Math.round(48 * corpusScale),
+      nodeRepulsion: Math.round(8000 * corpusScale),
+      numIter: contract?.layout_hints?.avoid_overlap ? 3400 : 2800,
+    }),
+    [corpusScale, contract?.layout_hints?.avoid_overlap]
   );
 
   const runLayout = (cy: Core) => {
     cy.resize();
-    const layout = cy.layout(LAYOUT_OPTS);
+    const layout = cy.layout(layoutOpts);
     layout.run();
-    layout.one("layoutstop", () => cy.fit(undefined, 48));
+    layout.one("layoutstop", () => cy.fit(undefined, Math.round(48 * corpusScale)));
   };
 
   const highlightNode = (cy: Core, nodeId: string | null) => {

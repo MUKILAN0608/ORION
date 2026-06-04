@@ -40,8 +40,6 @@ def build_ui_sections(result: Dict[str, Any]) -> List[Tuple[str, str]]:
     identity_lines = [f"**Title:** {topic}"]
     if domain.get("primary_domain"):
         identity_lines.append(f"**Primary domain:** {domain['primary_domain']}")
-    if domain.get("secondary_domain"):
-        identity_lines.append(f"**Secondary domain:** {domain['secondary_domain']}")
     if domain.get("subdomain"):
         identity_lines.append(f"**Subdomain:** {domain['subdomain']}")
     if domain.get("application_domain"):

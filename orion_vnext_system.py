@@ -328,6 +328,7 @@ class OrionVNextState:
     gap_dossier: str = ""
     scientific_gap_lock: Optional[Dict[str, Any]] = None
     domain_intelligence_lock: Optional[Dict[str, Any]] = None
+    domain_immutability_lock: Optional[Dict[str, Any]] = None
     operational_environment_lock: Optional[Dict[str, Any]] = None
     infrastructure_assumptions_lock: Optional[Dict[str, Any]] = None
     failure_memory_lock: Optional[Dict[str, Any]] = None
@@ -357,7 +358,20 @@ class OrionVNextState:
     report_profile: str = ""
     scientific_council: str = ""
     research_pipeline_warnings: List[str] = field(default_factory=list)
+    execution_gate_halted: bool = False
+    strict_domain_gate: Optional[Dict[str, Any]] = None
+    strict_domain_env: Optional[Dict[str, str]] = None
+    critical_domain_firewall: Optional[Dict[str, Any]] = None
     runtime: Optional[ReportRuntime] = None
+
+    @property
+    def domain_intelligence(self) -> Dict[str, Any]:
+        """Alias for domain_intelligence_lock (API / firewall compatibility)."""
+        return dict(
+            self.domain_intelligence_lock
+            or (self.ontology_lock or {}).get("domain_intelligence")
+            or {}
+        )
     evidence_ledger: Optional[Dict[str, Any]] = None
     overview_contract: Optional[Dict[str, Any]] = None
     output_summary_contract: Optional[Dict[str, Any]] = None
@@ -500,6 +514,7 @@ def _canonical_result_seed(
         "problem_statement_lock": state.problem_statement_lock or {},
         "scientific_gap_lock": state.scientific_gap_lock or {},
         "domain_intelligence": state.domain_intelligence_lock or (state.ontology_lock or {}).get("domain_intelligence") or {},
+        "critical_domain_firewall": state.critical_domain_firewall or {},
         "operational_environment_lock": state.operational_environment_lock or {},
         "infrastructure_assumptions_lock": state.infrastructure_assumptions_lock or {},
         "failure_memory_lock": state.failure_memory_lock or {},
@@ -628,7 +643,12 @@ def _domain_native_cluster_name(topic: str, idx: int, *, state: Any = None) -> s
         pass
     tokens = [t.title() for t in re.findall(r"[a-z]{5,}", str(topic or "").lower())[:2]]
     base = " ".join(tokens) if tokens else "Field"
-    return f"{base} Operational Modeling"
+    try:
+        from config.orion_x_final_governance_contract import evidence_native_methodology_suffix
+
+        return f"{base} {evidence_native_methodology_suffix(str(topic or ''))}"
+    except ImportError:
+        return f"{base} Field Validation"
 
 
 def _self_heal_research_state(state: OrionVNextState, topic: str, *, phase: str) -> None:
@@ -1528,6 +1548,87 @@ Views:
         except Exception:
             pass
         stage_sub(1, "ontology_lock", registry=state.ontology_lock.get("registry_key", "n/a"))
+        try:
+            from config.orion_x_strict_domain_enforcement import (
+                effective_strict_env_summary,
+                validate_domain_resolution,
+            )
+
+            di = state.domain_intelligence_lock or {}
+            imm_lock = dict(state.domain_immutability_lock or {})
+            if not imm_lock and di:
+                imm_lock = {
+                    "canonical_family": di.get("canonical_family"),
+                    "immutability_profile": di.get("immutability_profile")
+                    or di.get("specialized_agent"),
+                    "operational_ecosystem_lock": di.get("operational_ecosystem_lock"),
+                    "operational_semantics_score": di.get("operational_semantics_score"),
+                    "ai_architecture_only_score": di.get("ai_architecture_only_score"),
+                    "blocked_terms": list(di.get("blocked_terms") or []),
+                }
+                state.domain_immutability_lock = imm_lock
+            gate = validate_domain_resolution(
+                topic=topic,
+                registry_key=str((state.ontology_lock or {}).get("registry_key") or ""),
+                immutability_profile=str(
+                    di.get("immutability_profile") or di.get("specialized_agent") or ""
+                ),
+                routing_confidence=float(di.get("routing_confidence") or 0.0),
+                strict_domain_lock=strict_domain_lock,
+                operational_ecosystem_lock=bool(
+                    di.get("operational_ecosystem_lock")
+                    or imm_lock.get("operational_ecosystem_lock")
+                ),
+                operational_semantics_score=float(
+                    di.get("operational_semantics_score")
+                    or imm_lock.get("operational_semantics_score")
+                    or 0.0
+                ),
+                ai_architecture_only_score=float(
+                    di.get("ai_architecture_only_score")
+                    or imm_lock.get("ai_architecture_only_score")
+                    or 0.0
+                ),
+            )
+            state.research_pipeline_warnings.append(
+                f"strict_domain_gate:{'passed' if gate.get('passed') else 'failed'}"
+            )
+            for v in gate.get("violations") or []:
+                state.research_pipeline_warnings.append(f"strict_domain_violation:{v}")
+            if not gate.get("passed") and (strict_domain_lock or gate.get("enabled")):
+                state.execution_gate_halted = True
+                state.research_pipeline_warnings.append(
+                    "strict_domain_enforcement:halted_before_literature"
+                )
+            state.strict_domain_gate = gate
+            state.strict_domain_env = effective_strict_env_summary()
+        except ImportError:
+            pass
+        try:
+            from config.orion_x_critical_domain_firewall import (
+                build_firewall_bundle,
+                critical_domain_firewall_enabled,
+            )
+
+            if critical_domain_firewall_enabled():
+                di_firewall = state.domain_intelligence_lock or (
+                    (state.ontology_lock or {}).get("domain_intelligence") or {}
+                )
+                state.critical_domain_firewall = build_firewall_bundle(
+                    {
+                        "topic": topic,
+                        "domain_intelligence": di_firewall,
+                        "domain_immutability_lock": state.domain_immutability_lock or {},
+                        "domain_physics_contract": getattr(state, "domain_physics_contract", None),
+                    }
+                )
+                if not (state.critical_domain_firewall or {}).get("confidence_passed"):
+                    state.execution_gate_halted = True
+                    state.research_pipeline_warnings.append(
+                        "critical_domain_firewall:pre_literature_confidence_reject"
+                    )
+        except ImportError:
+            pass
         _lineage_stage_note(
             state,
             1,
@@ -2028,6 +2129,37 @@ Views:
                 f"literature_recency: dropped {yr_dropped} ranked refs outside "
                 f"{literature_year_window()}-year window (min year {min_publication_year()})"
             )
+        try:
+            from orion_domain_immutability_core import (
+                filter_refs_ecosystem_firewall,
+                literature_ecosystem_firewall_enabled,
+            )
+            from orion_domain_runtime import profile_for_payload
+
+            if literature_ecosystem_firewall_enabled() and state.ranked_references:
+                prof = profile_for_payload(
+                    {
+                        "domain_immutability_lock": getattr(state, "domain_immutability_lock", None) or {},
+                        "domain_intelligence": state.domain_intelligence_lock or {},
+                        "ontology_lock": state.ontology_lock or {},
+                    }
+                )
+                blocked = list((getattr(state, "domain_immutability_lock", None) or {}).get("blocked_terms") or [])
+                filtered, dropped = filter_refs_ecosystem_firewall(
+                    state.ranked_references,
+                    topic,
+                    profile=prof,
+                    ontology_lock=state.ontology_lock,
+                    blocked_terms=blocked,
+                )
+                if filtered:
+                    state.ranked_references = filtered
+                if dropped:
+                    state.research_pipeline_warnings.append(
+                        f"ecosystem_firewall:dropped_{len(dropped)}_refs_pre_clustering"
+                    )
+        except ImportError:
+            pass
         state.failure_diagnostics = build_failure_diagnostics(topic, constraints)
         if not pipeline_skip_mid_governance_audits():
             try:
@@ -3453,7 +3585,9 @@ Views:
                 )
             )
         )
-        synthesis_halted = synthesis_halted_refs or synthesis_halted_trust
+        synthesis_halted = (
+            synthesis_halted_refs or synthesis_halted_trust or bool(state.execution_gate_halted)
+        )
         if vstrict_blocked and vstrict_reason:
             state.research_pipeline_warnings.append(f"vstrict_synthesis_halt:{vstrict_reason}")
         if synthesis_halted:

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PipelineConfig } from "../../hooks/useOrionPipeline";
 import { mergeUniqueConstraints, sentenceTokenize } from "../../utils/sentenceTokenize";
 
@@ -21,6 +21,15 @@ export function ResearchComposer({
   const [constraintDraft, setConstraintDraft] = useState("");
   const [constraintsOpen, setConstraintsOpen] = useState(false);
   const [expanded, setExpanded] = useState(defaultExpanded);
+
+  useEffect(() => {
+    const onFocus = () => {
+      setExpanded(true);
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    };
+    window.addEventListener("orion:focus-composer", onFocus);
+    return () => window.removeEventListener("orion:focus-composer", onFocus);
+  }, []);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {

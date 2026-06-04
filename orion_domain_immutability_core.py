@@ -17,6 +17,7 @@ _FORBIDDEN_AI_ROUTING_MARKERS: Tuple[str, ...] = (
     "federated learning",
     "transformer",
     "multimodal fusion",
+    "multimodal pipeline",
     "graph neural",
     "attention mechanism",
     "deep learning framework",
@@ -27,7 +28,30 @@ _FORBIDDEN_AI_ROUTING_MARKERS: Tuple[str, ...] = (
     "distributed training",
     "edge inference stack",
     "telemetry pipeline",
+    "telemetry coordination",
+    "packet synchronization",
+    "middleware orchestration",
+    "distributed orchestration",
+    "orchestration stack",
+    "model serving",
+    "inference serving",
+    "kubernetes",
     "smart city platform",
+    "ai-based system",
+    "ai based system",
+)
+
+# Axes that reflect real operational ecosystems (NOT bare infrastructure similarity).
+_OPERATIONAL_ECOSYSTEM_AXES: Tuple[str, ...] = (
+    "operational",
+    "workflow",
+    "failure_propagation",
+    "human_coordination",
+    "environmental",
+    "deployment",
+    "stress_condition",
+    "scientific_ecosystem",
+    "benchmark",
 )
 
 _FORBIDDEN_GENERIC_CLUSTERS: Tuple[str, ...] = (
@@ -44,6 +68,12 @@ _FORBIDDEN_GENERIC_CLUSTERS: Tuple[str, ...] = (
     "methodology group",
     "diagnostic learning systems",
     "scientific modeling systems",
+    "operational modeling",
+    "smart systems",
+    "optimization framework",
+    "coordination operations",
+    "forecasting intelligence",
+    "management systems",
 )
 
 _NUMBERED_VARIANT = re.compile(r"\b\d+\s*$|\bvariant\s*\d+\b|\bintelligence\s+\d+\b", re.I)
@@ -142,35 +172,37 @@ def is_forbidden_generic_cluster(label: str) -> bool:
         return False
 
 
-def ai_architecture_only_score(text: str) -> float:
-    """High when text looks like generic ML, low on operational ecosystem markers."""
+def operational_ecosystem_axis_score(text: str) -> float:
+    """Operational-ecosystem density excluding infrastructure/synchronization-only overlap."""
     blob = _norm(text)
     if not blob:
         return 0.0
-    ai_hits = sum(1 for m in _FORBIDDEN_AI_ROUTING_MARKERS if m in blob)
     try:
         from orion_quantum_domain_nlp import _axis_hits
 
         axes = _axis_hits(blob)
-        op_hits = sum(
-            axes.get(k, 0)
-            for k in (
-                "operational",
-                "infrastructure",
-                "deployment",
-                "workflow",
-                "environmental",
-                "failure_propagation",
-                "human_coordination",
-            )
-        )
+        weighted = 0.0
+        for key in _OPERATIONAL_ECOSYSTEM_AXES:
+            weighted += float(axes.get(key, 0)) * 1.15
+        return min(1.0, weighted / 12.0)
     except ImportError:
-        op_hits = 0
+        return 0.0
+
+
+def ai_architecture_only_score(text: str) -> float:
+    """High when text looks like generic ML/infra, low on true operational ecosystem markers."""
+    blob = _norm(text)
+    if not blob:
+        return 0.0
+    ai_hits = sum(1 for m in _FORBIDDEN_AI_ROUTING_MARKERS if m in blob)
+    op_score = operational_ecosystem_axis_score(blob)
     if ai_hits == 0:
         return 0.0
-    if op_hits >= ai_hits * 2:
-        return max(0.0, (ai_hits - op_hits * 0.5) / 8.0)
-    return min(1.0, ai_hits / max(1, ai_hits + op_hits))
+    if op_score >= 0.42 and ai_hits <= 2:
+        return max(0.0, (ai_hits - op_score * 4.0) / 10.0)
+    if op_score >= 0.55:
+        return max(0.0, (ai_hits - op_score * 6.0) / 12.0)
+    return min(1.0, ai_hits / max(1, ai_hits + int(op_score * 8)))
 
 
 def build_stress_family_lock(
@@ -333,6 +365,25 @@ def score_literature_ecosystem_alignment(
         violations.append("ai_methodology_dominance")
         mission_score = min(mission_score, 0.25)
 
+    try:
+        from orion_domain_physics_engine import score_operational_physics_alignment
+
+        physics = float(
+            score_operational_physics_alignment(
+                text,
+                topic,
+                profile=profile,
+                ontology_lock=ontology_lock,
+            )
+        )
+        if physics >= 0.40:
+            mission_score = min(1.0, mission_score + 0.10)
+        elif physics < 0.15 and ai_only >= 0.28:
+            violations.append("infrastructure_without_operational_physics")
+            mission_score = min(mission_score, 0.22)
+    except ImportError:
+        pass
+
     for term in list(blocked_terms or [])[:24]:
         t = _norm(term)
         if len(t) >= 4 and t in text:
@@ -364,11 +415,13 @@ def audit_literature_ecosystem_firewall(
     blocked_terms: Optional[Sequence[str]] = None,
     min_alignment: Optional[float] = None,
 ) -> Dict[str, Any]:
-    min_align = float(
-        min_alignment
-        if min_alignment is not None
-        else os.getenv("ORION_LIT_ECOSYSTEM_MIN_ALIGNMENT", "0.22")
-    )
+    try:
+        from config.orion_x_strict_domain_enforcement import literature_ecosystem_min_alignment
+
+        default_align = literature_ecosystem_min_alignment()
+    except ImportError:
+        default_align = float(os.getenv("ORION_LIT_ECOSYSTEM_MIN_ALIGNMENT", "0.22"))
+    min_align = float(min_alignment if min_alignment is not None else default_align)
     contaminated: List[Dict[str, Any]] = []
     for ref in refs:
         if not isinstance(ref, dict):
@@ -412,7 +465,17 @@ def filter_refs_ecosystem_firewall(
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     if not literature_ecosystem_firewall_enabled():
         return list(refs), []
-    min_align = float(os.getenv("ORION_LIT_ECOSYSTEM_MIN_ALIGNMENT", "0.22"))
+    try:
+        from config.orion_x_strict_domain_enforcement import (
+            literature_allow_ecosystem_backfill,
+            literature_ecosystem_min_alignment,
+        )
+
+        min_align = literature_ecosystem_min_alignment()
+        allow_backfill = literature_allow_ecosystem_backfill()
+    except ImportError:
+        min_align = float(os.getenv("ORION_LIT_ECOSYSTEM_MIN_ALIGNMENT", "0.22"))
+        allow_backfill = True
     min_keep = int(os.getenv("ORION_LIT_MIN_KEPT_REFS", "18"))
     scored: List[Tuple[float, Dict[str, Any], List[str]]] = []
     for ref in refs:
@@ -438,7 +501,7 @@ def filter_refs_ecosystem_firewall(
             kept.append(ref)
 
     kept_ids = {id(r) for r in kept}
-    if len(kept) < min_keep and scored:
+    if allow_backfill and len(kept) < min_keep and scored:
         backfill = sorted(
             [(s, r, h) for s, r, h in scored if id(r) not in kept_ids and not h],
             key=lambda row: -row[0],
@@ -786,11 +849,25 @@ def apply_absolute_domain_immutability(result: Dict[str, Any]) -> Dict[str, Any]
                         f"ecosystem_firewall:dropped_{len(dropped)}_refs"
                     )
         elif refs:
-            min_keep = int(os.getenv("ORION_LIT_MIN_KEPT_REFS", "18"))
-            out["ranked_references"] = list(refs)[: max(min_keep, min(len(refs), 24))]
-            out.setdefault("research_pipeline_warnings", [])
-            if isinstance(out["research_pipeline_warnings"], list):
-                out["research_pipeline_warnings"].append("ecosystem_firewall:kept_original_corpus")
+            try:
+                from config.orion_x_strict_domain_enforcement import strict_domain_enforcement_enabled
+
+                strict = strict_domain_enforcement_enabled()
+            except ImportError:
+                strict = False
+            if strict:
+                out["ranked_references"] = []
+                out.setdefault("research_pipeline_warnings", [])
+                if isinstance(out["research_pipeline_warnings"], list):
+                    out["research_pipeline_warnings"].append(
+                        "strict_domain_enforcement:all_refs_failed_ecosystem_firewall"
+                    )
+            else:
+                min_keep = int(os.getenv("ORION_LIT_MIN_KEPT_REFS", "18"))
+                out["ranked_references"] = list(refs)[: max(min_keep, min(len(refs), 24))]
+                out.setdefault("research_pipeline_warnings", [])
+                if isinstance(out["research_pipeline_warnings"], list):
+                    out["research_pipeline_warnings"].append("ecosystem_firewall:kept_original_corpus")
 
     cluster_audit = audit_cluster_immutability(out)
     native_audit = audit_benchmark_stress_human_immutability(out)
@@ -835,4 +912,16 @@ def apply_absolute_domain_immutability(result: Dict[str, Any]) -> Dict[str, Any]
         "healed": healed_any,
         "passed": passed,
     }
+    try:
+        from config.orion_x_strict_domain_enforcement import apply_strict_domain_halt_if_needed
+
+        out = apply_strict_domain_halt_if_needed(out)
+    except ImportError:
+        pass
+    try:
+        from config.orion_x_final_governance_contract import apply_final_governance_contract
+
+        out = apply_final_governance_contract(out)
+    except ImportError:
+        pass
     return out

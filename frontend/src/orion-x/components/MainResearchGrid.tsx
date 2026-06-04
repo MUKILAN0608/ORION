@@ -10,10 +10,8 @@ import { LiteratureIntelligence } from "../panels/LiteratureIntelligence";
 import { VersionEvolutionEngine } from "../panels/VersionEvolutionEngine";
 import { ResearchOutputs } from "../panels/ResearchOutputs";
 import type { LiteratureRef } from "../../types/orion";
-import {
-  buildAnalyticsMetrics,
-  referencesToGraphNodes,
-} from "../../utils/researchMetrics";
+import { buildAnalyticsMetrics } from "../../utils/researchMetrics";
+import { buildKnowledgeGraphFromResult } from "../../utils/knowledgeGraph";
 
 interface MainResearchGridProps {
   config: PipelineConfig;
@@ -63,7 +61,10 @@ export function MainResearchGrid({
     () => buildAnalyticsMetrics(result, refs.length),
     [result, refs.length]
   );
-  const graphNodes = useMemo(() => referencesToGraphNodes(refs), [refs]);
+  const knowledgeGraph = useMemo(
+    () => buildKnowledgeGraphFromResult(config.topic.trim() || result?.mission || "", refs, result),
+    [config.topic, refs, result]
+  );
   const routedAgents = result?.routed_domain_agents ?? [];
   const lit = (result?.literature_intelligence || {}) as Record<string, unknown>;
   const litNotes = Array.isArray(lit.notes)
@@ -99,7 +100,11 @@ export function MainResearchGrid({
           clusters={clusters}
           routedAgents={routedAgents}
         />
-        <KnowledgeGraphEngine loading={loading} nodes={graphNodes} />
+        <KnowledgeGraphEngine
+          loading={loading}
+          graph={knowledgeGraph}
+          topic={config.topic.trim() || result?.mission || ""}
+        />
         <ResearchAnalytics metrics={metrics} />
         <LiteratureIntelligence refs={refs} loading={loading} litNotes={litNotes} />
         <VersionEvolutionEngine

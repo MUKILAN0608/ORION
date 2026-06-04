@@ -109,15 +109,15 @@ def _operational_semantics_score(blob: str, profile: str) -> float:
     if not hits:
         return 0.0
     weights = {
-        "operational": 1.2,
-        "infrastructure": 1.1,
-        "deployment": 1.0,
-        "workflow": 1.1,
-        "failure_propagation": 1.3,
-        "synchronization": 1.2,
-        "human_coordination": 1.0,
-        "environmental": 0.9,
-        "benchmark": 0.8,
+        "operational": 1.35,
+        "infrastructure": 0.12,
+        "deployment": 1.05,
+        "workflow": 1.25,
+        "failure_propagation": 1.4,
+        "synchronization": 0.15,
+        "human_coordination": 1.15,
+        "environmental": 1.0,
+        "benchmark": 0.75,
     }
     profile_boost = {
         "medical_imaging": ("workflow", "benchmark", "human_workflow"),
@@ -236,8 +236,8 @@ def transformer_rerank_domain_candidates(
                 passage = _candidate_passage_text(row)
                 passage_ai = ai_architecture_only_score(passage)
                 op = _operational_semantics_score(f"{topic} {passage}", prof)
-                if passage_ai >= 0.35 and op < 0.38:
-                    row["score"] = float(row.get("score") or 0.0) - passage_ai * 45.0
+                if passage_ai >= 0.30 and op < 0.42:
+                    row["score"] = float(row.get("score") or 0.0) - passage_ai * 55.0
                     row["ai_architecture_penalty"] = True
             reranked.sort(key=lambda x: -float(x.get("score") or 0.0))
         except ImportError:
@@ -328,7 +328,9 @@ REGISTRY CANDIDATES (choose exactly one slug from this list):
 {chr(10).join(lines)}
 
 Rules:
+- Ask "What REAL operational ecosystem does this belong to?" NOT "What AI stack resembles this?"
 - Prefer the operationally correct scientific domain (e.g. oncology for lung cancer survival, not generic ML).
+- FORBIDDEN: routing via AI architecture similarity, RL overlap, transformer overlap, multimodal overlap alone.
 - immutability_profile must be one of: aviation, industrial, cyber, medical_imaging, computer_vision, maritime, disaster, forecasting, weather, airport_logistics
 - Respond with ONLY one JSON object, no markdown:
 {{"registry_family":"<slug>","immutability_profile":"<profile>","confidence":0.85,"rationale":"brief reason"}}
@@ -416,14 +418,19 @@ def resolve_quantum_domain(
         from orion_domain_immutability_core import ai_architecture_only_score
 
         ai_arch_score = ai_architecture_only_score(blob)
-        if ai_arch_score >= 0.35 and op_semantics < 0.42:
-            confidence = max(0.0, confidence - ai_arch_score * 0.35)
-        elif ai_arch_score >= 0.45 and op_semantics < 0.35:
-            confidence = max(0.0, confidence - ai_arch_score * 0.25)
+        if ai_arch_score >= 0.30 and op_semantics < 0.42:
+            confidence = max(0.0, confidence - ai_arch_score * 0.45)
+        elif ai_arch_score >= 0.40 and op_semantics < 0.35:
+            confidence = max(0.0, confidence - ai_arch_score * 0.30)
     except ImportError:
         pass
 
-    op_lock_threshold = float(os.getenv("ORION_OPERATIONAL_ECO_LOCK_THRESHOLD", "0.42"))
+    try:
+        from config.orion_x_strict_domain_enforcement import operational_ecosystem_lock_threshold
+
+        op_lock_threshold = operational_ecosystem_lock_threshold()
+    except ImportError:
+        op_lock_threshold = float(os.getenv("ORION_OPERATIONAL_ECO_LOCK_THRESHOLD", "0.42"))
     operational_ecosystem_lock = op_semantics >= op_lock_threshold and confidence >= 0.35
 
     if registry_family in _UNRESOLVED_FAMILIES and shallow_candidates:

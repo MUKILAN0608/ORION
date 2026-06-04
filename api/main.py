@@ -102,6 +102,16 @@ async def _preload_qipsr() -> None:
 
 @app.on_event("shutdown")
 async def _shutdown_distributed() -> None:
+    import asyncio
+
+    try:
+        from orion_distributed_core.kafka.orchestration.event_bus import SemanticEventBus
+
+        bus = SemanticEventBus.get()
+        if hasattr(bus, "pause_kafka_consumers"):
+            await asyncio.wait_for(bus.pause_kafka_consumers(), timeout=8.0)
+    except Exception:
+        pass
     try:
         from orion_semantic_memory.integration import shutdown_semantic_memory_engine
 
@@ -126,7 +136,10 @@ async def _shutdown_distributed() -> None:
         await close_neo4j_driver()
     except Exception:
         pass
-    await shutdown_distributed()
+    try:
+        await asyncio.wait_for(shutdown_distributed(), timeout=12.0)
+    except Exception:
+        pass
 
 _cors_origins = os.getenv(
     "ORION_CORS_ORIGINS",

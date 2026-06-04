@@ -7,8 +7,6 @@
 
 **Primary domain:** Cybersecurity Operations
 
-**Secondary domain:** Threat Detection and Response
-
 **Subdomain:** SOC Alert Triage and Incident Correlation
 
 **Application domain:** Enterprise Security Telemetry Fusion
@@ -21,7 +19,7 @@ The operational problem is to sustain decision-grade inference for Enterprise SO
 
 ## 3. Research Gap
 
-SOC analytics for Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion now ingest EDR, flow, and identity telemetry at scale, yet the operational question is whether correlation remains decision grade when dwell time stretches and MITRE ATT&CK progression spans multiple control planes. In practice, early signals that appear low risk in isolation can compound into campaign level exposure; triage queues saturate, lateral movement windows widen, and containment actions arrive after coordination quality has already degraded. The failure mechanism is systems level. Graph based telemetry fusion is often too shallow to preserve attack path continuity, calibration drifts under adversarial change, and detection to investigation latency budgets are misaligned with how analysts actually clear queues under sustained load. Sub minute alert requirements, cross site residency, stream throughput limits, and 24/7 reliability further tighten the design space, forcing trade offs between freshness, fidelity, and auditability that many pipelines only partially satisfy. Graph based Threat Propagation for Enterprise SOCs illustrates how modern platforms can raise detection sensitivity on enterprise telemetry, though end to end attack chain behavior and analyst queue stability are still evaluated too narrowly. What the evidence collectively suggests is stronger channel level performance than unified, deployment stable reasoning across EDR, network telemetry, and analyst workflow under realistic enterprise conditions. Closing the gap likely requires a SOC intelligence stack that unifies EDR behavior, network flow dependencies, MITRE aligned progression modeling, and triage state into one uncertainty aware prioritization loop. The emphasis should be on scalable, auditable stability as telemetry schemas and attack campaigns evolve—not on incremental alert volume.
+SOC analytics for Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion now ingest EDR, flow, and identity telemetry at scale, yet the operational question is whether correlation remains decision grade when dwell time stretches and MITRE ATT&CK progression spans multiple control planes. In practice, early signals that appear low risk in isolation can compound into campaign level exposure; triage queues saturate, lateral movement windows widen, and containment actions arrive after coordination quality has already degraded. The failure mechanism is systems level. Graph based telemetry fusion is often too shallow to preserve attack path continuity, calibration drifts under adversarial change, and detection to investigation latency budgets are misaligned with how analysts actually clear queues under sustained load. Sub minute alert requirements, cross site residency, stream throughput limits, and 24/7 reliability further tighten the design space, forcing trade offs between freshness, fidelity, and auditability that many pipelines only partially satisfy. Graph based Threat Propagation for Enterprise SOCs illustrates how modern platforms can raise detection sensitivity on enterprise telemetry, though end to end attack chain behavior and analyst queue stability are still evaluated too narrowly. What the evidence collectively suggests is stronger channel level performance than unified, deployment stable reasoning across EDR, network telemetry, and analyst workflow under realistic enterprise conditions. Closing the gap likely requires a SOC intelligence stack that unifies EDR behavior, network flow dependencies, MITRE aligned progression modeling, and triage state into one calibrated prioritization loop. The emphasis should be on scalable, auditable stability as telemetry schemas and attack campaigns evolve—not on incremental alert volume.
 
 
 ## 4. Scientific Contribution & Novelty
@@ -29,7 +27,7 @@ SOC analytics for Enterprise SOC Threat Correlation with EDR and Network Telemet
 The proposed work advances Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion by closing Scientific bottlenecks remain weak OOD detection of novel TTPs, unstable uncertainty ranking for analyst queues, and limited generalization across heterogeneous enterprise telemetry schemas. while improving Operationally, these failures increase mean time to containment, amplify false-positive triage load, and elevate breach risk during cross-site campaigns. through SIEM, XDR, EDR integration under realistic deployment constraints.
 Novelty relative to anchor literature:
 - Closes gap: Scientific bottlenecks remain weak OOD detection of novel TTPs, unstable uncertainty ranking for analyst queues, and limited generalization across heterogeneous enterprise telemetry schemas.
-- Versus [Graph-based Threat Propagation for Enterprise SOCs]: addresses Evaluation weakness: synchronization quality and degraded-mode failover are not measured under load.; insufficient deployment evidence under prolonged infrastructure degradation and synchronization drift
+- Versus [Graph-based Threat Propagation for Enterprise SOCs]: addresses Evaluation weakness: campaign replay under schema drift and analyst-queue saturation is under-specified.; weak deployment validation under analyst-queue saturation and schema-drift telemetry replay
 - Anchor papers informing the protocol: Graph-based Threat Propagation for Enterprise SOCs.
 
 
@@ -39,10 +37,10 @@ Literature review for Enterprise SOC Threat Correlation with EDR and Network Tel
 Evidence clusters: Runtime-Stable Schema Drift During Network Telemetry Fusion, Correlation EDR Network Calibration Under Alert-Volume Spikes.
 The ranked corpus contains 1 anchor papers selected for mission alignment.
 [1] Graph-based Threat Propagation for Enterprise SOCs
-IEEE TDSC (2025) · Citations: 24 · Cluster: Graph-based Threat Propagation Modeling
-Methodology: Graph-based Threat Propagation Modeling
-Key finding: Demonstrates Graph-based Threat Propagation Modeling on CIC-IDS2017, LANL unified host/network reporting time-to-triage, containment delay
-Limitation: Evaluation weakness: synchronization quality and degraded-mode failover are not measured under load.; insufficient deployment evidence under prolonged infrastructure degradation and synchronization drift
+IEEE TDSC (2025) · Citations: 24 · Cluster: Graph-based Threat Propagation Segmentation
+Methodology: Graph-based Threat Propagation Segmentation
+Key finding: Demonstrates Graph-based Threat Propagation Segmentation on CIC-IDS2017, LANL unified host/network reporting time-to-triage, containment delay
+Limitation: Evaluation weakness: campaign replay under schema drift and analyst-queue saturation is under-specified.; weak deployment validation under analyst-queue saturation and schema-drift telemetry replay
 Synthesis:
 A systems reading of Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion reveals that leaderboard progress often outpaces deployment validation. The literature clusters around Runtime-Stable Schema Drift During Network Telemetry Fusion, Correlation EDR Network Calibration Under Alert-Volume Spikes. Channel-wise detection improves, but campaign replay with schema drift and analyst-queue saturation is seldom the evaluation centerpiece.
 Reviewer synthesis:
@@ -70,7 +68,7 @@ IV — Domain physics & propagation
 Deliverable: Physics-aware stress harness with propagation traces and recovery transients.
 Validation: Equilibrium recovery after alert-volume spikes with KPI restabilization gates.
 V — Literature gap closure
-5. Close literature gap: Evaluation weakness: synchronization quality and degraded-mode failover are not measured under load. — instrument validation tied to field KPIs. Instrument validation for each literature weakness: co-report synchronization quality, failover recovery, and deployment KPIs under realistic load.
+5. Close literature gap: Evaluation weakness: campaign replay under schema drift and analyst-queue saturation is under-specified. — instrument validation tied to field KPIs. Instrument validation for each literature weakness: co-report synchronization quality, failover recovery, and deployment KPIs under realistic load.
 ...
 
 
@@ -81,7 +79,7 @@ Benchmark governance for Enterprise SOC Threat Correlation with EDR and Network 
 
 ## 8. Stress Testing
 
-Operational failure simulation for Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion must mirror field physics—not leaderboard perturbations. Primary failure physics: schema-drift parser failure cascades leading to alert-volume spikes analyst-queue saturation under campaign-scale load and cascading instability across subsystems. Scenarios inject partial broker loss, packet-loss bursts, queue saturation, telemetry corruption, and conflicting operator priorities—measuring recovery transients before KPI restabilization. Coupled-system collapse tests combine schema drift, alert-volume spikes, campaign-scale load with nonlinear degradation, failover instability, and degraded-mode human escalation overload. Equilibrium recovery dynamics are tracked until field KPIs restabilize—not only immediate error spikes.
+Operational failure simulation for Enterprise SOC Threat Correlation with EDR and Network Telemetry Fusion must mirror field physics—not leaderboard perturbations. Primary failure physics: schema-drift parser failure cascades leading to alert-volume spikes analyst-queue saturation under campaign-scale load and cascading instability across subsystems. Domain-native stress envelope: schema-drift replay, analyst-queue saturation, campaign burst load. Scenarios inject partial broker loss, packet-loss bursts, queue saturation, telemetry corruption, and conflicting operator priorities—measuring recovery transients, temporal drift, spatial propagation failure, and recursive destabilization before KPI restabilization. Coupled-system collapse tests combine nonlinear degradation, failover instability, degraded-mode human escalation overload, and recovery equilibrium oscillation until field KPIs...
 
 
 ## 9. Deployment Realism
@@ -101,10 +99,10 @@ Reproducibility for Enterprise SOC Threat Correlation with EDR and Network Telem
 
 ## 12. Scientific Verdict
 
-Senior reviewer recommendation: Operational readiness requires campaign replay with schema drift—not isolated alert classification. With 1 literature anchors, the program is scientifically promising where methodology closes identified weaknesses (Evaluation weakness: synchronization quality and degraded-mode failover are not measured under load.; insufficient deployment evidence under prolonged infrastructure degradation and synchronization drift) using explicit domain physics. Primary tradeoff to resolve: time-to-triage versus containment delay under sustained operational load. Accept for systems-oriented publication only after degraded-mode, failover, and human-adaptive loops are evidenced. Reject generic optimism that reports accuracy without synchronization, recovery, or translational feasibility analysis.
+Senior reviewer recommendation: Operational readiness requires campaign replay with schema drift—not isolated alert classification. With 1 literature anchors, the program is scientifically promising where methodology closes identified weaknesses (Evaluation weakness: campaign replay under schema drift and analyst-queue saturation is under-specified.; weak deployment validation under analyst-queue saturation and schema-drift telemetry replay) using explicit domain physics. Primary tradeoff to resolve: time-to-triage versus containment delay under sustained operational load. Accept for systems-oriented publication only after degraded-mode, failover, and human-adaptive loops are evidenced. Reject generic optimism that reports accuracy without synchronization, recovery, or translational feasibility analysis.
 
 
 ## 13. References
 
 References
-[1] Unknown, "Graph-based Threat Propagation for Enterprise SOCs," *IEEE TDSC*, 2025. — _datasets: CIC-IDS2017, LANL unified host/network; metrics: time-to-triage, containment delay; methodology: Graph-based Threat Propagation Modeling_
+[1] Unknown, "Graph-based Threat Propagation for Enterprise SOCs," *IEEE TDSC*, 2025. — _datasets: CIC-IDS2017, LANL unified host/network; metrics: time-to-triage, containment delay; methodology: Graph-based Threat Propagation Segmentation_

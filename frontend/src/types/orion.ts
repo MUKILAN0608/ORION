@@ -56,6 +56,26 @@ export interface LiteratureRef {
   reproducibility_signal?: number;
   deployment_vague_only?: boolean;
   url?: string;
+  operational_ecosystem_score?: number;
+  scientific_contribution?: string;
+  limitations?: string[];
+  paper_review?: {
+    title?: string;
+    scientific_contribution?: string;
+    core_methodology?: string;
+    novelty?: string;
+    strengths?: string[];
+    limitations?: string[];
+    deployment_weaknesses?: string[];
+    benchmark_weaknesses?: string[];
+    ood_weaknesses?: string[];
+    scalability_weaknesses?: string[];
+    reproducibility_risks?: string[];
+    future_extensions?: string[];
+    review_source?: "gemini_deep" | string;
+    review_confidence?: number;
+  };
+  deep_review_source?: string;
 }
 
 export interface RefTableRow {
@@ -78,9 +98,20 @@ export interface OrionResult {
   goals?: unknown;
   executive_summary?: string;
   ranked_references?: LiteratureRef[];
+  literature_intelligence?: {
+    synthesis?: string;
+    narrative?: string;
+    deep_llm?: boolean;
+    cross_paper_gaps?: string[];
+    dominant_clusters?: string[];
+    dominant_method_families?: string[];
+    key_findings?: string[];
+    operational_corpus_mean?: number;
+    reviewed_paper_count?: number;
+    [key: string]: unknown;
+  };
   literature_references?: LiteratureRef[];
   references_section?: string;
-  literature_intelligence?: Record<string, unknown>;
   benchmark_intelligence?: {
     mandatory_baselines?: string[];
     benchmark_risks?: string[];
@@ -122,6 +153,17 @@ export interface OrionResult {
   reflection?: string;
   plan?: string;
   universal_governance?: Record<string, unknown>;
+  universal_scientific_governance?: {
+    version?: string;
+    enabled?: boolean;
+    domain_lock?: Record<string, string>;
+  };
+  ontology_audit?: {
+    passed?: boolean;
+    sections_audited?: number;
+    violation_count?: number;
+    violations?: Array<{ section?: string; detail?: string }>;
+  };
   universal_core?: Record<string, unknown>;
   graph_intelligence?: string;
   semantic_collapse?: Record<string, unknown>;
@@ -210,6 +252,39 @@ export interface OrionResult {
     edges?: Array<Record<string, unknown>>;
     cluster_count?: number;
     paper_count?: number;
+    layout_hints?: {
+      scale_mode?: string;
+      avoid_overlap?: boolean;
+      show_methodology_evolution?: boolean;
+      show_temporal_lineage?: boolean;
+      show_citation_influence?: boolean;
+    };
+  };
+  power_tier_metrics?: {
+    power_score?: number;
+    power_tier?: string;
+    domain_confidence?: number;
+    operational_corpus_mean?: number;
+    paper_review_coverage?: number;
+    deep_llm_review_coverage?: number;
+    deep_llm_reviewed_count?: number;
+    deep_llm_model?: string;
+    reference_count?: number;
+  };
+  deep_llm_review_telemetry?: {
+    enabled?: boolean;
+    model?: string;
+    reviewed?: number;
+    failed?: number;
+  };
+  domain_physics_contract?: Record<string, unknown>;
+  enterprise_report_contract?: Record<string, string>;
+  _domain_immutability_summary?: {
+    passed?: boolean;
+    domain_passed?: boolean;
+    cluster_passed?: boolean;
+    native_passed?: boolean;
+    literature_contaminated?: number;
   };
   literature_landscape?: {
     scientific_trends?: string[];

@@ -1,20 +1,20 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import type { OrionResult } from "../../types/orion";
 import type { PipelineConfig } from "../../hooks/useOrionPipeline";
 import type { ActivityEvent } from "../../hooks/useWorkflowActivity";
 import { buildAnalyticsMetrics } from "../../utils/researchMetrics";
 import type { WorkspaceSection } from "../navigation";
 import { sectionLabel } from "../navigation";
+import { appSectionPath, isLegacyAppPath } from "../routes";
 import { OverviewPanel } from "./OverviewPanel";
-import { AnalyticsDashboard } from "./AnalyticsDashboard";
 import { LiteratureExplorer } from "./LiteratureExplorer";
 import { MethodologyModule } from "./MethodologyModule";
 import { OutputsModule } from "./OutputsModule";
 import { ActivityModule } from "./ActivityModule";
-import { ExportPublicationPage } from "./ExportPublicationPage";
 
 type Props = {
-  activeSection: WorkspaceSection;
+  activeSection: WorkspaceSection | "diagnostics";
   config: PipelineConfig;
   setConfig: React.Dispatch<React.SetStateAction<PipelineConfig>>;
   loading: boolean;
@@ -40,13 +40,25 @@ export function WorkspaceView({
   events,
   workflowId,
 }: Props) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const metrics = useMemo(() => buildAnalyticsMetrics(result, refs.length), [result, refs.length]);
   const hasPastResult = Boolean(result);
   const topic = config.topic.trim() || result?.mission || "Research";
   const hideHeader = activeSection === "frontpage";
 
+  useEffect(() => {
+    if (isLegacyAppPath(location.pathname)) {
+      navigate(appSectionPath("summary"), { replace: true });
+    }
+  }, [location.pathname, navigate]);
+
   return (
-    <div className={`ox-workspace-scroll ${activeSection === "frontpage" ? "ox-workspace-scroll-overview" : ""}`}>
+    <div
+      className={`ox-workspace-scroll ${
+        activeSection === "frontpage" ? "ox-workspace-scroll-overview" : ""
+      }`}
+    >
       {!hideHeader && (
         <header className="ox-workspace-header">
           <h1 className="ox-workspace-title">{sectionLabel(activeSection)}</h1>
@@ -82,16 +94,8 @@ export function WorkspaceView({
 
       {activeSection === "methodology" && <MethodologyModule result={result} loading={loading} />}
 
-      {activeSection === "dashboard" && (
-        <AnalyticsDashboard result={result} topic={topic} loading={loading} />
-      )}
-
       {activeSection === "summary" && (
         <OutputsModule result={result} topic={topic} refs={refs} />
-      )}
-
-      {activeSection === "export" && (
-        <ExportPublicationPage result={result} topic={topic} refs={refs} />
       )}
 
       {activeSection === "diagnostics" && (

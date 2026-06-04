@@ -1,14 +1,13 @@
+import { Link } from "react-router-dom";
 import { useMemo, useState } from "react";
 import {
   BookOpen,
-  Download,
   FileText,
   FlaskConical,
-  Gauge,
   SearchCheck,
   ShieldAlert,
 } from "lucide-react";
-import type { ResearchSession } from "../../hooks/useResearchSessions";
+import type { ResearchSession } from "../../types/researchSession";
 import { WORKSPACE_SECTIONS, type WorkspaceSection } from "../navigation";
 
 type Props = {
@@ -16,8 +15,8 @@ type Props = {
   activeSessionId: string | null;
   onSelectSession: (id: string) => void;
   onNewResearch: () => void;
-  activeSection: WorkspaceSection;
-  onSectionChange: (section: WorkspaceSection) => void;
+  activeSection: WorkspaceSection | "diagnostics";
+  onSectionChange: (section: WorkspaceSection | "diagnostics") => void;
   pinnedIds: string[];
   onTogglePin: (id: string) => void;
   apiOk: boolean | null;
@@ -28,12 +27,9 @@ type Props = {
 
 const SECTION_ICONS: Record<WorkspaceSection, typeof FileText> = {
   frontpage: FileText,
-  dashboard: Gauge,
   literature: BookOpen,
   methodology: FlaskConical,
   summary: SearchCheck,
-  export: Download,
-  diagnostics: ShieldAlert,
 };
 
 function statusBadge(status: ResearchSession["status"]) {
@@ -83,18 +79,19 @@ export function Sidebar({
   const pinned = sessions.filter((s) => pinnedIds.includes(s.id));
   const recent = sessions.filter((s) => !pinnedIds.includes(s.id));
   const progress = useMemo(() => {
+    if (activeSection === "diagnostics") return 0;
     const idx = WORKSPACE_SECTIONS.findIndex((item) => item.id === activeSection);
     return idx >= 0 ? ((idx + 1) / WORKSPACE_SECTIONS.length) * 100 : 0;
   }, [activeSection]);
 
   const apiLabel =
-    apiOk === false ? "Offline" : loading ? "Running" : apiOk ? "Online" : "Connecting";
+    apiOk === false ? "Offline" : loading ? "Busy" : apiOk ? "Online" : "Ready";
   const apiClass = apiOk === false ? "offline" : loading ? "busy" : "";
 
   return (
     <aside className={`ox-sidebar ${mobileOpen ? "mobile-open" : ""}`}>
       <div className="ox-sidebar-brand ox-sidebar-brand-hero">
-        <img src="/orion_logo.png" alt="" className="ox-sidebar-logo" width={40} height={40} />
+        <img src="/orion_logo.svg" alt="" className="ox-sidebar-logo" width={40} height={40} />
         <div className="ox-sidebar-brand-text">
           <strong className="ox-brand-name">ORION</strong>
           <span className="ox-brand-tagline">Scientific intelligence</span>
@@ -199,6 +196,9 @@ export function Sidebar({
       </div>
 
       <div className="ox-sidebar-footer">
+        <Link to="/" className="ox-sidebar-item ox-sidebar-home">
+          Home
+        </Link>
         <button
           type="button"
           className={`ox-sidebar-item ox-sidebar-diagnostics ${activeSection === "diagnostics" ? "active" : ""}`}

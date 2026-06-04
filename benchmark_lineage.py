@@ -269,7 +269,11 @@ _FAMILY_BENCHMARK_CARDS: Dict[str, Dict[str, Any]] = {
     "multimodal_ai": {
         "ontology": "multimodal_ai",
         "benchmark_families": ["cross_modal_reasoning", "sensor_fusion"],
-        "mandatory_baselines": ["single-modality baseline", "fusion baseline", "published multimodal baseline"],
+        "mandatory_baselines": [
+            "modality-ablation baseline under missing-sensor stress",
+            "cross-modal calibration baseline with deployment latency co-primary",
+            "published mission-native multimodal holdout",
+        ],
         "native_metrics": ["accuracy", "F1", "cross-modal retrieval if mission-native", "calibration", "latency"],
         "evaluation_protocol": "modality ablations, missing-modality stress tests, calibration and deployment reporting",
         "forbidden_inheritance": ["generic metric mixing across incompatible families"],

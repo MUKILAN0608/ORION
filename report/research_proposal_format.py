@@ -726,7 +726,6 @@ def build_research_proposal_markdown(result: Dict[str, Any]) -> str:
         [
             "### Domain Classification",
             f"- Primary Domain: {str(domain_intelligence.get('primary_domain') or domain_intelligence.get('scientific_domain') or 'Pending classification')}",
-            f"- Secondary Domain: {str(domain_intelligence.get('secondary_domain') or domain_intelligence.get('scientific_domain') or 'Pending classification')}",
             f"- Subdomain: {str(domain_intelligence.get('subdomain') or domain_intelligence.get('subdomain_profile') or 'Pending classification')}",
             f"- Application Domain: {str(domain_intelligence.get('application_domain') or topic)}",
         ]

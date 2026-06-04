@@ -1,6 +1,10 @@
-import type { LiteratureRef } from "../types/orion";
+import type { LiteratureRef, OrionResult } from "../types/orion";
 import { clusterDisplayName } from "./clusterLabels";
 import { parseYear } from "./literatureGalaxyLayout";
+import {
+  literatureGraphFromResult,
+  mergeContractIntoCytoscape,
+} from "./literatureGraphContract";
 
 export type CyElement = {
   data: Record<string, string | number>;
@@ -126,4 +130,17 @@ export function buildResearchCytoscapeElements(
   });
 
   return elements;
+}
+
+export function buildResearchCytoscapeElementsFromResult(
+  refs: LiteratureRef[],
+  topic: string,
+  yearMin: number,
+  yearMax: number,
+  result: OrionResult | null,
+  labelMap?: Map<string, string>
+): CyElement[] {
+  const base = buildResearchCytoscapeElements(refs, topic, yearMin, yearMax, labelMap);
+  const contract = literatureGraphFromResult(result);
+  return mergeContractIntoCytoscape(base, contract);
 }

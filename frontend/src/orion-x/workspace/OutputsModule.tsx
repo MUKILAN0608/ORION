@@ -2,8 +2,8 @@ import { Card } from "../ui/Card";
 import type { OrionResult } from "../../types/orion";
 import type { LiteratureRef } from "../../types/orion";
 import { buildOrionViewModels } from "../../utils/orionViewModels";
-import { downloadFullReportPdf } from "../../utils/reportExport";
 import { ReportSectionView } from "./ReportSectionView";
+import { ExportSection } from "./ExportSection";
 
 type Props = {
   result: OrionResult | null;
@@ -19,36 +19,39 @@ export function OutputsModule({ result, topic, refs }: Props) {
   const cards = result
     ? [
         {
-          title: "Conclusion Summary",
-          value: viewModels?.outputs.conclusion || result.research_gap_contract?.summary || "Final summary pending.",
+          title: "Scientific contribution",
+          value: viewModels?.outputs.conclusion || result.research_gap_contract?.summary || "Contribution summary pending.",
         },
         {
-          title: "Scientific Impact",
-          value: viewModels?.outputs.impact || String(result.impact_estimate || "Impact outlook pending."),
+          title: "Novelty summary",
+          value: viewModels?.outputs.impact || String(result.novelty_validation || result.novelty || "Novelty analysis pending."),
         },
         {
-          title: "Deployment Readiness",
+          title: "Deployment realism",
           value:
             viewModels?.outputs.deploymentReadiness ||
             String(
-              kpis.find((item) => item.id === "deployment")?.value != null
-                ? `${Math.round((kpis.find((item) => item.id === "deployment")?.value || 0) * 100)}%`
-                : result.deployment_family_lock?.family || "Deployment readiness pending."
+              result.deployment_realism_narrative ||
+                (result as OrionResult & { deployment_family_lock?: { family?: string } }).deployment_family_lock
+                  ?.family ||
+                "Deployment realism pending."
             ),
         },
         {
-          title: "Risk Outlook",
-          value: viewModels?.outputs.risk || (risk ? `${Math.round(risk * 100)}% scientific risk` : "Risk outlook pending."),
-        },
-        {
-          title: "Future Scope",
-          value: viewModels?.outputs.futureScope || String(result.reflection || "Future-scope analysis pending."),
-        },
-        {
-          title: "Commercialization Potential",
+          title: "Benchmark realism",
           value:
-            viewModels?.outputs.commercialization ||
-            String(result.publication_readiness || "Commercialization outlook pending."),
+            result.dataset_benchmark_narrative ||
+            (result.benchmark_intelligence?.mandatory_baselines?.length
+              ? `${result.benchmark_intelligence.mandatory_baselines.length} mandatory baselines identified`
+              : "Benchmark governance pending."),
+        },
+        {
+          title: "Reviewer-grade verdict",
+          value: viewModels?.outputs.risk || (risk ? `${Math.round(risk * 100)}% residual scientific risk` : String(result.publication_readiness || "Verdict pending.")),
+        },
+        {
+          title: "Future scope",
+          value: viewModels?.outputs.futureScope || String(result.reflection || "Future-scope analysis pending."),
         },
       ]
     : [];
@@ -57,21 +60,11 @@ export function OutputsModule({ result, topic, refs }: Props) {
     <div className="ox-outputs-wrap ox-outputs-enterprise">
       <div className="ox-download-bar">
         <div>
-          <h3 className="ox-download-title">Final research summary</h3>
+          <h3 className="ox-download-title">Final scientific summary</h3>
           <p className="ox-download-desc">
-            Consolidated publication-grade summary with conclusion, limitations, future scope, and
-            commercialization context. Export actions now live in the dedicated Export & Publication page.
+            Consolidated publication-grade synthesis with contribution, deployment realism, benchmark
+            governance, and export-ready deliverables.
           </p>
-        </div>
-        <div className="ox-download-actions">
-          <button
-            type="button"
-            className="ox-btn-primary ox-btn-download-pdf"
-            disabled={!hasResult}
-            onClick={() => result && downloadFullReportPdf(result, topic, refs)}
-          >
-            Quick PDF
-          </button>
         </div>
       </div>
 
@@ -92,6 +85,7 @@ export function OutputsModule({ result, topic, refs }: Props) {
             ))}
           </section>
           <ReportSectionView result={result} topic={topic} refs={refs} />
+          <ExportSection result={result!} topic={topic} refs={refs} />
         </>
       )}
     </div>

@@ -1,13 +1,16 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { HashRouter } from "react-router-dom";
-import OrionXApp from "./orion-x/OrionXApp";
+import { BrowserRouter } from "react-router-dom";
+import AppRoutes from "./AppRoutes";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import "./styles/orion-x.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <HashRouter>
-      <OrionXApp />
-    </HashRouter>
+    <AppErrorBoundary>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </AppErrorBoundary>
   </StrictMode>
 );

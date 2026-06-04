@@ -1,4 +1,8 @@
 import type { LiteratureRef, OrionResult } from "../types/orion";
+import {
+  knowledgeGraphFromContract,
+  literatureGraphFromResult,
+} from "./literatureGraphContract";
 
 export type GraphNodeKind = "topic" | "paper" | "concept" | "hypothesis";
 
@@ -185,4 +189,18 @@ export function buildKnowledgeGraph(
   }
 
   return { nodes, edges };
+}
+
+/** Prefer backend literature_graph contract when present (Sections 8–9). */
+export function buildKnowledgeGraphFromResult(
+  topic: string,
+  refs: LiteratureRef[],
+  result: OrionResult | null
+): KnowledgeGraph {
+  const contract = literatureGraphFromResult(result);
+  if (contract) {
+    const mapped = knowledgeGraphFromContract(topic, contract, refs, result);
+    if (mapped.nodes.length >= 2) return mapped;
+  }
+  return buildKnowledgeGraph(topic, refs, result);
 }

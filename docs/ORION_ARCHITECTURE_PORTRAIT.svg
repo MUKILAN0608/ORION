@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 2980" width="100%" height="auto" preserveAspectRatio="xMidYMid meet" role="img" aria-label="ORION Architecture (portrait)">
+<title>ORION Architecture (portrait)</title>
+<defs>
+  <filter id="shadow" x="-6%" y="-10%" width="112%" height="120%">
+    <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#141413" flood-opacity="0.06"/>
+  </filter>
+  <style type="text/css"><![CDATA[
+    text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;text-rendering:geometricPrecision;font-weight:700}
+    .band-lbl{font-size:17px;font-weight:800;fill:#000000;letter-spacing:0.08em;text-transform:uppercase}
+    .layer-title{font-size:22px;font-weight:800}
+    .layer-sub{font-size:17px;font-weight:700}
+    .bullets{font-size:16px;font-weight:700;fill:#000000}
+    .banner-txt{font-size:17px;font-weight:800;fill:#000000}
+    .flow-lbl{font-size:16px;font-weight:800;fill:#000000}
+    .swarm-title{font-size:17px;font-weight:800}
+    .swarm-sub{font-size:16px;font-weight:700}
+    .row-pill{font-size:15px;font-weight:800;letter-spacing:0.04em}
+    .infra-line{font-size:16px;font-weight:700;fill:#000000}
+    .io-title{font-size:20px;font-weight:800;fill:#000000}
+    .io-sub{font-size:17px;font-weight:700;fill:#1A1A18}
+    .cell-txt{font-size:15px;font-weight:700}
+    .side-lbl{font-size:16px;font-weight:800;fill:#000000}
+  ]]></style>
+  <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="2" stroke-linecap="round"/>
+  </marker>
+  <marker id="arrow-sm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.6" stroke-linecap="round"/>
+  </marker>
+</defs>
+<rect width="680" height="2980" fill="#FFFFFF"/>
+<desc>Full vertical ORION pipeline with per-layer capability grids.</desc>
+<line x1="18" y1="100" x2="18" y2="2675" stroke="#4A4A46" stroke-width="1.2" opacity="0.45"/>
+<text x="12" y="1390" text-anchor="middle" transform="rotate(-90 12 1390)" class="side-lbl">Data flow</text>
+<rect x="190" y="20" width="300" height="56" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1.5"/>
+<text x="340" y="43" text-anchor="middle" dominant-baseline="central" class="io-title">Research problem</text>
+<line x1="340" y1="72" x2="340" y2="96" stroke="#4A4A46" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="354" y="89" class="flow-lbl">formalize</text>
+<rect x="30" y="100" width="620" height="210" rx="10" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.5"/>
+<text x="340" y="126" text-anchor="middle" dominant-baseline="central" class="layer-title" fill="#3C3489">Scientific mission governance layer</text>
+<text x="340" y="144" text-anchor="middle" dominant-baseline="central" class="layer-sub" fill="#534AB7">Immutability · scope · contamination firewall</text>
+<rect x="48" y="150" width="136" height="40" rx="4" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="116" y="171" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Mission ontology lock</text>
+<rect x="196" y="150" width="136" height="40" rx="4" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="264" y="171" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Domain registry</text>
+<rect x="344" y="150" width="136" height="40" rx="4" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="412" y="171" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Scope definition</text>
+<rect x="492" y="150" width="140" height="40" rx="4" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="562" y="171" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:16px;font-weight:700">Problem formalization</text>
+<rect x="48" y="198" width="136" height="40" rx="4" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="116" y="219" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Methodology governance</text>
+<rect x="196" y="198" width="136" height="40" rx="4" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="264" y="219" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Benchmark governance</text>
+<rect x="344" y="198" width="136" height="40" rx="4" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="412" y="219" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Evidence governance</text>
+<rect x="492" y="198" width="140" height="40" rx="4" fill="#EEEDFE" stroke="#534AB7" stroke-width="1"/>
+<text x="562" y="219" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:16px;font-weight:700">Reviewer auth. gov.</text>
+<rect x="48" y="246" width="584" height="30" rx="4" fill="#FFFFFF" fill-opacity="0.55" stroke="#7F77DD" stroke-width="1.2" stroke-dasharray="4 2"/>
+<text x="340" y="265" text-anchor="middle" dominant-baseline="central" class="banner-txt">Contamination firewall · deployment governance · immutability enforcement</text>
+<line x1="340" y1="310" x2="340" y2="334" stroke="#4A4A46" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="354" y="327" class="flow-lbl">acquire</text>
+<rect x="30" y="338" width="620" height="148" rx="10" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.5"/>
+<text x="340" y="364" text-anchor="middle" dominant-baseline="central" class="layer-title" fill="#085041">Knowledge acquisition layer</text>
+<text x="340" y="382" text-anchor="middle" dominant-baseline="central" class="layer-sub" fill="#0F6E56">Literature retrieval · evidence · citations</text>
+<rect x="48" y="388" width="86" height="40" rx="4" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="91" y="409" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:14px;font-weight:700">OpenAlex</text>
+<rect x="144" y="388" width="98" height="40" rx="4" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="193" y="409" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:14px;font-weight:700">Semantic Scholar</text>
+<rect x="252" y="388" width="68" height="40" rx="4" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="286" y="409" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:14px;font-weight:700">arXiv</text>
+<rect x="330" y="388" width="68" height="40" rx="4" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="364" y="409" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:14px;font-weight:700">CORE</text>
+<rect x="408" y="388" width="80" height="40" rx="4" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="448" y="409" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:14px;font-weight:700">Springer</text>
+<rect x="498" y="388" width="96" height="40" rx="4" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="546" y="409" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:14px;font-weight:700">Repositories</text>
+<line x1="340" y1="486" x2="340" y2="510" stroke="#4A4A46" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="354" y="503" class="flow-lbl">analyse</text>
+<rect x="30" y="514" width="620" height="162" rx="10" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.5"/>
+<text x="340" y="540" text-anchor="middle" dominant-baseline="central" class="layer-title" fill="#085041">Ontology-native literature intelligence</text>
+<text x="340" y="558" text-anchor="middle" dominant-baseline="central" class="layer-sub" fill="#0F6E56">Validation · extraction · ecosystem</text>
+<rect x="48" y="564" width="134" height="40" rx="4" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="115" y="585" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Literature validation</text>
+<rect x="192" y="564" width="134" height="40" rx="4" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="259" y="585" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Methodology extraction</text>
+<rect x="336" y="564" width="134" height="40" rx="4" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="403" y="585" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Benchmark extraction</text>
+<rect x="480" y="564" width="142" height="40" rx="4" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="551" y="585" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:16px;font-weight:700">Exp. design analysis</text>
+<line x1="340" y1="676" x2="340" y2="700" stroke="#4A4A46" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="354" y="693" class="flow-lbl">encode</text>
+<rect x="30" y="704" width="620" height="164" rx="10" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.5"/>
+<text x="340" y="730" text-anchor="middle" dominant-baseline="central" class="layer-title" fill="#0C447C">QIPSR — probabilistic semantic reasoning</text>
+<text x="340" y="748" text-anchor="middle" dominant-baseline="central" class="layer-sub" fill="#185FA5">Superposition · uncertainty-aware inference</text>
+<rect x="48" y="754" width="170" height="40" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="133" y="775" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Quantum semantic encoding</text>
+<rect x="232" y="754" width="170" height="40" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="317" y="775" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:14px;font-weight:700">Probabilistic state modelling</text>
+<rect x="416" y="754" width="196" height="40" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="514" y="775" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Scientific context inference</text>
+<line x1="340" y1="868" x2="340" y2="892" stroke="#4A4A46" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="354" y="885" class="flow-lbl">traverse</text>
+<rect x="30" y="896" width="620" height="190" rx="10" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.5"/>
+<text x="340" y="922" text-anchor="middle" dominant-baseline="central" class="layer-title" fill="#0C447C">HGFC — graph-centric semantic cognition</text>
+<text x="340" y="940" text-anchor="middle" dominant-baseline="central" class="layer-sub" fill="#185FA5">Topology · temporal evolution · novelty graphs</text>
+<rect x="48" y="946" width="138" height="40" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="117" y="967" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">KG construction</text>
+<rect x="196" y="946" width="138" height="40" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="265" y="967" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Citation traversal</text>
+<rect x="344" y="946" width="138" height="40" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="413" y="967" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Graph retrieval</text>
+<rect x="492" y="946" width="140" height="40" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="562" y="967" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:16px;font-weight:700">Relationship discovery</text>
+<line x1="340" y1="1086" x2="340" y2="1110" stroke="#4A4A46" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="354" y="1103" class="flow-lbl">memorize</text>
+<rect x="30" y="1114" width="620" height="162" rx="10" fill="#FAECE7" stroke="#993C1D" stroke-width="1.5"/>
+<text x="340" y="1140" text-anchor="middle" dominant-baseline="central" class="layer-title" fill="#712B19">Federated scientific memory</text>
+<text x="340" y="1158" text-anchor="middle" dominant-baseline="central" class="layer-sub" fill="#993C1D">Episodic · semantic · working · lineage</text>
+<rect x="48" y="1164" width="130" height="40" rx="4" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="113" y="1185" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Episodic memory</text>
+<rect x="188" y="1164" width="130" height="40" rx="4" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="253" y="1185" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Semantic memory</text>
+<rect x="328" y="1164" width="130" height="40" rx="4" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="393" y="1185" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:15px;font-weight:700">Working memory</text>
+<rect x="468" y="1164" width="164" height="40" rx="4" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="550" y="1185" text-anchor="middle" dominant-baseline="central" class="cell-txt" fill="#000000" style="font-size:16px;font-weight:700">Shared memory</text>
+<line x1="340" y1="1276" x2="340" y2="1300" stroke="#4A4A46" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="354" y="1293" class="flow-lbl">orchestrate</text>
+<rect x="30" y="1304" width="620" height="530" rx="12" fill="#FAFAF8" stroke="#000000" stroke-width="1.4" stroke-dasharray="6 3"/>
+<text x="340" y="1328" text-anchor="middle" class="layer-title" fill="#000000">Multi-agent swarm intelligence</text>
+<rect x="230" y="1356" width="220" height="56" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.8"/>
+<text x="340" y="1380" text-anchor="middle" class="swarm-title" fill="#3C3489">Queen orchestrator</text>
+<line x1="340" y1="1412" x2="155" y2="1430" stroke="#534AB7" stroke-width="1.2" marker-end="url(#arrow-sm)"/>
+<line x1="340" y1="1412" x2="263" y2="1430" stroke="#534AB7" stroke-width="1.2" marker-end="url(#arrow-sm)"/>
+<line x1="340" y1="1412" x2="395" y2="1430" stroke="#534AB7" stroke-width="1.2" marker-end="url(#arrow-sm)"/>
+<line x1="340" y1="1412" x2="527" y2="1430" stroke="#534AB7" stroke-width="1.2" marker-end="url(#arrow-sm)"/>
+<rect x="48" y="1430" width="214" height="52" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.2"/>
+<text x="155" y="1451" text-anchor="middle" dominant-baseline="central" class="swarm-title" fill="#085041">Literature intelligence</text>
+<text x="155" y="1468" text-anchor="middle" dominant-baseline="central" class="swarm-sub" fill="#0F6E56">Retrieval · synthesis</text>
+<rect x="212" y="1430" width="102" height="52" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.2"/>
+<text x="263" y="1451" text-anchor="middle" dominant-baseline="central" class="swarm-title" fill="#085041">Scientific gap</text>
+<text x="263" y="1468" text-anchor="middle" dominant-baseline="central" class="swarm-sub" fill="#0F6E56">Gap swarm</text>
+<rect x="334" y="1430" width="122" height="52" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.2"/>
+<text x="395" y="1451" text-anchor="middle" dominant-baseline="central" class="swarm-title" fill="#085041">Benchmark</text>
+<text x="395" y="1468" text-anchor="middle" dominant-baseline="central" class="swarm-sub" fill="#0F6E56">Benchmark swarm</text>
+<rect x="466" y="1430" width="122" height="52" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.2"/>
+<text x="527" y="1451" text-anchor="middle" dominant-baseline="central" class="swarm-title" fill="#085041">Novelty</text>
+<text x="527" y="1468" text-anchor="middle" dominant-baseline="central" class="swarm-sub" fill="#0F6E56">Novelty swarm</text>
+<rect x="48" y="1506" width="214" height="52" rx="6" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.2"/>
+<text x="155" y="1527" text-anchor="middle" dominant-baseline="central" class="swarm-title" fill="#0C447C">Methodology swarm</text>
+<text x="155" y="1544" text-anchor="middle" dominant-baseline="central" class="swarm-sub" fill="#185FA5">Blueprint · protocol</text>
+<rect x="212" y="1506" width="102" height="52" rx="6" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.2"/>
+<text x="263" y="1527" text-anchor="middle" dominant-baseline="central" class="swarm-title" fill="#0C447C">Domain experts</text>
+<text x="263" y="1544" text-anchor="middle" dominant-baseline="central" class="swarm-sub" fill="#185FA5">Expert swarms</text>
+<rect x="334" y="1506" width="122" height="52" rx="6" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.2"/>
+<text x="395" y="1527" text-anchor="middle" dominant-baseline="central" class="swarm-title" fill="#0C447C">Validation</text>
+<text x="395" y="1544" text-anchor="middle" dominant-baseline="central" class="swarm-sub" fill="#185FA5">Validation swarm</text>
+<rect x="466" y="1506" width="122" height="52" rx="6" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.2"/>
+<text x="527" y="1527" text-anchor="middle" dominant-baseline="central" class="swarm-title" fill="#0C447C">Reflection</text>
+<text x="527" y="1544" text-anchor="middle" dominant-baseline="central" class="swarm-sub" fill="#185FA5">Reflection swarm</text>
+<rect x="48" y="1582" width="214" height="52" rx="6" fill="#FAECE7" stroke="#993C1D" stroke-width="1.2"/>
+<text x="155" y="1603" text-anchor="middle" dominant-baseline="central" class="swarm-title" fill="#712B19">Graph intelligence</text>
+<text x="155" y="1620" text-anchor="middle" dominant-baseline="central" class="swarm-sub" fill="#993C1D">Topology · paths</text>
+<rect x="212" y="1582" width="102" height="52" rx="6" fill="#FAECE7" stroke="#993C1D" stroke-width="1.2"/>
+<text x="263" y="1603" text-anchor="middle" dominant-baseline="central" class="swarm-title" fill="#712B19">Evaluation</text>
+<text x="263" y="1620" text-anchor="middle" dominant-baseline="central" class="swarm-sub" fill="#993C1D">Eval swarm</text>
+<rect x="334" y="1582" width="122" height="52" rx="6" fill="#FAECE7" stroke="#993C1D" stroke-width="1.2"/>
+<text x="395" y="1603" text-anchor="middle" dominant-baseline="central" class="swarm-title" fill="#712B19">Discovery</text>
+<text x="395" y="1620" text-anchor="middle" dominant-baseline="central" class="swarm-sub" fill="#993C1D">Discovery swarm</text>
+<rect x="466" y="1582" width="122" height="52" rx="6" fill="#FAECE7" stroke="#993C1D" stroke-width="1.2"/>
+<text x="527" y="1603" text-anchor="middle" dominant-baseline="central" class="swarm-title" fill="#712B19">Governance</text>
+<text x="527" y="1620" text-anchor="middle" dominant-baseline="central" class="swarm-sub" fill="#993C1D">Governance swarm</text>
+<line x1="340" y1="1834" x2="340" y2="1858" stroke="#4A4A46" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="354" y="1851" class="flow-lbl">discover</text>
+<rect x="30" y="1862" width="620" height="120" rx="10" fill="#FAEEDA" stroke="#854F0B" stroke-width="1.5"/>
+<text x="340" y="1888" text-anchor="middle" dominant-baseline="central" class="layer-title" fill="#633806">Gap &amp; novelty engine</text>
+<text x="340" y="1906" text-anchor="middle" dominant-baseline="central" class="layer-sub" fill="#854F0B">Gap intel · opportunity ranking</text>
+<line x1="340" y1="2010" x2="340" y2="2034" stroke="#4A4A46" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="354" y="2027" class="flow-lbl">design</text>
+<rect x="30" y="2038" width="620" height="120" rx="10" fill="#FAEEDA" stroke="#854F0B" stroke-width="1.5"/>
+<text x="340" y="2064" text-anchor="middle" dominant-baseline="central" class="layer-title" fill="#633806">Discovery &amp; design engine</text>
+<text x="340" y="2082" text-anchor="middle" dominant-baseline="central" class="layer-sub" fill="#854F0B">Blueprint · evaluation · deployment</text>
+<line x1="340" y1="2186" x2="340" y2="2210" stroke="#4A4A46" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="354" y="2203" class="flow-lbl">validate</text>
+<rect x="30" y="2214" width="620" height="120" rx="10" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1.5"/>
+<text x="340" y="2240" text-anchor="middle" dominant-baseline="central" class="layer-title" fill="#27500A">Trust &amp; validation</text>
+<text x="340" y="2258" text-anchor="middle" dominant-baseline="central" class="layer-sub" fill="#3B6D11">Integrity · reproducibility · audit</text>
+<line x1="340" y1="2376" x2="340" y2="2400" stroke="#4A4A46" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="354" y="2393" class="flow-lbl">synthesize</text>
+<rect x="30" y="2404" width="620" height="120" rx="10" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.5"/>
+<text x="340" y="2430" text-anchor="middle" dominant-baseline="central" class="layer-title" fill="#3C3489">Report synthesis</text>
+<text x="340" y="2448" text-anchor="middle" dominant-baseline="central" class="layer-sub" fill="#534AB7">Identity · contribution · verdict</text>
+<line x1="340" y1="2594" x2="340" y2="2618" stroke="#4A4A46" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="354" y="2611" class="flow-lbl">output</text>
+<rect x="110" y="2622" width="460" height="56" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1.8"/>
+<text x="340" y="2643" text-anchor="middle" class="io-title">Final scientific intelligence output</text>
+<rect x="30" y="2708" width="620" height="120" rx="10" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="1.5"/>
+<text x="340" y="2734" text-anchor="middle" dominant-baseline="central" class="layer-title" fill="#000000">Infrastructure layer</text>
+<text x="340" y="2752" text-anchor="middle" dominant-baseline="central" class="layer-sub" fill="#1A1A18">MCP · Kafka · KG · telemetry</text>
+</svg>

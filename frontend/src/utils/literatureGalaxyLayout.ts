@@ -58,6 +58,18 @@ export function parseYear(ref: LiteratureRef): number {
   return 2020;
 }
 
+function clusterKey(ref: LiteratureRef): string {
+  const parts = [
+    ref.methodology_family,
+    ref.methodology,
+    ref.benchmark_family,
+    ref.domain_alignment,
+  ]
+    .filter(Boolean)
+    .map((s) => String(s).slice(0, 48).toLowerCase());
+  return parts[0] || "general";
+}
+
 export function buildLiteratureGalaxy(
   refs: LiteratureRef[],
   yearMin: number,
@@ -72,21 +84,21 @@ export function buildLiteratureGalaxy(
   const nodes: GalaxyNode[] = [];
   const edges: GalaxyEdge[] = [];
 
-  const clusterOf = (ref: LiteratureRef) => {
-    const fam = (ref.methodology_family || ref.methodology || "general").slice(0, 48);
-    return hashStr(fam) % 8;
-  };
+  const clusterKeys = [...new Set(filtered.map(({ r }) => clusterKey(r)))];
+  const K = Math.max(6, Math.min(16, clusterKeys.length || 8));
+  const clusterMap = new Map<string, number>();
+  clusterKeys.forEach((key, idx) => clusterMap.set(key, idx % K));
 
-  const K = 8;
   const clusterAngles = Array.from({ length: K }, (_, k) => (2 * Math.PI * k) / K - Math.PI / 2);
+  const scale = Math.max(1, Math.sqrt(filtered.length / 12));
 
   filtered.forEach(({ r, i }) => {
-    const cid = clusterOf(r);
+    const cid = clusterMap.get(clusterKey(r)) ?? hashStr(clusterKey(r)) % K;
     const ca = clusterAngles[cid % K];
-    const ringR = 180 + (cid % 3) * 40;
+    const ringR = (200 + (cid % 4) * 55) * scale;
     const jitter = (hashStr((r.title || "") + String(i)) % 1000) / 1000;
-    const spread = 55 + jitter * 35;
-    const angle = ca + (jitter - 0.5) * 0.85;
+    const spread = 65 + jitter * 45;
+    const angle = ca + (jitter - 0.5) * 0.75;
     const cx = Math.cos(angle) * ringR;
     const cy = Math.sin(angle) * ringR;
     const rel = Number(r.relevance_score ?? 0.5) || 0.5;
@@ -94,13 +106,13 @@ export function buildLiteratureGalaxy(
     const novelty = Math.min(1, rel * 0.7 + Math.min(cit, 200) / 400);
     const meth = String(r.methodology || "").toLowerCase();
     const contradiction = meth.includes("contradict") || meth.includes("inconsistent");
-    const rPaper = 14 + rel * 22 + Math.min(cit / 80, 1) * 10;
+    const rPaper = 12 + rel * 20 + Math.min(cit / 80, 1) * 12;
 
     const paperId = `p-${i}`;
     nodes.push({
       id: paperId,
       kind: "paper",
-      label: (r.title || "Untitled").slice(0, 72),
+      label: (r.title || "Untitled").slice(0, 88),
       x: cx,
       y: cy,
       r: rPaper,
@@ -114,17 +126,17 @@ export function buildLiteratureGalaxy(
       refIndex: i,
     });
 
-    const midX = cx + Math.cos(angle + Math.PI / 2) * (rPaper + 28);
-    const midY = cy + Math.sin(angle + Math.PI / 2) * (rPaper + 28);
+    const midX = cx + Math.cos(angle + Math.PI / 2) * (rPaper + 32);
+    const midY = cy + Math.sin(angle + Math.PI / 2) * (rPaper + 32);
     if (r.methodology_family || r.methodology) {
       const mid = `m-${i}`;
       nodes.push({
         id: mid,
         kind: "methodology",
-        label: (r.methodology_family || "Method").slice(0, 32),
+        label: (r.methodology_family || r.methodology || "Method").slice(0, 40),
         x: midX,
         y: midY,
-        r: 8,
+        r: 7 + rel * 3,
         year: parseYear(r),
         relevance: rel * 0.9,
         citations: 0,
@@ -143,15 +155,15 @@ export function buildLiteratureGalaxy(
     }
 
     const datasets = r.mentioned_datasets || [];
-    datasets.slice(0, 1).forEach((ds, di) => {
+    datasets.slice(0, 2).forEach((ds, di) => {
       const did = `d-${i}-${di}`;
       nodes.push({
         id: did,
         kind: "dataset",
-        label: String(ds).slice(0, 28),
-        x: cx - Math.cos(angle) * (rPaper + 36),
-        y: cy - Math.sin(angle) * (rPaper + 36),
-        r: 7,
+        label: String(ds).slice(0, 36),
+        x: cx - Math.cos(angle) * (rPaper + 40 + di * 18),
+        y: cy - Math.sin(angle) * (rPaper + 40 + di * 18),
+        r: 6 + di,
         year: parseYear(r),
         relevance: 0.4,
         citations: 0,
@@ -164,15 +176,16 @@ export function buildLiteratureGalaxy(
       edges.push({ id: `e-ds-${i}-${di}`, from: paperId, to: did, kind: "dataset" });
     });
 
-    if (r.benchmark_importance && cit > 20) {
+    const benchLabel = String(r.benchmark_family || r.reported_metrics?.[0] || "").trim();
+    if (benchLabel || (r.benchmark_importance && cit > 10)) {
       const bid = `b-${i}`;
       nodes.push({
         id: bid,
         kind: "benchmark",
-        label: "Benchmark",
-        x: cx + Math.cos(angle + 0.9) * (rPaper + 32),
-        y: cy + Math.sin(angle + 0.9) * (rPaper + 32),
-        r: 7,
+        label: (benchLabel || "Benchmark").slice(0, 36),
+        x: cx + Math.cos(angle + 0.9) * (rPaper + 36),
+        y: cy + Math.sin(angle + 0.9) * (rPaper + 36),
+        r: 6 + Math.min(cit / 100, 1) * 4,
         year: parseYear(r),
         relevance: 0.55,
         citations: cit,
@@ -191,9 +204,9 @@ export function buildLiteratureGalaxy(
       nodes.push({
         id: domId,
         kind: "domain",
-        label: (r.domain_alignment || "Domain").slice(0, 20),
-        x: cx + Math.cos(angle - 1.1) * (rPaper + 44),
-        y: cy + Math.sin(angle - 1.1) * (rPaper + 44),
+        label: (r.domain_alignment || "Domain").slice(0, 28),
+        x: cx + Math.cos(angle - 1.1) * (rPaper + 50),
+        y: cy + Math.sin(angle - 1.1) * (rPaper + 50),
         r: 6,
         year: parseYear(r),
         relevance: 0.45,
@@ -209,20 +222,22 @@ export function buildLiteratureGalaxy(
   });
 
   const papers = nodes.filter((n) => n.kind === "paper");
+  const connectionThreshold = 140 * scale;
   for (let a = 0; a < papers.length; a++) {
     for (let b = a + 1; b < papers.length; b++) {
       const pa = papers[a];
       const pb = papers[b];
       const d = Math.hypot(pa.x - pb.x, pa.y - pb.y);
-      if (pa.clusterId === pb.clusterId && d < 120) {
+      const sameCluster = pa.clusterId === pb.clusterId;
+      const yearClose = Math.abs(pa.year - pb.year) <= 4;
+      if (sameCluster && d < connectionThreshold) {
         edges.push({
           id: `sem-${pa.id}-${pb.id}`,
           from: pa.id,
           to: pb.id,
           kind: "semantic",
         });
-      }
-      if (d < 95 && (pa.citations > 50 || pb.citations > 50)) {
+      } else if (yearClose && d < connectionThreshold * 0.65 && pa.relevance > 0.6 && pb.relevance > 0.6) {
         edges.push({
           id: `cit-${pa.id}-${pb.id}`,
           from: pa.id,
@@ -230,19 +245,8 @@ export function buildLiteratureGalaxy(
           kind: "citation",
         });
       }
-      if (pa.contradiction && pb.contradiction && d < 200) {
-        edges.push({
-          id: `con-${pa.id}-${pb.id}`,
-          from: pa.id,
-          to: pb.id,
-          kind: "contradiction",
-        });
-      }
     }
   }
 
   return { nodes, edges };
 }
-
-export const GALAXY_YEAR_MIN = 1995;
-export const GALAXY_YEAR_MAX = new Date().getFullYear();

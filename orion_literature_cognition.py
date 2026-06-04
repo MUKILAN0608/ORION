@@ -77,6 +77,13 @@ def is_forbidden_literature_text(text: str) -> bool:
         return True
     if _NUMBERED_VARIANT.search(str(text).strip()):
         return True
+    try:
+        from config.orion_x_final_governance_contract import is_forbidden_methodology_name
+
+        if is_forbidden_methodology_name(str(text)):
+            return True
+    except ImportError:
+        pass
     return False
 
 
@@ -203,6 +210,30 @@ def _limitation_phrase(blob: str, ref: Dict[str, Any], profile: str) -> str:
     return gap
 
 
+def extract_methods_evidence_line(ref: Dict[str, Any]) -> str:
+    """Methods/algorithm line from abstract — not title fragments (Rule #4)."""
+    blob = _abstract(ref)
+    for pat in (
+        r"(?:we (?:propose|present|introduce|develop|design|implement))[^.]{25,160}\.",
+        r"(?:our (?:method|approach|framework|model|algorithm))[^.]{20,150}\.",
+        r"(?:the proposed (?:method|model|framework))[^.]{20,140}\.",
+        r"(?:experiment(?:al)? (?:setup|design|protocol))[^.]{20,130}\.",
+    ):
+        m = re.search(pat, blob, flags=re.I)
+        if m:
+            line = _clean(m.group(0).strip(" ."), limit=140)
+            if len(line) >= 24 and not is_forbidden_literature_text(line):
+                return line
+    arch = _architecture_phrase(blob)
+    kps = _keyphrases_from_blob(blob, max_terms=3)
+    if arch and kps:
+        arch_t = re.sub(r"\s+architecture emphasis$", "", arch, flags=re.I).strip().title()
+        return _clean(f"{arch_t} {kps[0]}", limit=90)
+    if kps:
+        return _clean(" ".join(kps[:2]), limit=90)
+    return ""
+
+
 def _methodology_from_title(title: str) -> str:
     base = re.sub(r"\s+", " ", str(title or "")).strip()
     if not base:
@@ -241,14 +272,25 @@ def extract_methodology_identity(
     """Paper-specific methodology name aligned to dominant literature clusters."""
     blob = _abstract(ref).lower()
     title = _title(ref)
+    methods_evidence = extract_methods_evidence_line(ref)
     title_name = _methodology_from_title(title)
     arch = _architecture_phrase(blob)
     kps = _keyphrases_from_blob(f"{title} {blob}", max_terms=3)
 
     parts: List[str] = []
-    if title_name and not is_forbidden_literature_text(title_name):
-        parts.append(title_name)
-    elif kps:
+    if methods_evidence and not is_forbidden_literature_text(methods_evidence):
+        candidate = _clean(scrub_literature_text(methods_evidence), limit=90)
+        try:
+            from config.orion_x_critical_domain_firewall import validate_methodology_name_firewall
+
+            ok, _ = validate_methodology_name_firewall(
+                candidate, topic=topic, abstract=_abstract(ref), from_title_only=False
+            )
+            if ok:
+                return candidate
+        except ImportError:
+            return candidate
+    if kps:
         parts.extend(kps[:2])
     if arch and arch not in " ".join(parts).lower():
         arch_token = re.sub(r"\s+architecture emphasis$", "", arch, flags=re.I).strip()
@@ -261,15 +303,30 @@ def extract_methodology_identity(
     if not name:
         name = _clean(title.split(":")[0] if ":" in title else title.split(".")[0], limit=60)
 
-    if title_name and len(title_name) >= 18 and not is_forbidden_literature_text(title_name):
-        return _clean(scrub_literature_text(title_name), limit=90)
-
     aligned = align_methodology_to_clusters(name, list(cluster_names or []))
     aligned = scrub_literature_text(aligned)
     if is_forbidden_literature_text(aligned) or len(aligned) < 12:
         fallback = " · ".join(kps[:2]) if kps else _clean(title, limit=50)
-        aligned = f"{fallback} Operational Modeling" if fallback else "Evidence-Linked Methodology"
-    return _clean(aligned, limit=90)
+        try:
+            from config.orion_x_final_governance_contract import evidence_native_methodology_suffix
+
+            suffix = evidence_native_methodology_suffix(topic, blob)
+            aligned = f"{fallback} {suffix}".strip() if fallback else f"Evidence-Linked {suffix}"
+        except ImportError:
+            aligned = f"{fallback} Field Validation".strip() if fallback else "Evidence-Linked Methodology"
+    aligned = _clean(aligned, limit=90)
+    try:
+        from config.orion_x_critical_domain_firewall import validate_methodology_name_firewall
+
+        ok, _ = validate_methodology_name_firewall(
+            aligned, topic=topic, abstract=_abstract(ref), from_title_only=False
+        )
+        if not ok:
+            if methods_evidence:
+                return _clean(scrub_literature_text(methods_evidence), limit=90)
+    except ImportError:
+        pass
+    return aligned
 
 
 def align_methodology_to_clusters(name: str, clusters: Sequence[str]) -> str:
@@ -323,17 +380,56 @@ def unique_methodology_label(base: str, used: Set[str], *, topic: str = "", blob
     return original
 
 
+def _extract_novelty_from_abstract(blob: str) -> str:
+    for pat in (
+        r"(?:we (?:propose|present|introduce|develop|design|demonstrate))[^.]{15,150}\.",
+        r"(?:this (?:paper|work|study))(?:\s+\w+){0,5}\s+(?:proposes|presents|introduces|develops)[^.]{12,140}\.",
+        r"(?:novel|first|new)\s+[^.]{15,130}\.",
+        r"(?:our (?:approach|method|framework|system))[^.]{15,130}\.",
+    ):
+        m = re.search(pat, blob, flags=re.I)
+        if m:
+            line = _clean(m.group(0).strip(" ."), limit=170)
+            if len(line) >= 20 and not is_forbidden_literature_text(line):
+                return line
+    return ""
+
+
+def _norm_limitation_key(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(text or "").lower()).strip()[:120]
+
+
 def extract_paper_novelty(ref: Dict[str, Any], topic: str, ctx: Optional[Dict[str, Any]] = None) -> str:
     ctx = ctx or {}
+    used_novelty: Set[str] = set(ctx.get("_used_novelty_keys") or [])
     profile = str(ctx.get("profile") or "general")
     blob = _abstract(ref)
     blob_low = blob.lower()
     title = _title(ref)
 
+    def _commit_novelty(line: str) -> str:
+        key = _norm_limitation_key(line)
+        if key in used_novelty:
+            alt = _clean(f"{line} — distinct operational reading for {_title(ref)[:50]}", limit=240)
+            key = _norm_limitation_key(alt)
+            if key in used_novelty:
+                return line
+            used_novelty.add(key)
+            ctx["_used_novelty_keys"] = used_novelty
+            return alt
+        used_novelty.add(key)
+        ctx["_used_novelty_keys"] = used_novelty
+        return line
+
     custom = _clean(ref.get("novelty_role") or ref.get("scientific_contribution") or "", limit=200)
     if custom and not is_forbidden_literature_text(custom):
         if not re.search(r"(?i)contributes evidence on|unresolved domain ecosystem", custom):
-            return custom
+            return _commit_novelty(custom)
+
+    abstract_novelty = _extract_novelty_from_abstract(blob)
+    if abstract_novelty:
+        intro = _pick(_NOVELTY_INTROS, title + topic + abstract_novelty[:40])
+        return _commit_novelty(_clean(intro.format(detail=abstract_novelty.rstrip(".")), limit=240))
 
     detail_parts: List[str] = []
     arch = _architecture_phrase(blob_low)
@@ -369,36 +465,55 @@ def extract_paper_novelty(ref: Dict[str, Any], topic: str, ctx: Optional[Dict[st
 
     detail = detail_parts[0]
     intro = _pick(_NOVELTY_INTROS, title + topic)
-    return _clean(intro.format(detail=detail), limit=240)
+    return _commit_novelty(_clean(intro.format(detail=detail), limit=240))
 
 
 def extract_paper_limitations(ref: Dict[str, Any], topic: str, ctx: Optional[Dict[str, Any]] = None) -> List[str]:
     ctx = ctx or {}
+    used: Set[str] = set(ctx.get("_used_limitation_keys") or [])
+    used_families: Set[str] = set(ctx.get("_used_limitation_families") or [])
     existing = ref.get("limitations")
     if isinstance(existing, list) and existing:
         cleaned = [_clean(str(x), limit=220) for x in existing if str(x).strip()]
         cleaned = [x for x in cleaned if x and not is_forbidden_literature_text(x)]
         if cleaned:
-            return cleaned[:3]
+            unique = []
+            for line in cleaned:
+                key = _norm_limitation_key(line)
+                fam = "|".join(sorted(set(re.findall(r"[a-z]{5,}", key))))[:80]
+                if key and key not in used and fam not in used_families:
+                    used.add(key)
+                    used_families.add(fam)
+                    unique.append(line)
+            ctx["_used_limitation_keys"] = used
+            ctx["_used_limitation_families"] = used_families
+            if unique:
+                return unique[:3]
     profile = str(ctx.get("profile") or "general")
     blob = _abstract(ref).lower()
     out: List[str] = []
 
     gap = _limitation_phrase(blob, ref, profile)
-    intro = _pick(_LIMITATION_INTROS, _title(ref) + "lim")
+    intro = _pick(_LIMITATION_INTROS, _title(ref) + "lim" + gap[:20])
     line = _clean(intro.format(detail=gap), limit=220)
-    if line and not is_forbidden_literature_text(line):
+    gap_key = _norm_limitation_key(line)
+    fam = "|".join(sorted(set(re.findall(r"[a-z]{5,}", gap_key))))[:80]
+    if line and not is_forbidden_literature_text(line) and gap_key not in used and fam not in used_families:
         out.append(line)
+        used.add(gap_key)
+        used_families.add(fam)
 
     if not list(ref.get("reported_metrics") or []):
         bench = extract_paper_benchmark(ref, topic, ctx)
         if bench and not _GENERIC_BENCHMARK.match(bench):
-            out.append(
-                _clean(
-                    f"Evaluation reporting centers on headline accuracy without co-primary {bench} under degraded-mode operation.",
-                    limit=200,
-                )
+            eval_line = _clean(
+                f"Evaluation reporting centers on headline accuracy without co-primary {bench} under degraded-mode operation.",
+                limit=200,
             )
+            eval_key = _norm_limitation_key(eval_line)
+            if eval_key not in used:
+                out.append(eval_line)
+                used.add(eval_key)
 
     deploy = _deployment_phrase(blob)
     if not deploy:
@@ -408,8 +523,14 @@ def extract_paper_limitations(ref: Dict[str, Any], topic: str, ctx: Optional[Dic
             "cyber": "weak deployment validation under analyst-queue saturation and schema-drift telemetry replay",
             "aviation": "limited operational validation of broker failover and rerouting latency under sector saturation",
         }.get(profile, "insufficient deployment evidence under prolonged infrastructure degradation and synchronization drift")
-        out.append(_clean(profile_deploy_gap, limit=200))
+        deploy_line = _clean(profile_deploy_gap, limit=200)
+        deploy_key = _norm_limitation_key(deploy_line)
+        if deploy_key not in used:
+            out.append(deploy_line)
+            used.add(deploy_key)
 
+    ctx["_used_limitation_keys"] = used
+    ctx["_used_limitation_families"] = used_families
     return out[:3]
 
 
@@ -604,6 +725,128 @@ def extract_paper_contribution(ref: Dict[str, Any], topic: str, ctx: Optional[Di
     )
 
 
+def extract_paper_strengths(ref: Dict[str, Any], topic: str, ctx: Optional[Dict[str, Any]] = None) -> List[str]:
+    """Evidence-native strengths — distinct per paper."""
+    ctx = ctx or {}
+    used_strengths: Set[str] = set(ctx.get("_used_strength_keys") or [])
+    blob = _abstract(ref)
+    out: List[str] = []
+    for pat in (
+        r"(?:outperforms|achieves|improves|reduces|demonstrates)[^.]{12,120}\.",
+        r"(?:state-of-the-art|sota|competitive|robust)[^.]{12,100}\.",
+        r"(?:first to|novel|new)\s+[^.]{12,100}\.",
+    ):
+        m = re.search(pat, blob, flags=re.I)
+        if m:
+            line = _clean(m.group(0).strip(" ."), limit=200)
+            if line and not is_forbidden_literature_text(line):
+                out.append(line)
+                break
+    metrics = list(ref.get("reported_metrics") or [])
+    if metrics:
+        out.append(f"Reports operational metrics including {', '.join(str(m) for m in metrics[:3])}.")
+    if not out:
+        profile = str(ctx.get("profile") or "general")
+        out.append(
+            _clean(
+                f"Provides {profile.replace('_', ' ')} evidence aligned to {topic[:60]} — verify against stress design for {_title(ref)[:40]}.",
+                limit=200,
+            )
+        )
+    unique: List[str] = []
+    for line in out:
+        key = _norm_limitation_key(line)
+        if key in used_strengths:
+            continue
+        used_strengths.add(key)
+        unique.append(line)
+    ctx["_used_strength_keys"] = used_strengths
+    return list(dict.fromkeys(unique))[:3]
+
+
+def extract_paper_scalability_weaknesses(
+    ref: Dict[str, Any], topic: str, ctx: Optional[Dict[str, Any]] = None
+) -> List[str]:
+    blob = _abstract(ref).lower()
+    out: List[str] = []
+    if re.search(r"\blimited (?:to|by)|small.?scale|single.?site|pilot\b", blob):
+        out.append("Scale claims are bounded to limited sites or pilot deployments relative to production load.")
+    if re.search(r"\blatency|throughput|queue|saturation\b", blob) and not re.search(
+        r"\bpercentile|p99|tail latency|sustained load\b", blob
+    ):
+        out.append("Scalability under sustained queue saturation and tail-latency budgets is not evidenced.")
+    if not out:
+        out.append("Horizontal scale-out, failover envelopes, and burst-load behavior are under-specified.")
+    return list(dict.fromkeys(out))[:2]
+
+
+def extract_paper_ood_weaknesses(
+    ref: Dict[str, Any], topic: str, ctx: Optional[Dict[str, Any]] = None
+) -> List[str]:
+    eval_weak = extract_paper_evaluation_weaknesses(ref, topic, ctx)
+    ood: List[str] = []
+    blob = _abstract(ref).lower()
+    if re.search(r"\bood|out.?of.?distribution|domain shift|distribution shift\b", blob):
+        for line in eval_weak:
+            if re.search(r"ood|shift|degraded|regime|synthetic|iid", line, re.I):
+                ood.append(line)
+    if re.search(r"\bsynthetic\b|\biid\b|\bclean split\b", blob):
+        ood.append("Holdout design appears IID/synthetic-heavy versus field distribution shift.")
+    if not ood and eval_weak:
+        ood.append(eval_weak[0])
+    return list(dict.fromkeys(ood))[:2]
+
+
+def extract_paper_future_extensions(ref: Dict[str, Any], topic: str, ctx: Optional[Dict[str, Any]] = None) -> List[str]:
+    blob = _abstract(ref)
+    for pat in (
+        r"(?:future work|future research|we plan to|extensions include)[^.]{12,140}\.",
+        r"(?:limitations suggest|remaining challenges)[^.]{12,120}\.",
+    ):
+        m = re.search(pat, blob, flags=re.I)
+        if m:
+            line = _clean(m.group(0).strip(" ."), limit=200)
+            if line and not is_forbidden_literature_text(line):
+                return [line]
+    return [
+        _clean(
+            f"Extend stress evaluation, deployment disclosure, and benchmark co-primary endpoints for {topic[:50]}.",
+            limit=200,
+        )
+    ]
+
+
+def build_paper_review_record(
+    ref: Dict[str, Any],
+    topic: str,
+    ctx: Optional[Dict[str, Any]] = None,
+    *,
+    cluster_names: Optional[Sequence[str]] = None,
+) -> Dict[str, Any]:
+    """Rule #3 paper review engine — independent fields per paper."""
+    ctx = dict(ctx or {})
+    limitations = extract_paper_limitations(ref, topic, ctx)
+    eval_weak = extract_paper_evaluation_weaknesses(ref, topic, ctx)
+    repro = extract_paper_reproducibility_gaps(ref, topic, ctx)
+    deploy = extract_paper_deployment(ref, topic, ctx)
+    benchmark = extract_paper_benchmark(ref, topic, ctx)
+    return {
+        "title": _title(ref),
+        "scientific_contribution": extract_scientific_contribution_bottleneck(ref, topic, ctx),
+        "core_methodology": extract_methodology_identity(ref, topic, cluster_names=cluster_names),
+        "novelty": extract_paper_novelty(ref, topic, ctx),
+        "strengths": extract_paper_strengths(ref, topic, ctx),
+        "limitations": limitations,
+        "deployment_weaknesses": [_clean(deploy, limit=220)] if deploy else [],
+        "benchmark_weaknesses": [_clean(benchmark, limit=220)] if benchmark else [],
+        "ood_weaknesses": extract_paper_ood_weaknesses(ref, topic, ctx),
+        "scalability_weaknesses": extract_paper_scalability_weaknesses(ref, topic, ctx),
+        "reproducibility_risks": repro,
+        "future_extensions": extract_paper_future_extensions(ref, topic, ctx),
+        "evaluation_weaknesses": eval_weak,
+    }
+
+
 def enrich_reference_literature_fields(
     ref: Dict[str, Any],
     topic: str,
@@ -613,7 +856,7 @@ def enrich_reference_literature_fields(
 ) -> Dict[str, Any]:
     """Attach reviewer-grade literature fields to a reference dict."""
     out = dict(ref)
-    ctx = ctx or {}
+    ctx = dict(ctx or {})
     out["methodology_family"] = extract_methodology_identity(ref, topic, cluster_names=cluster_names)
     out["novelty_role"] = extract_paper_novelty(ref, topic, ctx)
     out["limitations"] = extract_paper_limitations(ref, topic, ctx)
@@ -623,7 +866,51 @@ def enrich_reference_literature_fields(
     out["scientific_contribution"] = extract_scientific_contribution_bottleneck(ref, topic, ctx)
     out["evaluation_weaknesses"] = extract_paper_evaluation_weaknesses(ref, topic, ctx)
     out["reproducibility_gaps"] = extract_paper_reproducibility_gaps(ref, topic, ctx)
+    out["paper_review"] = build_paper_review_record(ref, topic, ctx, cluster_names=cluster_names)
+    blob = _abstract(ref)
+    out["novelty_dimensions"] = {
+        "scientific": extract_scientific_contribution_bottleneck(ref, topic, ctx),
+        "methodological": extract_methodology_identity(ref, topic, cluster_names=cluster_names),
+        "deployment": extract_paper_deployment(ref, topic, ctx),
+        "benchmark": extract_paper_benchmark(ref, topic, ctx),
+        "operational": _deployment_phrase(blob.lower()) or "",
+        "evaluation": (extract_paper_evaluation_weaknesses(ref, topic, ctx) or [""])[0],
+        "reproducibility": (extract_paper_reproducibility_gaps(ref, topic, ctx) or [""])[0],
+    }
     return out
+
+
+def enrich_ranked_references_corpus(
+    refs: Sequence[Dict[str, Any]],
+    topic: str,
+    ctx: Optional[Dict[str, Any]] = None,
+    *,
+    cluster_names: Optional[Sequence[str]] = None,
+) -> List[Dict[str, Any]]:
+    """Corpus-level enrichment with cross-paper limitation deduplication."""
+    shared_ctx = dict(ctx or {})
+    shared_ctx.setdefault("_used_limitation_keys", set())
+    shared_ctx.setdefault("_used_limitation_families", set())
+    shared_ctx.setdefault("_used_novelty_keys", set())
+    shared_ctx.setdefault("_used_strength_keys", set())
+    enriched = [
+        enrich_reference_literature_fields(r, topic, shared_ctx, cluster_names=cluster_names)
+        for r in refs
+        if isinstance(r, dict)
+    ]
+    try:
+        from config.orion_x_power_tier_engine import power_tier_enabled
+
+        if power_tier_enabled():
+            from orion_domain_immutability_core import score_literature_ecosystem_alignment
+
+            profile = str(shared_ctx.get("profile") or "general")
+            for i, ref in enumerate(enriched):
+                sc, _ = score_literature_ecosystem_alignment(ref, topic, profile=profile)
+                enriched[i] = {**ref, "relevance_score": max(float(ref.get("relevance_score") or 0), sc)}
+    except ImportError:
+        pass
+    return enriched
 
 
 def _paper_cluster_ref(ref: Dict[str, Any]) -> Dict[str, Any]:

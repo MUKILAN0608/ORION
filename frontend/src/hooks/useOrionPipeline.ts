@@ -13,6 +13,7 @@ import { useResearchSessions } from "./useResearchSessions";
 import { useSessionResults } from "./useSessionResults";
 import { useResearchVersions } from "./useResearchVersions";
 import { hasUsableOrionResult } from "../utils/pipelineSuccess";
+import { getCloudUserId } from "../lib/cloudSync";
 
 export interface PipelineConfig {
   topic: string;
@@ -35,8 +36,9 @@ function defaultLiteratureYears() {
 
 export function useOrionPipeline() {
   const { sessions, upsertSession } = useResearchSessions();
-  const { saveResult, loadResult } = useSessionResults();
+  const { saveResult, loadResult, loadResultWithCloud, hydrateResult } = useSessionResults();
   const { appendVersion } = useResearchVersions();
+
   const [sessionId, setSessionId] = useState<string>(() => crypto.randomUUID());
   const [config, setConfig] = useState<PipelineConfig>({
     topic: "",
@@ -128,6 +130,7 @@ export function useOrionPipeline() {
           constraints: config.constraints.join(", "),
           strict_domain_lock: config.strictDomainLock,
           agent_mode: config.agentMode,
+          user_id: getCloudUserId() || undefined,
         },
         ac.signal,
         { sessionId: runId }
@@ -196,8 +199,6 @@ export function useOrionPipeline() {
     }
     let cancelled = false;
     (async () => {
-      setLoading(true);
-      setLoadingStartedAt(Date.now());
       try {
         const status = await fetchVNextJobStatus(active.jobId);
         if (cancelled) return;
@@ -220,8 +221,6 @@ export function useOrionPipeline() {
         }
       } catch {
         /* user can start a new run */
-      } finally {
-        if (!cancelled) setLoading(false);
       }
     })();
     return () => {
@@ -259,11 +258,25 @@ export function useOrionPipeline() {
       setSessionId(id);
       setConfig((c) => ({ ...c, topic: session.topic }));
       const saved = loadResult(id);
-      setResult(saved);
-      setError(saved && hasUsableOrionResult(saved) ? null : session.status === "failed" ? "Previous run did not complete." : null);
-      setSuccessMsg(saved && hasUsableOrionResult(saved) ? "Loaded saved research from this session." : null);
+      if (saved && hasUsableOrionResult(saved)) {
+        setResult(saved);
+        setError(null);
+        setSuccessMsg("Loaded saved research from this session.");
+        return;
+      }
+      setResult(null);
+      setError(null);
+      setSuccessMsg(null);
+      void loadResultWithCloud(id).then((remote) => {
+        if (remote && hasUsableOrionResult(remote)) {
+          setResult(remote);
+          setSuccessMsg("Loaded research from cloud sync.");
+          return;
+        }
+        setError(session.status === "failed" ? "Previous run did not complete." : null);
+      });
     },
-    [sessions, loadResult]
+    [sessions, loadResult, loadResultWithCloud]
   );
 
   const rawRefs = useMemo(

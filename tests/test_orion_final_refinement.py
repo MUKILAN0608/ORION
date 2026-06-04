@@ -309,7 +309,7 @@ def test_domain_intelligence_contract_locks_breast_imaging_keywords():
     assert intelligence["resolved"] is True
     assert "medical imaging" in intelligence["scientific_domain"].lower()
     assert "medical imaging" in intelligence["primary_domain"].lower()
-    assert intelligence["secondary_domain"]
+    assert intelligence["subdomain"]
     assert intelligence["subdomain_profile"] != "breast_imaging_ai"
     assert any(
         token in " ".join(hit.lower() for hit in intelligence["exact_keyword_hits"])

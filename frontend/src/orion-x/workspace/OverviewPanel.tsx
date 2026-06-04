@@ -3,8 +3,6 @@ import { buildOrionViewModels } from "../../utils/orionViewModels";
 import { buildResearchBrief } from "../../utils/researchBrief";
 import { FormattedResearchText } from "./FormattedResearchText";
 
-const LOGO = "/orion_logo.png";
-
 type Props = {
   result: OrionResult | null;
   hasPastResult: boolean;
@@ -13,6 +11,10 @@ type Props = {
   successMsg: string | null;
   constraints: string[];
 };
+
+function focusComposer() {
+  window.dispatchEvent(new CustomEvent("orion:focus-composer"));
+}
 
 export function OverviewPanel({
   result,
@@ -25,6 +27,7 @@ export function OverviewPanel({
   const brief = buildResearchBrief(result, topic, constraints);
   const viewModels = result ? buildOrionViewModels(result) : null;
   const domain = result?.domain_intelligence;
+  const power = result?.power_tier_metrics;
   const gap = result?.research_gap_contract;
   const objectiveCards = (viewModels?.overview.objectives || [
     ...(result?.goals && typeof result.goals === "string" ? [result.goals] : []),
@@ -33,25 +36,29 @@ export function OverviewPanel({
 
   if (!hasPastResult && !loading) {
     return (
-      <div className="ox-home-hero ox-home-hero-enterprise">
-        <img src={LOGO} alt="" className="ox-home-logo" width={88} height={88} />
-        <h1 className="ox-home-title">ORION</h1>
-        <p className="ox-home-tagline">Enterprise scientific intelligence workspace</p>
-        <p className="ox-home-hint">
-          Define a mission, constraints, and objectives to generate a domain-locked research briefing,
-          KPI dashboard, literature graph, methodology blueprint, and publication package.
-        </p>
+      <div className="ox-workspace-empty">
+        <div className="ox-workspace-empty-card">
+          <p className="ox-page-eyebrow">Research workspace</p>
+          <h2>Start your scientific mission</h2>
+          <p>
+            Use the mission bar below to define your topic and constraints. ORION will generate a
+            domain-locked briefing, literature intelligence, methodology blueprint, and final summary.
+          </p>
+          <button type="button" className="ox-btn-primary" onClick={focusComposer}>
+            Open mission bar
+          </button>
+        </div>
       </div>
     );
   }
 
   if (loading && !result) {
     return (
-      <div className="ox-home-hero ox-home-hero-loading">
-        <img src={LOGO} alt="" className="ox-home-logo ox-home-logo-pulse" width={96} height={96} />
-        <h1 className="ox-home-title">ORION</h1>
-        <p className="ox-home-status">Running autonomous research…</p>
-        <span className="ox-spinner ox-spinner-lg" aria-hidden />
+      <div className="ox-workspace-empty">
+        <div className="ox-workspace-empty-card">
+          <span className="ox-spinner" aria-hidden />
+          <p className="ox-home-status">Research in progress…</p>
+        </div>
       </div>
     );
   }
@@ -65,7 +72,7 @@ export function OverviewPanel({
           <p className="ox-page-eyebrow">Scientific briefing</p>
           <h1 className="ox-brief-mission-title">{brief.topic}</h1>
           <p className="ox-frontpage-subtitle">
-            Premium research briefing surface for the active scientific mission.
+            Domain-locked research briefing for the active scientific mission.
           </p>
         </div>
       </section>
@@ -88,11 +95,7 @@ export function OverviewPanel({
           <div className="ox-domain-classification-block">
             <div className="ox-domain-classification-row">
               <span>Primary Domain</span>
-              <strong>{domain?.primary_domain || domain?.scientific_domain || "Pending domain classification"}</strong>
-            </div>
-            <div className="ox-domain-classification-row">
-              <span>Secondary Domain</span>
-              <strong>{domain?.secondary_domain || domain?.scientific_domain || "Pending secondary domain"}</strong>
+              <strong>{domain?.primary_domain || domain?.scientific_domain || "Pending classification"}</strong>
             </div>
             <div className="ox-domain-classification-row">
               <span>Subdomain</span>
@@ -102,6 +105,36 @@ export function OverviewPanel({
               <span>Application Domain</span>
               <strong>{domain?.application_domain || "Pending application domain"}</strong>
             </div>
+            {domain?.routing_confidence != null && (
+              <div className="ox-domain-classification-row">
+                <span>Routing confidence</span>
+                <strong>{Math.round(domain.routing_confidence * 100)}%</strong>
+              </div>
+            )}
+            {power?.power_score != null && (
+              <div className="ox-domain-classification-row">
+                <span>Intelligence power</span>
+                <strong>
+                  {Math.round(power.power_score)} / 100
+                  {power.power_tier ? ` · ${power.power_tier}` : ""}
+                </strong>
+              </div>
+            )}
+            {power?.operational_corpus_mean != null && (
+              <div className="ox-domain-classification-row">
+                <span>Operational corpus fit</span>
+                <strong>{Math.round(power.operational_corpus_mean * 100)}%</strong>
+              </div>
+            )}
+            {power?.deep_llm_review_coverage != null && power.deep_llm_review_coverage > 0 && (
+              <div className="ox-domain-classification-row">
+                <span>Deep LLM review</span>
+                <strong>
+                  {Math.round(power.deep_llm_review_coverage * 100)}% corpus
+                  {power.deep_llm_reviewed_count != null ? ` (${power.deep_llm_reviewed_count} papers)` : ""}
+                </strong>
+              </div>
+            )}
           </div>
         </article>
 

@@ -7,8 +7,6 @@
 
 **Primary domain:** Clinical Imaging Operations
 
-**Secondary domain:** Diagnostic Imaging Engineering
-
 **Subdomain:** Radiology Workflow and Lesion Detection
 
 **Application domain:** Multi-Site Screening Harmonization
@@ -29,7 +27,7 @@ Clinical AI for Multi Site Mammography Screening with Clinician Calibrated Lesio
 The proposed work advances Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment by closing Key bottlenecks are OOD robustness across sites, unstable calibration under class imbalance, and weak reproducibility across longitudinal evaluation protocols. while improving Clinically, this increases false callbacks, delays diagnostic confidence, and raises risk in high-stakes screening pathways. through medical imaging, medical image segmentation, medical detection systems integration under realistic deployment constraints.
 Novelty relative to anchor literature:
 - Closes gap: Key bottlenecks are OOD robustness across sites, unstable calibration under class imbalance, and weak reproducibility across longitudinal evaluation protocols.
-- Versus [Multi-Site Mammography Generalization under Acquisition Shift]: addresses A reviewer would note that synchronization quality and degraded-mode failover are not measured under load.
+- Versus [Multi-Site Mammography Generalization under Acquisition Shift]: addresses Deployment realism gap: multi-site scanner drift and reader-fatigue effects are not co-primary stress endpoints.; Evaluation reporting centers on headline accuracy without co-primary Multi Site Mammography segmentatio...
 - Anchor papers informing the protocol: Multi-Site Mammography Generalization under Acquisition Shift.
 
 
@@ -39,10 +37,10 @@ Literature review for Multi-Site Mammography Screening with Clinician-Calibrated
 Evidence clusters: Scanner Drift and Mammography Screening Clinician Synchronization, Prevalence Shift — Screening Clinician Calibrated Coordination.
 The ranked corpus contains 1 anchor papers selected for mission alignment.
 [1] Multi-Site Mammography Generalization under Acquisition Shift
-Medical Image Analysis (2024) · Citations: 41 · Cluster: Multi Site Mammography Screening Morphology-Aware Detection
-Methodology: Multi-Site Mammography Generalization Modeling
-Key finding: Demonstrates Multi-Site Mammography Generalization Modeling
-Limitation: A reviewer would note that synchronization quality and degraded-mode failover are not measured under load.
+Medical Image Analysis (2024) · Citations: 41 · Cluster: Multi Site Mammography Screening Imaging Delineation
+Methodology: Multi-Site Mammography Generalization Segmentation
+Key finding: Demonstrates Multi-Site Mammography Generalization Segmentation
+Limitation: Deployment realism gap: multi-site scanner drift and reader-fatigue effects are not co-primary stress endpoints.; Evaluation reporting centers on headline accuracy without co-primary Multi Site Mammography segmentatio...
 Synthesis:
 Reviewers of Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment consistently note strong offline metrics paired with thin synchronization and failover reporting. The literature clusters around Scanner Drift and Mammography Screening Clinician Synchronization, Prevalence Shift — Screening Clinician Calibrated Coordination. Single-site AUC gains are common; scanner drift, prevalence shift, and radiologist queue latency are rarely co-primary endpoints.
 Reviewer synthesis:
@@ -70,7 +68,7 @@ IV — Domain physics & propagation
 Deliverable: Physics-aware stress harness with propagation traces and recovery transients.
 Validation: Equilibrium recovery after prevalence shift with KPI restabilization gates.
 V — Literature gap closure
-5. Close literature gap: A reviewer would note that synchronization quality and degraded-mode failover are not measured under load. — instrument validation tied to field KPIs. Instrument validation for each literature weakness: co-report synchronization quality, failover recovery, and deployment KPIs under realistic load.
+5. Close literature gap: Deployment realism gap: multi-site scanner drift and reader-fatigue effects are not co-primary stress endpoints. — instrument validation tied to field KPIs. Instrument validation for each literature weakness: co-report synchronization quality, failover recovery, and deployment KPIs under realistic load.
 ...
 
 
@@ -81,7 +79,7 @@ Benchmark governance for Multi-Site Mammography Screening with Clinician-Calibra
 
 ## 8. Stress Testing
 
-Operational failure simulation for Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment must mirror field physics—not leaderboard perturbations. Primary failure physics: scanner-drift error diffusion across sites leading to prevalence shift worklist saturation and harmonization recovery transients and cascading instability across subsystems. Scenarios inject partial broker loss, packet-loss bursts, queue saturation, telemetry corruption, and conflicting operator priorities—measuring recovery transients before KPI restabilization. Coupled-system collapse tests combine scanner drift, prevalence shift, worklist saturation with nonlinear degradation, failover instability, and degraded-mode human escalation overload. Equilibrium recovery dynamics are tracked until field KPIs restabilize—not only immediate error spikes.
+Operational failure simulation for Multi-Site Mammography Screening with Clinician-Calibrated Lesion Assessment must mirror field physics—not leaderboard perturbations. Primary failure physics: scanner-drift error diffusion across sites leading to prevalence shift worklist saturation and harmonization recovery transients and cascading instability across subsystems. Domain-native stress envelope: scanner drift, reader-fatigue escalation, prevalence-shift holdouts. Scenarios inject partial broker loss, packet-loss bursts, queue saturation, telemetry corruption, and conflicting operator priorities—measuring recovery transients, temporal drift, spatial propagation failure, and recursive destabilization before KPI restabilization. Coupled-system collapse tests combine nonlinear degradation, failover instability, degraded-mode human escalation overload, and recovery equilibrium oscillation...
 
 
 ## 9. Deployment Realism
@@ -101,10 +99,10 @@ Reproducibility for Multi-Site Mammography Screening with Clinician-Calibrated L
 
 ## 12. Scientific Verdict
 
-Senior reviewer recommendation: Clinical translation demands multi-site scanner-drift and reader-fatigue co-primary endpoints. With 1 literature anchors, the program is scientifically promising where methodology closes identified weaknesses (A reviewer would note that synchronization quality and degraded-mode failover are not measured under load.; Evaluation relies on headline accuracy without co-primary degraded-mode or failover endpoints.) using explicit domain physics. Primary tradeoff to resolve: GPU cost versus scanner-drift robustness. Accept for systems-oriented publication only after degraded-mode, failover, and human-adaptive loops are evidenced. Reject generic optimism that reports accuracy without synchronization, recovery, or translational feasibility analysis.
+Senior reviewer recommendation: Clinical translation demands multi-site scanner-drift and reader-fatigue co-primary endpoints. With 1 literature anchors, the program is scientifically promising where methodology closes identified weaknesses (Deployment realism gap: multi-site scanner drift and reader-fatigue effects are not co-primary stress endpoints.; Evaluation reporting centers on headline accuracy without co-primary Multi Site Mammography segmentation benchmark under degraded-mode operation.) using explicit domain physics. Primary tradeoff to resolve: GPU cost versus scanner-drift robustness. Accept for systems-oriented publication only after degraded-mode, failover, and human-adaptive loops are evidenced. Reject generic optimism that reports accuracy without synchronization, recovery, or translational feasibility analysis.
 
 
 ## 13. References
 
 References
-[1] Unknown, "Multi-Site Mammography Generalization under Acquisition Shift," *Medical Image Analysis*, 2024. — _methodology: Multi-Site Mammography Generalization Modeling_
+[1] Unknown, "Multi-Site Mammography Generalization under Acquisition Shift," *Medical Image Analysis*, 2024. — _methodology: Multi-Site Mammography Generalization Segmentation_

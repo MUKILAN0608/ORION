@@ -110,7 +110,7 @@ def _collect_downstream_text(payload: Dict[str, Any]) -> str:
         str(payload.get("literature_review_narrative") or ""),
     ]
     domain = payload.get("domain_intelligence") or {}
-    for key in ("primary_domain", "secondary_domain", "subdomain", "application_domain"):
+    for key in ("primary_domain", "subdomain", "application_domain"):
         parts.append(str(domain.get(key) or ""))
     return "\n".join(parts)
 
@@ -136,7 +136,6 @@ def test_domain_classification_overrides_multimodal_misroute():
     labels = refine_domain_classification(domain, AVIATION_TOPIC)
     assert labels["primary_domain"] == "Aviation Operational Systems"
     assert "multimodal" not in labels["primary_domain"].lower()
-    assert labels["secondary_domain"] == "Air Traffic Management Engineering"
     assert "Real-Time Air Traffic Congestion Prediction" in labels["subdomain"]
     assert "networking" not in labels["primary_domain"].lower()
     assert "logistics" not in labels["application_domain"].lower()
@@ -209,7 +208,7 @@ def test_aviation_publication_contracts_downstream_sections():
     # Domain classification
     domain = payload["domain_intelligence"]
     assert domain["primary_domain"] == "Aviation Operational Systems"
-    assert domain["secondary_domain"] == "Air Traffic Management Engineering"
+    assert "Real-Time Air Traffic Congestion Prediction" in domain["subdomain"]
 
     # Research gap — publication prose, not numbered orchestration scaffold
     gap_contract = payload["research_gap_contract"]
@@ -319,7 +318,7 @@ def test_aviation_research_proposal_markdown_includes_domain_native_sections():
     markdown = build_research_proposal_markdown(refined)
 
     assert "Aviation Operational Systems" in markdown
-    assert "Air Traffic Management Engineering" in markdown
+    assert "Real-Time Air Traffic Congestion Prediction" in markdown
     _assert_aviation_native(markdown)
     _assert_no_leakage(markdown)
 

@@ -41,7 +41,7 @@ export function LiteratureGalaxy({ refs, loading, topic, yearMin, yearMax }: Pro
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [filter, setFilter] = useState("");
-  const [zoom, setZoom] = useState(0.55);
+  const [zoom, setZoom] = useState(0.42);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const dragRef = useRef<{ active: boolean; sx: number; sy: number; px: number; py: number } | null>(

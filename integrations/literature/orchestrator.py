@@ -54,6 +54,15 @@ def _venue_tier_score(source: str, venue: str) -> float:
     return 0.05
 
 
+def _literature_citation_boost() -> float:
+    try:
+        from config.orion_x_reviewer_authenticity import literature_citation_boost_weight
+
+        return literature_citation_boost_weight()
+    except ImportError:
+        return 1.0
+
+
 def _composite_evidence_score(
     topic: str,
     entry: dict,
@@ -102,20 +111,22 @@ def _composite_evidence_score(
     authority_score = float((score_paper_credibility(entry) or {}).get("credibility_score", 0) or 0)
 
     if ontology_first or ecosystem_firewall:
-        # Semantic similarity explicitly last — ontology + venue dominate.
+        # Semantic similarity explicitly last — ontology + venue + citations dominate.
+        cite_w = 0.24 * _literature_citation_boost()
         if literature_use_citation_rules():
             return (
-                0.34 * ont_score
-                + 0.22 * authority_score
-                + 0.18 * recency
-                + 0.12 * cite_score
+                0.30 * ont_score
+                + 0.20 * authority_score
+                + 0.16 * recency
+                + cite_w * cite_score
                 + 0.08 * venue_score
                 + 0.06 * semantic
             )
-        return 0.40 * ont_score + 0.26 * authority_score + 0.18 * recency + 0.08 * venue_score + 0.08 * semantic
+        return 0.36 * ont_score + 0.24 * authority_score + 0.18 * recency + 0.08 * venue_score + 0.08 * semantic
 
+    cite_w = 0.32 * _literature_citation_boost()
     if literature_use_citation_rules():
-        return 0.30 * semantic + 0.22 * cite_score + 0.18 * recency + 0.20 * authority_score + 0.10 * venue_score
+        return 0.26 * semantic + cite_w * cite_score + 0.18 * recency + 0.20 * authority_score + 0.10 * venue_score
     return 0.34 * semantic + 0.24 * recency + 0.28 * authority_score + 0.14 * venue_score
 
 

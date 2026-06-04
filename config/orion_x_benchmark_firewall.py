@@ -341,6 +341,10 @@ def audit_benchmark_firewall(
     ).strip()
     blob = text or ""
 
+    generic_phrases = detect_generic_benchmark_phrases(blob)
+    if generic_phrases:
+        violations.append(f"benchmark_firewall:generic_template:{generic_phrases[0][:36]}")
+
     for pat in _FAMILY_FORBIDDEN.get(family, ()):
         if pat.search(blob):
             violations.append(f"benchmark_firewall:cross_family_metric_in_{family}")
@@ -383,11 +387,36 @@ def audit_benchmark_firewall(
     }
 
 
+_FORBIDDEN_GENERIC_BENCHMARK_PHRASES: Tuple[str, ...] = (
+    "fusion baseline",
+    "published fusion baseline",
+    "published baseline",
+    "multimodal baseline",
+    "single-modality baseline",
+    "generic baseline",
+    "domain benchmark",
+    "operational benchmark",
+    "multimodal benchmark",
+    "generic benchmark abstraction",
+)
+
+
+def detect_generic_benchmark_phrases(text: str) -> List[str]:
+    """Reject template benchmark labels not grounded in mission ontology."""
+    low = str(text or "").lower()
+    if not low:
+        return []
+    return [p for p in _FORBIDDEN_GENERIC_BENCHMARK_PHRASES if p in low]
+
+
 def detect_generic_methodology_hard(plan: str) -> List[str]:
     if not plan or len(plan) < 60:
         return []
     violations: List[str] = []
     hits = list(_GENERIC_METHODOLOGY.finditer(plan))
+    generic_bench = detect_generic_benchmark_phrases(plan)
+    if generic_bench:
+        violations.append(f"benchmark_hard_fail:generic_template:{generic_bench[0][:40]}")
     if len(hits) >= 2:
         violations.append("methodology_hard_fail:generic_ml_lifecycle_scaffold")
     if re.search(

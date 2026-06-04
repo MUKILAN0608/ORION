@@ -253,7 +253,10 @@ _FAMILY_SLUG_PROFILE_RULES: Tuple[Tuple[Tuple[str, ...], str], ...] = (
     (("retail", "commerce", "shelf", "store", "customer"), "forecasting"),
     (("oncology", "cancer", "tumor", "carcinoma", "pulmonology", "lung"), "medical_imaging"),
     (("space", "orbit", "debris", "satellite", "leo", "conjunction", "aerospace"), "space"),
-    (("transit", "traffic", "rail", "railway", "metro", "signaling", "highway", "mobility"), "transportation"),
+    (("transit", "traffic", "rail", "railway", "metro", "signaling", "highway", "mobility", "accident", "crash", "collision", "pedestrian", "telematics"), "transportation"),
+    (("sepsis", "icu", "trauma", "stroke", "triage", "hospital bed", "readmission"), "medical_imaging"),
+    (("ransomware", "insider threat", "misconfiguration", "prompt injection", "llm ops", "rag "), "cyber"),
+    (("carbon accounting", "scope 3", "ghg", "emissions inventory"), "environmental"),
     (("energy", "grid", "power", "wind", "solar", "hydrogen", "electrolyzer", "inverter", "turbine", "pipeline", "utility", "substation"), "energy"),
     (("agriculture", "crop", "dairy", "farm", "viticulture", "herd", "livestock", "soil"), "agriculture"),
     (("forest", "biodiversity", "ecology", "conservation", "carbon_stock"), "environmental"),
@@ -287,43 +290,36 @@ def _infer_profile_from_family_slug(family: str) -> str:
 _PUBLICATION_LABEL_OVERRIDES: Dict[str, Dict[str, str]] = {
     "aviation_intelligence": {
         "primary_domain": "Aviation Operational Systems",
-        "secondary_domain": "Air Traffic Management Engineering",
         "subdomain": "Real-Time Air Traffic Congestion Prediction",
         "application_domain": "Weather-Aware Flight Path Optimization and Airspace Coordination",
     },
     "industrial_phm": {
         "primary_domain": "Industrial Predictive Maintenance",
-        "secondary_domain": "Rotating Equipment Health Engineering",
         "subdomain": "Vibration and Thermal Anomaly Detection",
         "application_domain": "Plant-Wide Asset Reliability and Downtime Reduction",
     },
     "pharma_manufacturing": {
         "primary_domain": "Pharmaceutical Manufacturing Operations",
-        "secondary_domain": "GMP Batch Process Engineering",
         "subdomain": "Deviation Detection on Regulated Manufacturing Lines",
         "application_domain": "Batch Record Compliance and Line Stop Prevention",
     },
     "cybersecurity": {
         "primary_domain": "Cybersecurity Operations",
-        "secondary_domain": "Threat Detection and Response",
         "subdomain": "SOC Alert Triage and Incident Correlation",
         "application_domain": "Enterprise Security Telemetry Fusion",
     },
     "medical_imaging": {
         "primary_domain": "Clinical Imaging Operations",
-        "secondary_domain": "Diagnostic Imaging Engineering",
         "subdomain": "Radiology Workflow and Lesion Detection",
         "application_domain": "Multi-Site Screening Harmonization",
     },
     "ocean_marine": {
         "primary_domain": "Maritime Operational Systems",
-        "secondary_domain": "Vessel Traffic and Port Operations",
         "subdomain": "AIS Fusion and Route Optimization",
         "application_domain": "Coastal Shipping Lane Coordination",
     },
     "forecasting": {
         "primary_domain": "Spatiotemporal Operational Forecasting",
-        "secondary_domain": "Time-Series and Demand Forecasting",
         "subdomain": "Horizon-Aware Prediction Under Uncertainty",
         "application_domain": "Operational Planning and Resource Allocation",
     },
@@ -336,6 +332,12 @@ def canonical_registry_family(family: str) -> str:
 
 
 def _humanize_family(family: str) -> str:
+    try:
+        from config.orion_x_domain_family_titles import whole_word_title_for_family
+
+        return whole_word_title_for_family(canonical_registry_family(family))
+    except ImportError:
+        pass
     return " ".join(part.capitalize() for part in canonical_registry_family(family).split("_") if part)
 
 
@@ -382,6 +384,69 @@ _IMMUTABILITY_PROFILE_OVERRIDES: Dict[str, str] = {
     "biodiversity_monitoring": "environmental",
     "illumination_engineering": "computer_vision",
     "robotics": "industrial",
+    "traffic_safety": "transportation",
+    "pedestrian_safety": "transportation",
+    "vehicular_telematics": "transportation",
+    "driver_monitoring_systems": "transportation",
+    "intersection_traffic_control": "transportation",
+    "fleet_collision_prediction": "transportation",
+    "railway_grade_crossing_safety": "transportation",
+    "maritime_collision_avoidance": "maritime",
+    "bicycle_mobility_safety": "transportation",
+    "work_zone_traffic_safety": "transportation",
+    "impaired_driving_detection": "transportation",
+    "highway_incident_detection": "transportation",
+    "parking_occupancy_analytics": "transportation",
+    "micromobility_operations": "transportation",
+    "autonomous_vehicle_safety": "transportation",
+    "traffic_emissions_modeling": "transportation",
+    "black_box_event_reconstruction": "transportation",
+    "license_plate_analytics": "transportation",
+    "speed_enforcement_analytics": "transportation",
+    "pavement_condition_survey": "transportation",
+    "snow_removal_operations": "transportation",
+    "bus_network_headway": "transportation",
+    "rail_delay_root_cause": "transportation",
+    "transit_fare_evasion": "transportation",
+    "cardiac_arrest_prediction": "medical_imaging",
+    "neonatal_sepsis_screening": "medical_imaging",
+    "radiology_dose_optimization": "medical_imaging",
+    "genomic_variant_interpretation": "medical_imaging",
+    "carbon_capture_operations": "energy",
+    "offshore_wind_availability": "energy",
+    "substation_transformer_health": "energy",
+    "5g_network_slice_ops": "forecasting",
+    "data_center_cooling_ops": "industrial",
+    "pcb_defect_aoi": "industrial",
+    "oil_well_integrity": "industrial",
+    "mining_ventilation_control": "industrial",
+    "construction_worker_safety": "industrial",
+    "bridge_structural_monitoring": "disaster",
+    "river_basin_flood_ops": "disaster",
+    "forest_fire_fuel_management": "disaster",
+    "news_misinformation_detection": "cyber",
+    "legal_contract_clause_risk": "forecasting",
+    "maritime_piracy_risk": "maritime",
+    "drone_airspace_compliance": "aviation",
+    "airline_revenue_management": "aviation",
+    "trauma_triage_prediction": "disaster",
+    "sepsis_early_prediction": "medical_imaging",
+    "icu_mortality_risk": "medical_imaging",
+    "stroke_outcome_prediction": "medical_imaging",
+    "hospital_bed_occupancy": "forecasting",
+    "ransomware_soc_analytics": "cyber",
+    "insider_threat_analytics": "cyber",
+    "cloud_misconfiguration_detection": "cyber",
+    "ot_ics_security": "cyber",
+    "enterprise_llm_operations": "forecasting",
+    "grid_frequency_control": "energy",
+    "enterprise_carbon_accounting": "environmental",
+    "wildfire_smoke_forecast": "disaster",
+    "landslide_early_warning": "disaster",
+    "dam_safety_monitoring": "disaster",
+    "pipeline_leak_detection": "industrial",
+    "airport_delay_prediction": "aviation",
+    "port_congestion_analytics": "maritime",
     "urban_transit": "transportation",
     "railway_engineering": "transportation",
     "rail_transit_systems": "transportation",
@@ -480,7 +545,6 @@ def _publication_labels_for_family(family: str) -> Dict[str, str]:
     profile_title = profile.replace("_", " ").title()
     return {
         "primary_domain": f"{title} Operational Systems",
-        "secondary_domain": f"{profile_title} Engineering",
         "subdomain": f"{title} Process Modeling",
         "application_domain": f"Field-Deployed {title} Operations and Validation",
     }
@@ -494,6 +558,24 @@ FAMILY_PUBLICATION_LABELS: Dict[str, Dict[str, str]] = {
 def publication_labels_for_family(family: str) -> Dict[str, str]:
     canon = canonical_registry_family(family)
     return dict(FAMILY_PUBLICATION_LABELS.get(canon) or _publication_labels_for_family(canon))
+
+
+def list_domain_families_whole_words() -> List[Dict[str, str]]:
+    """Return every routable registry family with whole-word title and immutability profile."""
+    from config.orion_x_domain_family_titles import DOMAIN_FAMILY_WHOLE_WORD_TITLES, whole_word_title_for_family
+
+    rows: List[Dict[str, str]] = []
+    for registry_key in sorted(DOMAIN_ALIAS_GROUPS.keys()):
+        canon = canonical_registry_family(registry_key)
+        rows.append(
+            {
+                "registry_key": canon,
+                "whole_word_title": DOMAIN_FAMILY_WHOLE_WORD_TITLES.get(canon)
+                or whole_word_title_for_family(canon),
+                "immutability_profile": immutability_profile_for_family(canon),
+            }
+        )
+    return rows
 
 
 def _synthetic_lock_defaults(family: str) -> Dict[str, Any]:

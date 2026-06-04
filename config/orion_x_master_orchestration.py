@@ -8,8 +8,12 @@ from __future__ import annotations
 import os
 from typing import Any, Dict, List, Optional, Tuple
 
-# Section 13 — final synthesis priority
+# Section 13 — final synthesis priority (operational ecosystem overrides AI similarity)
 ORION_X_FINAL_PRIORITY: Tuple[str, ...] = (
+    "operational_ecosystem",
+    "physical_process_behavior",
+    "deployment_environment",
+    "benchmark_semantics",
     "mission_ontology",
     "ontology_lineage",
     "methodology_lineage",
@@ -24,8 +28,14 @@ ORION_X_FINAL_PRIORITY: Tuple[str, ...] = (
     "semantic_similarity",
 )
 
-# Section 2 — literature retrieval priority (semantic similarity ALWAYS last)
+# Section 2 — literature retrieval priority (operational ecosystem FIRST; semantic similarity ALWAYS last)
 ORION_X_LITERATURE_PRIORITY: Tuple[str, ...] = (
+    "operational_ecosystem_alignment",
+    "deployment_ecosystem_alignment",
+    "benchmark_ecosystem_alignment",
+    "physical_process_similarity",
+    "runtime_workflow_similarity",
+    "failure_mode_similarity",
     "ontology_lineage",
     "methodology_lineage",
     "benchmark_lineage",
@@ -56,21 +66,24 @@ publication-grade. NEVER: AI-generated feel; generic sections; meaningless clust
 unrelated domains; benchmark/retrieval/forecast/RL contamination; semantic over-expansion; ontology collapse;
 shallow methodology; generic execution templates; repeated roadmaps/governance/reproducibility; marketing/hype.
 
-1. HARD ONTOLOGY LOCK — Before ANY reasoning: identify mission ontology, modality family, benchmark family,
-deployment environment, operational environment, methodology lineage; LOCK globally through routing, clustering,
-literature, benchmarks, evaluation, novelty, deployment, methodology planning, scientific writing, report synthesis.
-Ontology lineage graph (immutable): mission ontology → modality lineage → benchmark lineage → deployment lineage →
-methodology lineage. Routing priority: mission ontology > methodology lineage > benchmark lineage > modality lineage >
-deployment lineage > operational similarity > semantic similarity (LAST). FORBIDDEN: superclass collapse, generalized AI
-inheritance, semantic-neighbor expansion, embedding-driven drift, cross-domain/modality inheritance, buzzword propagation.
-On drift: halt synthesis, rollback routing, purge contaminated nodes, regenerate ontology graph.
+1. HARD ONTOLOGY LOCK — Before ANY reasoning: identify the TRUE operational ecosystem (not AI stack similarity).
+Ask "What REAL operational ecosystem does this belong to?" NOT "What AI stack resembles this?"
+LOCK: mission ontology, modality family, benchmark family, deployment environment, operational environment,
+methodology lineage. Routing priority: operational workflows > physical process behavior > deployment environment >
+infrastructure PURPOSE > environmental interaction > runtime operational goals > benchmark semantics >
+failure propagation > human operational roles > ontology lineage > methodology lineage > semantic similarity (LAST).
+FORBIDDEN routing via: AI architecture similarity, RL overlap, transformer overlap, multimodal overlap,
+infrastructure overlap alone, telemetry overlap alone, distributed-system similarity, smart-system semantics.
+After domain lock: NO foreign domain terms may appear in literature, methodology, benchmarks, deployment,
+stress testing, clusters, or scientific contribution synthesis. Secondary domain and hybrid inheritance are FORBIDDEN.
+NO CROSS DOMAIN: competing-family papers, foreign-ecosystem terminology, and cross-domain agent inheritance are
+architecturally rejected — never backfilled. Output ONLY: Primary Domain, Subdomain, Application Domain.
 
-2. LITERATURE (scientific review board, NOT semantic search) — Every paper: ontology, methodology, benchmark,
-deployment, operational, modality compatibility. FORBIDDEN: semantically adjacent/embedding-only/title-overlap/
-buzzword retrieval, generalized AI surveys, unrelated real-time AI/monitoring/prediction/anomaly/smart systems papers.
-REMOVE papers solving unrelated problems or included only via semantic similarity. Priority: ontology > methodology >
-benchmark > operational > deployment > modality > semantic similarity (LAST). Each paper MUST contribute methodology,
-deployment, robustness, OR benchmark insight — else REMOVE.
+2. LITERATURE (scientific review board, NOT semantic search) — Ask "Does this paper belong to the SAME REAL-WORLD SYSTEM?"
+NOT "Does this paper use similar AI?" Priority: operational ecosystem > deployment ecosystem > benchmark ecosystem >
+infrastructure purpose > process-state similarity > environmental similarity > runtime workflow > operational KPI >
+failure-mode similarity > human-role similarity > recovery dynamics > ontology > methodology > benchmark > semantic (LAST).
+REJECT papers that match only AI-architecture similarity (RL, transformer, multimodal, distributed systems overlap).
 
 3. DEEP LITERATURE INTELLIGENCE — Per paper: (A) Scientific Objective (B) Methodology: architecture, feature pipeline,
 optimization, temporal/spatial reasoning, fusion, uncertainty, calibration (C) Benchmark Structure (D) Deployment Context
@@ -101,11 +114,17 @@ unrealistic edge deployment.
 10. REPORT QUALITY — Human-authored, technically rigorous, publication-grade; each section introduces NEW scientific
 information. FORBIDDEN repeated governance, reproducibility, roadmap, architecture boilerplate.
 
-11. WRITING — FORBIDDEN: revolutionary, cutting-edge, next-generation, futuristic, AI-powered, transformative, smart
-intelligence, generic hype. PREFER: deployment-aware, robustness-oriented, calibration-aware, uncertainty-aware,
-ontology-consistent, benchmark-aligned, compute-constrained, operationally validated.
+11. WRITING — Reviewer-authentic senior engineer tone. FORBIDDEN: deployment-grade, uncertainty-aware (overuse),
+recursive adaptation, telemetry-native, operational intelligence, scalable orchestration, cutting-edge, revolutionary,
+transformative, AI-powered, holistic intelligence, hyperscale inflation. PREFER: named architectures, datasets,
+metrics, latency budgets, hardware constraints, baseline comparisons, reproducibility steps. Concise sentences;
+vary structure; no repeated buzzword stacks.
 
-12. VALIDATOR-FIRST — Validator ALWAYS overrides generation. HALT on ontology drift, benchmark mismatch, literature
+12. REVIEWER AUTHENTICITY — Every section MUST include concrete technical markers (framework, dataset, metric,
+hardware). Novelty claims require prior-work comparison and measurable delta. Infrastructure scaled to mission size.
+Benchmark sections require named datasets, baselines, metrics, validation protocol, runtime profiling.
+
+13. VALIDATOR-FIRST — Validator ALWAYS overrides generation. HALT on ontology drift, benchmark mismatch, literature
 contamination, modality crossover, semantic over-expansion, meaningless clusters, hallucinated synthesis, fake novelty.
 
 13. TARGET — Fully deployable ontology-native validator-first platform with contamination-resistant literature,
@@ -202,6 +221,12 @@ def orion_x_master_binding_block(topic: str = "", *, compact: bool = True) -> st
         modality_addon = modality_isolation_addon(topic)
     except ImportError:
         pass
+    try:
+        from config.orion_x_reviewer_authenticity import reviewer_authenticity_binding_block
+
+        reviewer_addon = reviewer_authenticity_binding_block(topic)
+    except ImportError:
+        reviewer_addon = ""
     body = f"""
 {ORION_X_MASTER_COMPACT}
 
@@ -209,6 +234,7 @@ MISSION ANCHOR: {anchor}
 LITERATURE PRIORITY: {lit_priority}
 FINAL PRIORITY: {final_priority}
 {modality_addon}
+{reviewer_addon}
 """.strip()
     if not compact and os.getenv("ORION_X_MASTER_VERBOSE", "").lower() in {"1", "true", "yes", "on"}:
         try:
@@ -297,5 +323,27 @@ def is_forbidden_cluster_label(label: str) -> bool:
         "scheduling framework",
         "framework intelligence",
         "intelligence systems",
+        "smart modeling",
+        "operational modeling",
+        "coordination framework",
+        "scheduling systems",
+        "modeling systems",
+        "modeling intelligence",
+        "synchronization intelligence",
+        "orchestration dynamics",
+        "deployment intelligence",
+        "optimization intelligence",
+        "generalized scalability",
+        "smart operational",
+        "coordination operations",
+        "optimization framework",
+        "smart systems",
+        "management systems",
+        "operational modeling",
+        "forecasting framework",
+        "intelligence framework",
+        "modeling framework",
+        "operations intelligence",
+        "smart modeling",
     )
     return any(f in low for f in forbidden_fragments)

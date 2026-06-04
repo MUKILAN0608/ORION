@@ -199,7 +199,13 @@ def _unique_label(label: str, used_labels: Set[str], *, topic: str = "", blob: s
         result = (label or "").strip()[:110]
         if not result or "mission-aligned" in result.lower() or "ecosystem" in result.lower():
             tokens = [t.title() for t in re.findall(r"[a-z]{5,}", (topic or blob or "").lower())[:3]]
-            result = f"{' '.join(tokens)} Operational Modeling".strip() if tokens else "Evidence-Linked Methodology"
+            try:
+                from config.orion_x_final_governance_contract import evidence_native_methodology_suffix
+
+                suffix = evidence_native_methodology_suffix(topic, blob)
+                result = f"{' '.join(tokens)} {suffix}".strip() if tokens else f"Evidence-Linked {suffix}"
+            except ImportError:
+                result = f"{' '.join(tokens)} Field Validation".strip() if tokens else "Evidence-Linked Methodology"
         base = result
         for suffix in ("Under Load", "Field Validation", "Cross-Site", "Edge-Stable", "Runtime-Aware"):
             if result.lower() not in used_labels:
@@ -340,7 +346,12 @@ def _cluster_scientific_suffix(topic: str, methodology_hint: str, operational_hi
         return "Recovery Stabilization"
     if any(k in blob for k in ("calibration", "uncertainty")):
         return "Uncertainty Calibration"
-    return "Operational Modeling"
+    try:
+        from config.orion_x_final_governance_contract import evidence_native_methodology_suffix
+
+        return evidence_native_methodology_suffix(topic, blob)
+    except ImportError:
+        return "Field Validation"
 
 
 def _is_placeholderish(text: str) -> bool:
@@ -577,11 +588,30 @@ def _softmax(x: np.ndarray, temperature: float = 8.0) -> np.ndarray:
     return e / (e.sum() + 1e-12)
 
 
+def _phrase_family_key(label: str) -> str:
+    """Collapse spam families (framework/intelligence/operations) for diversity enforcement."""
+    low = re.sub(r"[^a-z0-9]+", " ", str(label or "").lower()).strip()
+    for spam in (
+        "framework",
+        "intelligence",
+        "operations",
+        "modeling",
+        "optimization",
+        "coordination",
+        "forecasting",
+        "systems",
+    ):
+        low = re.sub(rf"\b{spam}\b", "", low)
+    return re.sub(r"\s+", " ", low).strip()[:48]
+
+
 def _build_ontology_native_cluster_label(
     topic: str,
     group_key: str,
     member_blobs: List[str],
     ontology_lock: Optional[Dict[str, Any]] = None,
+    *,
+    used_phrase_families: Optional[Set[str]] = None,
 ) -> str:
     """Human-readable scientific label grounded in mission-topic similarity first."""
     graph = (ontology_lock or {}).get("immutable_ontology_graph") or {}
@@ -633,7 +663,22 @@ def _build_ontology_native_cluster_label(
             )
     except ImportError:
         pass
-    return label[:110].strip()
+    final = label[:110].strip()
+    families = used_phrase_families if used_phrase_families is not None else None
+    if families is not None:
+        fam_key = _phrase_family_key(final)
+        if fam_key and fam_key in families:
+            alt = _topic_grounded_cluster_label(
+                topic,
+                member_blobs,
+                methodology_hint=arch.title() if arch else meth,
+                operational_hint=_topic_similarity_phrase(topic, member_blobs) or deployment or ops,
+                fallback_label=f"{scientific_function} — {meth}",
+            )
+            final = alt[:110].strip()
+        if fam_key:
+            families.add(fam_key)
+    return final
 
 
 def _literature_max_clusters(n_papers: int) -> int:
@@ -759,11 +804,18 @@ def analyze_literature_methodologies_ontology_native(
     enriched: List[Dict[str, Any]] = []
     dist_by_group: Dict[str, int] = {}
     used_cluster_names: Set[str] = set()
+    used_phrase_families: Set[str] = set()
 
     for gid, (group_key, member_idxs) in enumerate(sorted(groups.items(), key=lambda x: -len(x[1]))):
         member_blobs = [blobs[i] for i in member_idxs]
         label = _unique_label(
-            _build_ontology_native_cluster_label(topic, group_key, member_blobs, ontology_lock),
+            _build_ontology_native_cluster_label(
+                topic,
+                group_key,
+                member_blobs,
+                ontology_lock,
+                used_phrase_families=used_phrase_families,
+            ),
             used_cluster_names,
             topic=topic,
             blob=" ".join(member_blobs),

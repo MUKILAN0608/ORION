@@ -7,8 +7,6 @@
 
 **Primary domain:** Industrial Predictive Maintenance
 
-**Secondary domain:** Rotating Equipment Health Engineering
-
 **Subdomain:** Vibration and Thermal Anomaly Detection
 
 **Application domain:** Plant-Wide Asset Reliability and Downtime Reduction
@@ -21,7 +19,7 @@ The operational problem is to sustain decision-grade inference for Real-Time PPE
 
 ## 3. Research Gap
 
-Vision based safety analytics for Real Time PPE Compliance and Hazard Detection on Multi Camera Factory Floors are now capable of high frame level scores when scenes are well lit, well framed, and close to training distributions. On active factory floors, however, the control problem is inherently distributed: PPE state transitions, hazard zone proximity, and cross camera synchronization must be resolved continuously, not episodically. What breaks first is not average accuracy; it is consistency of evidence when operators, occlusions, and line tempo jointly perturb the sensing graph. An occlusion in one view can desynchronize overlapping evidence streams, delay hazard escalation, and produce false confidence nearby—reducing throughput and widening exposure before human supervisors can intervene. The technical root is equally distributed: occlusion aware spatial reasoning is brittle, temporal consistency across streams is unstable, and calibration for rare violations collapses under CCTV noise and lighting shift. Edge execution compounds the issue; sub 200ms inference budgets, GPU memory ceilings, intermittent backhaul, and uptime requirements mean that models tuned offline often cannot adapt quickly enough when floor dynamics accelerate. For example, Occlusion Aware PPE Monitoring with Multi Camera Fusion reports strong detection performance in curated vision settings, yet the evaluation logic rarely stresses multi camera disagreement, shift long drift, or escalation timing under real supervision load. Taken together, the literature improves isolated benchmark accuracy more convincingly than it validates end to end hazard prevention in multi site, multi camera industrial environments. A defensible next architecture would treat PPE compliance state, worker motion context, hazard proximity, and temporal evidence fusion as co dependent signals within an uncertainty aware escalation policy. The design goal is not another detector, but a floor coordinated safety loop that remains dependable under edge constraints and realistic factory coordination demands.
+Vision based safety analytics for Real Time PPE Compliance and Hazard Detection on Multi Camera Factory Floors are now capable of high frame level scores when scenes are well lit, well framed, and close to training distributions. On active factory floors, however, the control problem is inherently distributed: PPE state transitions, hazard zone proximity, and cross camera synchronization must be resolved continuously, not episodically. What breaks first is not average accuracy; it is consistency of evidence when operators, occlusions, and line tempo jointly perturb the sensing graph. An occlusion in one view can desynchronize overlapping evidence streams, delay hazard escalation, and produce false confidence nearby—reducing throughput and widening exposure before human supervisors can intervene. The technical root is equally distributed: occlusion aware spatial reasoning is brittle, temporal consistency across streams is unstable, and calibration for rare violations collapses under CCTV noise and lighting shift. Edge execution compounds the issue; sub 200ms inference budgets, GPU memory ceilings, intermittent backhaul, and uptime requirements mean that models tuned offline often cannot adapt quickly enough when floor dynamics accelerate. For example, Occlusion Aware PPE Monitoring with Multi Camera Fusion reports strong detection performance in curated vision settings, yet the evaluation logic rarely stresses multi camera disagreement, shift long drift, or escalation timing under real supervision load. Taken together, the literature improves isolated benchmark accuracy more convincingly than it validates end to end hazard prevention in multi site, multi camera industrial environments. A defensible next architecture would treat PPE compliance state, worker motion context, hazard proximity, and temporal evidence fusion as co dependent signals within a calibrated escalation policy. The design goal is not another detector, but a floor coordinated safety loop that remains dependable under edge constraints and realistic factory coordination demands.
 
 
 ## 4. Scientific Contribution & Novelty
@@ -29,7 +27,7 @@ Vision based safety analytics for Real Time PPE Compliance and Hazard Detection 
 The proposed work advances Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors by closing Core weaknesses include weak OOD robustness on rare violations, poor uncertainty calibration for borderline cases, and limited cross-camera temporal synchronization under distribution shift. while improving Operationally, missed detections delay hazard escalation, increase injury exposure, reduce line throughput, and disrupt OSHA-aligned safety workflows. through computer vision, autonomous driving vision, agricultural vision integration under realistic deployment constraints.
 Novelty relative to anchor literature:
 - Closes gap: Core weaknesses include weak OOD robustness on rare violations, poor uncertainty calibration for borderline cases, and limited cross-camera temporal synchronization under distribution shift.
-- Versus [Occlusion-Aware PPE Monitoring with Multi-Camera Fusion]: addresses Deployment realism gap: synchronization quality and degraded-mode failover are not measured under load.; insufficient deployment evidence under prolonged infrastructure degradation and synchronization drift
+- Versus [Occlusion-Aware PPE Monitoring with Multi-Camera Fusion]: addresses Scalability concern: cross-camera escalation degraded under synchronized occlusion bursts and motion-blur perturbations.; Evaluation reporting centers on headline accuracy without co-primary Real Time Compliance detec...
 - Anchor papers informing the protocol: Occlusion-Aware PPE Monitoring with Multi-Camera Fusion.
 
 
@@ -42,7 +40,7 @@ The ranked corpus contains 1 anchor papers selected for mission alignment.
 Journal of Safety Research (2024) · Citations: 19 · Cluster: Real Time Compliance Hazard Field Screening Support
 Methodology: Occlusion-Aware PPE Monitoring
 Key finding: Demonstrates Occlusion-Aware PPE Monitoring
-Limitation: Deployment realism gap: synchronization quality and degraded-mode failover are not measured under load.; insufficient deployment evidence under prolonged infrastructure degradation and synchronization drift
+Limitation: Scalability concern: cross-camera escalation degraded under synchronized occlusion bursts and motion-blur perturbations.; Evaluation reporting centers on headline accuracy without co-primary Real Time Compliance detec...
 Synthesis:
 Across recent work on Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors, methodological advances rarely travel with infrastructure-realistic stress evidence. The literature clusters around PPE Compliance Hazard Dynamics Under Camera Dropout, Camera Calibration Registries Synchronization with Motion Blur Bursts. Benchmark leaderboard gains outpace reporting of synchronization quality, failover paths, and human-coordination limits.
 Reviewer synthesis:
@@ -70,7 +68,6 @@ IV — Domain physics & propagation
 Deliverable: Physics-aware stress harness with propagation traces and recovery transients.
 Validation: Equilibrium recovery after camera dropout with KPI restabilization gates.
 V — Literature gap closure
-5. Close literature gap: Deployment realism gap: synchronization quality and degraded-mode failover are not measured under load. — instrument validation tied to field KPIs. Instrument validation for each literature weakness: co-report synchronization quality, failover recovery, and deployment KPIs under realistic load.
 ...
 
 
@@ -81,7 +78,7 @@ Benchmark governance for Real-Time PPE Compliance and Hazard Detection on Multi-
 
 ## 8. Stress Testing
 
-Operational failure simulation for Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors must mirror field physics—not leaderboard perturbations. Primary failure physics: motion blur bursts wave diffusion across multi-camera inference graphs leading to lighting shifts inference-latency equilibria under burst frame load and cascading instability across subsystems. Scenarios inject partial broker loss, packet-loss bursts, queue saturation, telemetry corruption, and conflicting operator priorities—measuring recovery transients before KPI restabilization. Coupled-system collapse tests combine lighting shifts, camera dropout, motion blur bursts with nonlinear degradation, failover instability, and degraded-mode human escalation overload. Equilibrium recovery dynamics are tracked until field KPIs restabilize—not only immediate error spikes.
+Operational failure simulation for Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors must mirror field physics—not leaderboard perturbations. Primary failure physics: motion blur bursts wave diffusion across multi-camera inference graphs leading to lighting shifts inference-latency equilibria under burst frame load and cascading instability across subsystems. Domain-native stress envelope: frame burst load, calibration drift, multi-camera sync loss. Scenarios inject partial broker loss, packet-loss bursts, queue saturation, telemetry corruption, and conflicting operator priorities—measuring recovery transients, temporal drift, spatial propagation failure, and recursive destabilization before KPI restabilization. Coupled-system collapse tests combine nonlinear degradation, failover instability, degraded-mode human escalation overload, and recovery equilibrium...
 
 
 ## 9. Deployment Realism
@@ -101,7 +98,7 @@ Reproducibility for Real-Time PPE Compliance and Hazard Detection on Multi-Camer
 
 ## 12. Scientific Verdict
 
-Senior reviewer recommendation: Deployment readiness for Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors requires operational KPIs under noisy telemetry. With 1 literature anchors, the program is scientifically promising where methodology closes identified weaknesses (Deployment realism gap: synchronization quality and degraded-mode failover are not measured under load.; insufficient deployment evidence under prolonged infrastructure degradation and synchronization drift) using explicit domain physics. Primary tradeoff to resolve: mean average precision versus intersection-over-union stability under sustained operational load. Accept for systems-oriented publication only after degraded-mode, failover, and human-adaptive loops are evidenced. Reject generic optimism that reports accuracy without synchronization, recovery, or translational feasibility analysis.
+Senior reviewer recommendation: Deployment readiness for Real-Time PPE Compliance and Hazard Detection on Multi-Camera Factory Floors requires operational KPIs under noisy telemetry. With 1 literature anchors, the program is scientifically promising where methodology closes identified weaknesses (Scalability concern: cross-camera escalation degraded under synchronized occlusion bursts and motion-blur perturbations.; Evaluation reporting centers on headline accuracy without co-primary Real Time Compliance detection benchmark under degraded-mode operation.) using explicit domain physics. Primary tradeoff to resolve: mean average precision versus intersection-over-union stability under sustained operational load. Accept for systems-oriented publication only after degraded-mode, failover, and human-adaptive loops are evidenced. Reject generic optimism that reports accuracy without synchronization, recovery, or translational feasibility analysis.
 
 
 ## 13. References

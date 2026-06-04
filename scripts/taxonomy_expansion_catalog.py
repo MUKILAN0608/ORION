@@ -91,6 +91,7 @@ def expansion_family_specs() -> List[FamilySpec]:
         ("acoustical_engineering", "Acoustical Engineering", "noise control", "room acoustics"),
         ("illumination_engineering", "Illumination Engineering", "lighting design", "luminous efficacy"),
         ("geotechnical_engineering", "Geotechnical Engineering", "slope stability", "foundation design"),
+        ("traffic_safety", "Traffic Safety and Road Accident Analytics", "road accident", "crash severity", "traffic safety", "accident severity", "collision injury"),
         ("transportation_engineering", "Transportation Engineering", "traffic engineering", "highway design"),
         ("railway_engineering", "Railway Engineering", "track maintenance", "rail signaling"),
         ("bridge_engineering", "Bridge Engineering", "bridge health monitoring", "structural bridge"),

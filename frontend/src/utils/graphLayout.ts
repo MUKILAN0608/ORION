@@ -26,6 +26,7 @@ export function layoutKnowledgeGraph(
   const topic = nodes.find((n) => n.kind === "topic");
   const concepts = nodes.filter((n) => n.kind === "concept" || n.kind === "hypothesis");
   const papers = nodes.filter((n) => n.kind === "paper");
+  const scale = Math.max(1, Math.min(1.6, Math.sqrt(papers.length / 14)));
 
   if (topic) {
     byId.set(topic.id, { ...topic, px: cx, py: cy });
@@ -36,16 +37,17 @@ export function layoutKnowledgeGraph(
     if (!n) return;
     items.forEach((node, i) => {
       const angle = startAngle + (2 * Math.PI * i) / n;
+      const jitter = ((node.id.length * 7) % 11) / 110;
       byId.set(node.id, {
         ...node,
-        px: cx + radius * Math.cos(angle),
-        py: cy + radius * Math.sin(angle),
+        px: cx + radius * scale * Math.cos(angle + jitter),
+        py: cy + radius * scale * Math.sin(angle + jitter),
       });
     });
   };
 
-  placeRing(concepts, 26);
-  placeRing(papers, 40);
+  placeRing(concepts, 22);
+  placeRing(papers, 38 + Math.min(8, concepts.length));
 
   const laid = [...byId.values()];
   const pos = (id: string) => byId.get(id);

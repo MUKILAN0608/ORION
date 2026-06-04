@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import type { OrionResult } from "../types/orion";
 import { compactOrionResult } from "../utils/compactResult";
+import { fetchCloudResult, pushResultToCloud } from "../lib/cloudSync";
 
 const STORAGE_KEY = "orion-x-session-results";
 const MAX_SESSIONS = 8;
@@ -68,17 +69,43 @@ function persist(data: Record<string, OrionResult>, touchId?: string): boolean {
 
 export function useSessionResults() {
   const saveResult = useCallback((sessionId: string, result: OrionResult) => {
+    const compact = compactOrionResult(result);
     const all = loadAll();
-    all[sessionId] = compactOrionResult(result);
+    all[sessionId] = compact;
     const ok = persist(all, sessionId);
     if (!ok) {
       console.warn("[ORION] Could not persist session result — storage quota exceeded.");
     }
+    void pushResultToCloud(sessionId, compact).catch((err) => {
+      console.warn("[ORION] Cloud result push failed:", err);
+    });
   }, []);
 
   const loadResult = useCallback((sessionId: string): OrionResult | null => {
     return loadAll()[sessionId] ?? null;
   }, []);
+
+  const hydrateResult = useCallback((sessionId: string, result: OrionResult) => {
+    const all = loadAll();
+    if (all[sessionId]) return;
+    all[sessionId] = compactOrionResult(result);
+    persist(all, sessionId);
+  }, []);
+
+  const loadResultWithCloud = useCallback(async (sessionId: string): Promise<OrionResult | null> => {
+    const local = loadAll()[sessionId] ?? null;
+    if (local) return local;
+    try {
+      const remote = await fetchCloudResult(sessionId);
+      if (remote) {
+        hydrateResult(sessionId, remote);
+        return remote;
+      }
+    } catch (err) {
+      console.warn("[ORION] Cloud result fetch failed:", err);
+    }
+    return null;
+  }, [hydrateResult]);
 
   const deleteResult = useCallback((sessionId: string) => {
     const all = loadAll();
@@ -95,5 +122,12 @@ export function useSessionResults() {
     persist(compacted);
   }, []);
 
-  return { saveResult, loadResult, deleteResult, pruneStorage };
+  return {
+    saveResult,
+    loadResult,
+    loadResultWithCloud,
+    hydrateResult,
+    deleteResult,
+    pruneStorage,
+  };
 }

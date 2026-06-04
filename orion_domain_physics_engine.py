@@ -9,7 +9,7 @@ receive native physics—not forecasting fallbacks alone.
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 BASE_DOMAIN_PHYSICS: Dict[str, Dict[str, Tuple[str, ...]]] = {
     "aviation": {
@@ -532,6 +532,38 @@ def compose_corpus_gap(profile: str, family: str, topic: str) -> str:
         f"{family_label} field stress, synchronization quality, and deployment KPIs "
         "are inconsistently co-reported with headline benchmark scores"
     )
+
+
+def score_operational_physics_alignment(
+    text: str,
+    topic: str,
+    *,
+    profile: str = "",
+    ontology_lock: Optional[Dict[str, Any]] = None,
+) -> float:
+    """Score whether text reflects domain-native operational physics, not infrastructure abstractions."""
+    low = re.sub(r"\s+", " ", str(text or "").lower()).strip()
+    if not low:
+        return 0.0
+    prof = profile
+    family = ""
+    if ontology_lock and isinstance(ontology_lock, dict):
+        di = ontology_lock.get("domain_intelligence") or {}
+        prof = prof or str(di.get("immutability_profile") or di.get("specialized_agent") or "")
+        family = str(ontology_lock.get("registry_key") or di.get("canonical_family") or "")
+    ctx: Dict[str, Any] = {"profile": prof, "family": family}
+    phys = compose_physics(ctx, topic)
+    terms = list(phys.get("propagation") or ()) + list(phys.get("equilibrium") or ())
+    if not terms:
+        return 0.30
+    hits = 0
+    for phrase in terms:
+        tokens = [t for t in re.findall(r"[a-z]{5,}", phrase.lower()) if t not in _TOPIC_STOP]
+        if tokens and any(tok in low for tok in tokens[:6]):
+            hits += 1
+    mission_overlap = len(set(re.findall(r"[a-z]{5,}", low)) & set(re.findall(r"[a-z]{5,}", topic.lower())))
+    base = hits / max(2.0, len(terms) * 0.40)
+    return min(1.0, base + min(0.15, mission_overlap * 0.03))
 
 
 def enrich_cognition_context(ctx: Dict[str, Any], topic: str) -> Dict[str, Any]:

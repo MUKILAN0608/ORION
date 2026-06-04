@@ -15,10 +15,19 @@ log = logging.getLogger("orion.api")
 
 
 def _sanitize_result(topic: str, result: Dict[str, Any]) -> Dict[str, Any]:
-    from api.payload_utils import json_safe, scrub_visible_orchestration_leakage, trim_api_payload
+    from api.payload_utils import (
+        json_safe,
+        sanitize_domain_immutability_payload,
+        scrub_visible_orchestration_leakage,
+        trim_api_payload,
+    )
 
     try:
-        safe = json_safe(trim_api_payload(scrub_visible_orchestration_leakage(result)))
+        safe = json_safe(
+            trim_api_payload(
+                scrub_visible_orchestration_leakage(sanitize_domain_immutability_payload(result))
+            )
+        )
         if safe:
             return safe
     except Exception as json_exc:
@@ -35,7 +44,11 @@ def _sanitize_result(topic: str, result: Dict[str, Any]) -> Dict[str, Any]:
             + [f"api_json_sanitize:{json_exc}"],
             "execution_gate_halted": result.get("execution_gate_halted"),
         }
-        return json_safe(trim_api_payload(scrub_visible_orchestration_leakage(minimal)))
+        return json_safe(
+            trim_api_payload(
+                scrub_visible_orchestration_leakage(sanitize_domain_immutability_payload(minimal))
+            )
+        )
     return {}
 
 

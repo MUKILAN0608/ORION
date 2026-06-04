@@ -78,37 +78,31 @@ _FORBIDDEN_DOMAIN_LABELS = (
 _FAMILY_PUBLICATION_LABELS: Dict[str, Dict[str, str]] = {
     "aviation_intelligence": {
         "primary_domain": "Aviation Operational Systems",
-        "secondary_domain": "Air Traffic Management Engineering",
         "subdomain": "Real-Time Air Traffic Congestion Prediction",
         "application_domain": "Weather-Aware Flight Path Optimization and Airspace Coordination",
     },
     "industrial_phm": {
         "primary_domain": "Industrial Safety Operations",
-        "secondary_domain": "Occupational Risk Engineering",
         "subdomain": "Real-Time PPE and Hazard Monitoring",
         "application_domain": "Factory-Floor Safety Coordination under Edge Constraints",
     },
     "cybersecurity": {
         "primary_domain": "Cybersecurity Operations",
-        "secondary_domain": "SOC Threat Detection and Response",
         "subdomain": "EDR and Network Telemetry Correlation",
         "application_domain": "Enterprise-Scale Analyst Triage and Containment",
     },
     "medical_imaging": {
         "primary_domain": "Clinical Imaging Operations",
-        "secondary_domain": "Diagnostic Decision Support",
         "subdomain": "Multi-Site Screening Deployment",
         "application_domain": "Radiology Workflow-Integrated Lesion Assessment",
     },
     "forecasting": {
         "primary_domain": "Spatiotemporal Operational Forecasting",
-        "secondary_domain": "Horizon-Aware Prediction Systems",
         "subdomain": "Horizon-Aware Demand and Load Forecasting",
         "application_domain": "Infrastructure-Constrained Real-Time Decision Support",
     },
     "pharma_manufacturing": {
         "primary_domain": "Pharmaceutical Manufacturing Operations",
-        "secondary_domain": "GMP Batch Process Engineering",
         "subdomain": "Deviation Detection on Regulated Manufacturing Lines",
         "application_domain": "Batch Record Compliance and Line Stop Prevention",
     },
@@ -264,26 +258,22 @@ def refine_domain_classification(domain: Dict[str, Any], topic: str) -> Dict[str
     if labels:
         return {
             "primary_domain": labels["primary_domain"],
-            "secondary_domain": labels["secondary_domain"],
             "subdomain": labels["subdomain"],
             "application_domain": labels["application_domain"],
         }
     primary = _clean(domain.get("primary_domain") or domain.get("scientific_domain"), limit=80)
-    secondary = _clean(domain.get("secondary_domain") or primary, limit=80)
     subdomain = _clean(domain.get("subdomain") or domain.get("subdomain_profile"), limit=90)
     application = _clean(domain.get("application_domain"), limit=120)
     low_primary = primary.lower()
     if any(bad in low_primary for bad in _FORBIDDEN_DOMAIN_LABELS):
         primary = ""
-        secondary = ""
         subdomain = ""
         application = ""
     if application.lower() == _clean(topic, limit=120).lower():
         application = f"{subdomain} in Operational Deployment Context"
     return {
         "primary_domain": primary or "Domain-Native Scientific Systems",
-        "secondary_domain": secondary or primary,
-        "subdomain": subdomain or secondary,
+        "subdomain": subdomain or primary,
         "application_domain": application or subdomain,
     }
 
@@ -334,15 +324,12 @@ def _enrich_ranked_references(result: Dict[str, Any], topic: str) -> List[Dict[s
     if not refs:
         return []
     try:
-        from orion_literature_cognition import enrich_reference_literature_fields
+        from orion_literature_cognition import enrich_ranked_references_corpus
         from orion_scientific_cognition import build_cognition_context
 
         ctx = build_cognition_context(result)
         clusters = list(result.get("cluster_names") or [])
-        return [
-            enrich_reference_literature_fields(r, topic, ctx, cluster_names=clusters)
-            for r in refs
-        ]
+        return enrich_ranked_references_corpus(refs, topic, ctx, cluster_names=clusters)
     except ImportError:
         return refs
 
@@ -540,7 +527,14 @@ def build_deployment_narrative(topic: str, profile: str, result: Dict[str, Any])
     base = deployment_prose(_coarse_profile(profile), topic)
     if infra:
         base = f"{base} Infrastructure assumptions include {infra}."
-    return _clean(base, limit=780)
+    narrative = _clean(base, limit=780)
+    try:
+        from config.orion_x_reviewer_authenticity import scrub_reviewer_prose
+
+        narrative = scrub_reviewer_prose(narrative)
+    except ImportError:
+        pass
+    return narrative
 
 
 def build_dataset_benchmark_narrative(topic: str, profile: str, result: Dict[str, Any]) -> str:
@@ -575,7 +569,21 @@ def build_dataset_benchmark_narrative(topic: str, profile: str, result: Dict[str
         parts.append("Operational metrics: " + ", ".join(metrics) + ".")
     if baseline_phrase:
         parts.append("Required baselines: " + baseline_phrase + ".")
-    return _clean(" ".join(parts), limit=820)
+    narrative = _clean(" ".join(parts), limit=820)
+    try:
+        from config.orion_x_reviewer_authenticity import enrich_benchmark_narrative_specificity
+
+        hw = str((result.get("infrastructure_assumptions_lock") or {}).get("assumptions") or [""])[0][:80]
+        narrative = enrich_benchmark_narrative_specificity(
+            narrative,
+            datasets=datasets,
+            metrics=metrics,
+            baselines=baselines,
+            hardware_hint=hw,
+        )
+    except ImportError:
+        pass
+    return _clean(narrative, limit=900)
 
 
 def build_literature_review_narrative(
@@ -863,6 +871,7 @@ def refine_publication_payload(result: Dict[str, Any]) -> Dict[str, Any]:
         "canonical_family": registry_family,
         "scientific_domain": classification.get("primary_domain") or domain.get("scientific_domain"),
     }
+    domain.pop("secondary_domain", None)
     out["domain_intelligence"] = domain
 
     research_statement = build_research_statement(
@@ -1007,6 +1016,14 @@ def refine_publication_payload(result: Dict[str, Any]) -> Dict[str, Any]:
                     out[key] = _scrub_text_preserve_lines(val)
                 else:
                     out[key] = _scrub_text(val)
+    except ImportError:
+        pass
+
+    try:
+        from config.orion_x_reviewer_authenticity import apply_reviewer_authenticity_to_payload
+
+        out = apply_reviewer_authenticity_to_payload(out)
+        out.pop("_reviewer_authenticity_audit", None)
     except ImportError:
         pass
 

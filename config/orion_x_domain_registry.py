@@ -173,6 +173,26 @@ _FAMILY_ANCHOR_TOKENS: Dict[str, Tuple[str, ...]] = {
         "habitat",
         "conservation",
     ),
+    "construction_infrastructure": (
+        "construction",
+        "building information",
+        "structural health",
+        "civil engineering",
+        "bim",
+        "smart city infrastructure",
+        "digital twin infrastructure",
+        "infrastructure lifecycle",
+    ),
+    "traffic_safety": (
+        "road accident",
+        "traffic accident",
+        "crash severity",
+        "accident severity",
+        "collision injury",
+        "road safety",
+        "traffic safety",
+        "injury severity",
+    ),
     "retail_business": (
         "retail",
         "shelf",
@@ -920,6 +940,32 @@ _BASE_DOMAIN_ALIAS_GROUPS: Dict[str, Tuple[str, ...]] = {
         "subsurface",
         "oil & gas",
     ),
+    "traffic_safety": (
+        "road accident severity prediction",
+        "traffic accident severity analytics",
+        "crash severity classification",
+        "road traffic safety intelligence",
+        "collision injury severity modeling",
+        "accident severity forecasting",
+        "traffic safety operations",
+        "vehicle crash injury prediction",
+        "traffic collision severity",
+        "road crash analytics",
+        "accident hotspot mapping",
+        "black spot road safety",
+        "vulnerable road user safety",
+        "road accident",
+        "traffic accident",
+        "crash",
+        "accident",
+        "severity",
+        "collision",
+        "road safety",
+        "traffic safety",
+        "injury severity",
+        "rta",
+        "traffic crash",
+    ),
     "construction_infrastructure": (
         "smart construction analytics",
         "infrastructure risk modeling",
@@ -1200,6 +1246,15 @@ from config.orion_x_global_domain_taxonomy import GLOBAL_DOMAIN_ALIAS_GROUPS as 
 for _gk, _gv in _GLOBAL_DOMAIN_ALIAS_GROUPS.items():
     if _gk not in _BASE_DOMAIN_ALIAS_GROUPS:
         _BASE_DOMAIN_ALIAS_GROUPS[_gk] = _gv
+
+from config.orion_x_extended_domain_families import EXTENDED_DOMAIN_ALIAS_GROUPS as _EXTENDED_DOMAIN_ALIAS_GROUPS
+
+for _ek, _ev in _EXTENDED_DOMAIN_ALIAS_GROUPS.items():
+    _BASE_DOMAIN_ALIAS_GROUPS[_ek] = _ev
+
+from config.orion_x_scaled_domain_families import merge_scaled_into_registry as _merge_scaled_domain_families
+
+_SCALED_DOMAIN_COUNT = _merge_scaled_domain_families(_BASE_DOMAIN_ALIAS_GROUPS)
 
 _TARGET_ROUTING_SURFACE_COUNT = 50000
 _TARGET_DOMAIN_ALIAS_COUNT = 120
@@ -1719,6 +1774,12 @@ def _family_evidence_score(blob: str, family: str) -> Dict[str, Any]:
         + similarity * 1.1
         + specificity
     )
+    try:
+        from config.orion_x_absolute_domain_directive import routing_score_adjustment
+
+        score = routing_score_adjustment(blob, family, score)
+    except ImportError:
+        pass
     return {
         "family": family,
         "score": round(score, 3),

@@ -202,22 +202,17 @@ def _domain_hierarchy(
     if "unresolved" in scientific_domain_raw.lower():
         scientific_domain_raw = family
     scientific_domain = _humanize(scientific_domain_raw)
-    compatibility = _humanize(str(defaults.get("scientific_compatibility_family") or ""))
     methodology = _humanize(str(profile.get("methodology_family") or ""))
     operational = _humanize(str(profile.get("operational_environment") or ""))
     best_alias_label = _humanize(best_alias)
 
     primary_domain = scientific_domain or _humanize(family)
-    secondary_domain = compatibility or methodology or primary_domain
-    subdomain = best_alias_label or methodology or secondary_domain or primary_domain
-    if subdomain == secondary_domain and operational:
+    subdomain = best_alias_label or operational or methodology or primary_domain
+    if subdomain == primary_domain and operational:
         subdomain = operational
-    if secondary_domain == primary_domain and methodology:
-        secondary_domain = methodology
 
     return {
         "primary_domain": primary_domain,
-        "secondary_domain": secondary_domain,
         "subdomain": subdomain or primary_domain,
         "application_domain": _application_domain(topic),
     }
@@ -352,7 +347,6 @@ def resolve_domain_intelligence(
     scientific_domain = _humanize(scientific_domain_raw)
     scientific_stack = [
         hierarchy["primary_domain"],
-        hierarchy["secondary_domain"],
         hierarchy["subdomain"],
         hierarchy["application_domain"],
     ]
@@ -367,10 +361,13 @@ def resolve_domain_intelligence(
     blocked_terms: List[str] = []
     for family in competing:
         visible_aliases = list(_BASE_DOMAIN_ALIAS_GROUPS.get(family) or ()) or list(DOMAIN_ALIAS_GROUPS.get(family) or [])
-        for alias in visible_aliases[:2]:
+        for alias in visible_aliases[:6]:
             label = str(alias).strip()
             if label and label not in blocked_terms:
                 blocked_terms.append(label)
+        fam_slug = str(family).replace("_", " ").strip()
+        if fam_slug and fam_slug not in blocked_terms:
+            blocked_terms.append(fam_slug)
 
     payload = {
         "canonical_family": canonical,
@@ -379,7 +376,6 @@ def resolve_domain_intelligence(
         "specialized_agent": quantum.get("specialized_agent"),
         "quantum_domain": quantum,
         "primary_domain": hierarchy["primary_domain"],
-        "secondary_domain": hierarchy["secondary_domain"],
         "subdomain": hierarchy["subdomain"],
         "application_domain": hierarchy["application_domain"],
         "scientific_stack": scientific_stack,
@@ -390,7 +386,7 @@ def resolve_domain_intelligence(
         "modality_labels": _modality_labels(profile, keyword_hits, display_aliases or aliases),
         "allowed_aliases": aliases[:18],
         "blocked_families": competing,
-        "blocked_terms": blocked_terms[:10],
+        "blocked_terms": blocked_terms[:24],
         "query_variants": _query_variants(topic, keyword_hits, aliases, profile, defaults),
         "query_focus_terms": keyword_hits[:8],
         "domain_defaults": defaults,
@@ -426,7 +422,6 @@ def domain_classification_card(
         "canonical_family": intelligence.get("canonical_family"),
         "scientific_domain": intelligence.get("scientific_domain"),
         "primary_domain": intelligence.get("primary_domain"),
-        "secondary_domain": intelligence.get("secondary_domain"),
         "subdomain": intelligence.get("subdomain"),
         "application_domain": intelligence.get("application_domain"),
         "subdomain_profile": intelligence.get("subdomain_profile"),

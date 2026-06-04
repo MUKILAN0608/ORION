@@ -108,6 +108,16 @@ _DEPLOYMENT_CONCRETE = (
 def ultimate_governance_prompt_block(topic: str = "") -> str:
     """Condensed system prompt block for all ORION agents."""
     try:
+        from config.orion_x_universal_scientific_governance import (
+            universal_scientific_governance_enabled,
+            universal_governance_prompt,
+        )
+
+        if universal_scientific_governance_enabled():
+            return universal_governance_prompt(topic=topic)
+    except ImportError:
+        pass
+    try:
         from config.orion_x_orchestration import orion_x_binding_block
 
         ox = orion_x_binding_block(topic, compact=True)

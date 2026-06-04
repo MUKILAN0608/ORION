@@ -438,7 +438,7 @@ def _publication_gap_narrative(profile: str, topic: str, anchor_titles: Sequence
             "framework": (
                 "A next-generation aviation framework is required that jointly models ADS-B trajectory behavior, geospatial airspace topology, "
                 "runway occupancy dynamics, weather-aware rerouting interactions, and multi-aircraft coordination dependencies while supporting "
-                "uncertainty-aware decision-making and stable real-time congestion forecasting."
+                "calibrated decision-making and stable real-time congestion forecasting."
             ),
         }
     if profile == "industrial":
@@ -473,7 +473,7 @@ def _publication_gap_narrative(profile: str, topic: str, anchor_titles: Sequence
             ),
             "framework": (
                 "A next-generation industrial safety framework is required that jointly models PPE compliance state, worker motion context, "
-                "hazard proximity dynamics, and multi-camera temporal evidence while supporting uncertainty-aware escalation and edge-stable real-time inference."
+                "hazard proximity dynamics, and multi-camera temporal evidence while supporting calibrated escalation and edge-stable real-time inference."
             ),
         }
     if profile == "cyber":
@@ -508,7 +508,7 @@ def _publication_gap_narrative(profile: str, topic: str, anchor_titles: Sequence
             ),
             "framework": (
                 "A next-generation SOC intelligence framework is required that jointly models EDR behavior, network-flow dependencies, "
-                "MITRE-aligned attack progression, and analyst triage state while supporting uncertainty-aware alert prioritization "
+                "MITRE-aligned attack progression, and analyst triage state while supporting calibrated alert prioritization "
                 "and low-latency enterprise deployment."
             ),
         }
@@ -543,7 +543,7 @@ def _publication_gap_narrative(profile: str, topic: str, anchor_titles: Sequence
             ),
             "framework": (
                 "A next-generation clinical imaging framework is required that jointly models acquisition variability, spatial lesion context, "
-                "uncertainty-aware reporting, and multi-site validation while preserving deployment-safe clinical workflow integration."
+                "calibrated reporting, and multi-site validation while preserving deployment-safe clinical workflow integration."
             ),
         }
     return {
@@ -573,11 +573,11 @@ def _publication_gap_narrative(profile: str, topic: str, anchor_titles: Sequence
         ),
         "literature": (
             f"Literature ({anchors}) improves isolated task performance, but does not resolve combined deployment robustness, "
-            "scalability under stress, and uncertainty-aware operational decision quality."
+            "scalability under stress, and calibrated operational decision quality."
         ),
         "framework": (
             f"A next-generation {topic} framework is required that jointly models operational physics, "
-            "infrastructure topology, uncertainty-aware decision policies, and scalable field adaptation under production constraints."
+            "infrastructure topology, calibrated decision policies, and scalable field adaptation under production constraints."
         ),
     }
 
@@ -654,7 +654,7 @@ def _synthesize_human_gap_prose(profile: str, topic: str, sections: Dict[str, st
                     if part
                 ),
                 "The open design space is an aviation intelligence architecture that treats ADS-B trajectory behavior, airspace topology, runway occupancy, weather-aware routing, and multi-aircraft coordination as one coupled inference problem. "
-                "Such a system would need uncertainty-aware decision support that remains stable in real time as operating conditions evolve, rather than post-hoc correction after congestion has already propagated.",
+                "Such a system needs calibrated delay and queue-risk estimates that remain stable under live traffic load, rather than post-hoc correction after congestion has propagated.",
             ]
         )
     if profile == "industrial":
@@ -686,7 +686,7 @@ def _synthesize_human_gap_prose(profile: str, topic: str, sections: Dict[str, st
                     ]
                     if part
                 ),
-                "A defensible next architecture would treat PPE compliance state, worker motion context, hazard proximity, and temporal evidence fusion as co-dependent signals within an uncertainty-aware escalation policy. "
+                "A defensible next architecture would treat PPE compliance state, worker motion context, hazard proximity, and temporal evidence fusion as co-dependent signals within a calibrated escalation policy. "
                 "The design goal is not another detector, but a floor-coordinated safety loop that remains dependable under edge constraints and realistic factory coordination demands.",
             ]
         )
@@ -718,7 +718,7 @@ def _synthesize_human_gap_prose(profile: str, topic: str, sections: Dict[str, st
                     ]
                     if part
                 ),
-                "Closing the gap likely requires a SOC intelligence stack that unifies EDR behavior, network-flow dependencies, MITRE-aligned progression modeling, and triage state into one uncertainty-aware prioritization loop. "
+                "Closing the gap likely requires a SOC intelligence stack that unifies EDR behavior, network-flow dependencies, MITRE-aligned progression modeling, and triage state into one calibrated prioritization loop. "
                 "The emphasis should be on scalable, auditable stability as telemetry schemas and attack campaigns evolve—not on incremental alert volume.",
             ]
         )
@@ -1104,7 +1104,7 @@ def _problem_native_methodology_steps(
     )
     methodology_family = _context_snippet(
         profile.get("methodology_family"),
-        domain.get("secondary_domain"),
+        domain.get("subdomain"),
         fallback="domain-native reasoning architecture",
     )
 
@@ -1115,7 +1115,7 @@ def _problem_native_methodology_steps(
         topic,
         fallback="Mission Evidence",
     )
-    methodology_focus = _focus_phrase(methodology_family, domain.get("secondary_domain"), fallback="Domain Reasoning")
+    methodology_focus = _focus_phrase(methodology_family, domain.get("subdomain"), fallback="Domain Reasoning")
     benchmark_focus = _focus_phrase(
         benchmark_family,
         fallback="Benchmark",
@@ -1151,7 +1151,7 @@ def _problem_native_methodology_steps(
         problem_statement,
     )
 
-    graph_focus = _focus_phrase(domain.get("secondary_domain"), benchmark_family, fallback="Graph")
+    graph_focus = _focus_phrase(domain.get("subdomain"), benchmark_family, fallback="Graph")
     temporal_focus = _focus_phrase(problem_statement, fallback="Temporal")
     fusion_focus = "Multimodal" if signals["multimodal"] else "Spatial"
 
@@ -1607,11 +1607,54 @@ def build_literature_graph_contract(result: Dict[str, Any]) -> Dict[str, Any]:
         target = sorted_refs[idx + 1]
         if source.get("cluster") != target.get("cluster"):
             edges.append({"source": source["id"], "target": target["id"], "type": "cross-cluster-citation"})
+    cluster_nodes = [node for node in nodes if node.get("type") == "cluster"]
+    for idx in range(len(cluster_nodes) - 1):
+        edges.append(
+            {
+                "source": cluster_nodes[idx]["id"],
+                "target": cluster_nodes[idx + 1]["id"],
+                "type": "methodology-evolution",
+            }
+        )
+    year_groups: Dict[int, List[str]] = {}
+    for node in sorted_refs:
+        year = _safe_int(node.get("year"))
+        if year > 0:
+            year_groups.setdefault(year, []).append(str(node["id"]))
+    years_sorted = sorted(year_groups.keys())
+    for idx in range(len(years_sorted) - 1):
+        prev_year, next_year = years_sorted[idx], years_sorted[idx + 1]
+        if next_year - prev_year <= 6:
+            edges.append(
+                {
+                    "source": year_groups[prev_year][0],
+                    "target": year_groups[next_year][0],
+                    "type": "temporal-lineage",
+                    "label": f"{prev_year}→{next_year}",
+                }
+            )
+    influence = sorted_refs[: min(8, len(sorted_refs))]
+    for idx in range(len(influence) - 1):
+        edges.append(
+            {
+                "source": influence[idx]["id"],
+                "target": influence[idx + 1]["id"],
+                "type": "citation-influence",
+                "weight": round(_safe_float(influence[idx].get("citations")) / max(1.0, _safe_float(influence[idx + 1].get("citations"), 1.0)), 3),
+            }
+        )
     return {
         "nodes": nodes,
         "edges": edges,
         "cluster_count": len(clusters),
         "paper_count": len(refs),
+        "layout_hints": {
+            "scale_mode": "dynamic_corpus",
+            "avoid_overlap": True,
+            "show_methodology_evolution": True,
+            "show_temporal_lineage": True,
+            "show_citation_influence": True,
+        },
     }
 
 
@@ -1820,7 +1863,6 @@ def build_overview_contract(result: Dict[str, Any]) -> Dict[str, Any]:
         "problem_statement": _clean(((result.get("problem_statement_lock") or {}).get("statement") or result.get("mission")), limit=420),
         "domain_classification": {
             "primary_domain": str(domain.get("primary_domain") or domain.get("scientific_domain") or ""),
-            "secondary_domain": str(domain.get("secondary_domain") or domain.get("scientific_domain") or ""),
             "subdomain": str(domain.get("subdomain") or domain.get("subdomain_profile") or ""),
             "application_domain": str(domain.get("application_domain") or result.get("topic") or ""),
         },

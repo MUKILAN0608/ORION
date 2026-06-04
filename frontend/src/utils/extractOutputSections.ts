@@ -9,13 +9,90 @@ export type EnterpriseOutputSection = {
   body: string;
 };
 
+/** Universal governance — analytics / outputs tab (sections 8–14). */
 const OUTPUTS_ANALYTICS_IDS = new Set([
-  "stress",
-  "deployment",
-  "risk",
-  "repro",
-  "verdict",
+  "benchmark_governance",
+  "deployment_realism",
+  "risk_assessment",
+  "scientific_contribution",
+  "future_scope",
+  "final_summary",
+  "reviewer_verdict",
 ]);
+
+type EnterpriseReportContract = Record<string, string>;
+
+function enterpriseContract(result: OrionResult): EnterpriseReportContract | null {
+  const raw = (result as { enterprise_report_contract?: EnterpriseReportContract }).enterprise_report_contract;
+  if (!raw || typeof raw !== "object") return null;
+  return raw;
+}
+
+function domainAnalysisBlock(result: OrionResult, topic: string): string {
+  const contract = enterpriseContract(result);
+  if (contract?.domain_analysis?.trim()) return contract.domain_analysis;
+  const physics = (result as { domain_physics_contract?: Record<string, unknown> }).domain_physics_contract;
+  const lines: string[] = [missionIdentity(result, topic)];
+  if (physics && typeof physics === "object") {
+    for (const key of Object.keys(physics)) {
+      if (!key.startsWith("core_")) continue;
+      const val = physics[key];
+      if (Array.isArray(val) && val.length) {
+        lines.push(`**${key.replace(/_/g, " ")}:** ${val.slice(0, 4).join("; ")}`);
+      }
+    }
+  }
+  return lines.join("\n\n");
+}
+
+function existingResearchLandscapeBlock(result: OrionResult): string {
+  const contract = enterpriseContract(result);
+  if (contract?.existing_research_landscape?.trim()) return contract.existing_research_landscape;
+  const landscape = (result as { literature_landscape?: Record<string, unknown> }).literature_landscape;
+  if (!landscape || typeof landscape !== "object") return "";
+  const lines: string[] = [];
+  for (const [key, label] of [
+    ["scientific_trends", "Scientific trends"],
+    ["dominant_methodologies", "Dominant methodologies"],
+    ["benchmark_evolution", "Benchmark evolution"],
+    ["deployment_ecosystems", "Deployment ecosystems"],
+    ["operational_bottlenecks", "Operational bottlenecks"],
+  ] as const) {
+    const vals = landscape[key];
+    if (Array.isArray(vals) && vals.length) {
+      lines.push(`${label}:\n${vals.slice(0, 6).map((v) => `• ${String(v)}`).join("\n")}`);
+    }
+  }
+  const consensus = str(landscape.literature_consensus, 2000);
+  if (consensus) lines.push(`Literature consensus: ${consensus}`);
+  return lines.join("\n\n");
+}
+
+function literatureIntelligenceBlock(result: OrionResult, topic: string): string {
+  const contract = enterpriseContract(result);
+  if (contract?.literature_intelligence?.trim()) return contract.literature_intelligence;
+  return buildLiteratureFindingsBlock(result, topic);
+}
+
+function proposedMethodologyBlock(result: OrionResult): string {
+  const contract = enterpriseContract(result);
+  if (contract?.proposed_methodology?.trim()) return contract.proposed_methodology;
+  return [str(result.plan, 8000), str(result.hypotheses, 5000)].filter(Boolean).join("\n\n");
+}
+
+function futureScopeBlock(result: OrionResult): string {
+  const contract = enterpriseContract(result);
+  if (contract?.future_scope?.trim()) return contract.future_scope;
+  const refl = str(result.reflection, 2500);
+  if (refl && !/stress|robust|ablation/i.test(refl)) return refl;
+  return "";
+}
+
+function finalSummaryBlock(result: OrionResult): string {
+  const contract = enterpriseContract(result);
+  if (contract?.final_summary?.trim()) return contract.final_summary;
+  return evalScoresBlock(result);
+}
 
 function str(v: unknown, max = 12000): string {
   if (v == null) return "";
@@ -37,7 +114,6 @@ function missionIdentity(result: OrionResult, topic: string): string {
   const domain = result.domain_intelligence;
   if (domain?.primary_domain) {
     lines.push(`**Primary domain:** ${domain.primary_domain}`);
-    if (domain.secondary_domain) lines.push(`**Secondary domain:** ${domain.secondary_domain}`);
     if (domain.subdomain) lines.push(`**Subdomain:** ${domain.subdomain}`);
     if (domain.application_domain) lines.push(`**Application domain:** ${domain.application_domain}`);
   }
@@ -124,74 +200,128 @@ function reproducibility(result: OrionResult): string {
   return "";
 }
 
+function reviewerVerdictBlock(result: OrionResult): string {
+  const contract = enterpriseContract(result);
+  if (contract?.reviewer_verdict?.trim()) return contract.reviewer_verdict;
+  const readiness = str(result.publication_readiness, 1500);
+  const scoreDump =
+    readiness && /novelty_score|feasibility_score|overall_score|score_breakdown/i.test(readiness);
+  return scoreDump ? "" : readiness;
+}
+
 function governanceSectionDefs(result: OrionResult): EnterpriseOutputSection[] {
+  const contract = enterpriseContract(result);
+  if (contract) {
+    const mapped: EnterpriseOutputSection[] = [
+      { id: "benchmark_governance", title: "8. Benchmark Governance", body: contract.benchmark_governance || benchmarkGovernance(result) },
+      { id: "deployment_realism", title: "9. Deployment Realism", body: contract.deployment_realism || deploymentRealism(result) },
+      { id: "risk_assessment", title: "10. Risk Assessment", body: contract.risk_assessment || riskGovernance(result) },
+      { id: "scientific_contribution", title: "11. Scientific Contribution", body: contract.scientific_contribution || buildNoveltyBlock(result) },
+      { id: "future_scope", title: "12. Future Scope", body: contract.future_scope || futureScopeBlock(result) },
+      { id: "final_summary", title: "13. Final Summary", body: contract.final_summary || finalSummaryBlock(result) },
+      { id: "reviewer_verdict", title: "14. Reviewer Verdict", body: contract.reviewer_verdict || reviewerVerdictBlock(result) },
+    ];
+    return mapped;
+  }
   return [
-    { id: "stress", title: "7. Stress Testing", body: stressBlock(result) },
-    { id: "deployment", title: "8. Deployment Realism", body: deploymentRealism(result) },
-    { id: "risk", title: "9. Risk Governance", body: riskGovernance(result) },
-    { id: "repro", title: "10. Reproducibility", body: reproducibility(result) },
-    {
-      id: "verdict",
-      title: "11. Scientific Verdict",
-      body: (() => {
-        const verdict = evalScoresBlock(result);
-        const readiness = str(result.publication_readiness, 1500);
-        const scoreDump =
-          readiness && /novelty_score|feasibility_score|overall_score|score_breakdown/i.test(readiness);
-        return [verdict, scoreDump ? "" : readiness].filter(Boolean).join("\n\n");
-      })(),
-    },
+    { id: "benchmark_governance", title: "8. Benchmark Governance", body: benchmarkGovernance(result) },
+    { id: "deployment_realism", title: "9. Deployment Realism", body: deploymentRealism(result) },
+    { id: "risk_assessment", title: "10. Risk Assessment", body: riskGovernance(result) },
+    { id: "scientific_contribution", title: "11. Scientific Contribution", body: buildNoveltyBlock(result) },
+    { id: "future_scope", title: "12. Future Scope", body: futureScopeBlock(result) },
+    { id: "final_summary", title: "13. Final Summary", body: finalSummaryBlock(result) },
+    { id: "reviewer_verdict", title: "14. Reviewer Verdict", body: reviewerVerdictBlock(result) },
   ];
 }
 
-/** Full publication report sections for PDF export. */
+/** Full enterprise report — Universal Scientific Governance (14 sections). */
 export function buildFullReportOutputSections(
   result: OrionResult,
   topic: string
 ): EnterpriseOutputSection[] {
+  const contract = enterpriseContract(result);
   const defs: EnterpriseOutputSection[] = [
-    { id: "identity", title: "1. Research Identity", body: missionIdentity(result, topic) },
-    { id: "problem", title: "2. Problem Definition", body: problemDefinition(result) },
-    { id: "gap", title: "3. Research Gap", body: str(result.gap_dossier || result.gap, 10000) },
     {
-      id: "contribution",
-      title: "4. Scientific Contribution & Novelty",
-      body: buildNoveltyBlock(result),
+      id: "executive_summary",
+      title: "1. Executive Summary",
+      body: contract?.executive_summary || str(result.executive_summary || result.structured_synthesis, 4000),
     },
     {
-      id: "literature",
-      title: "5. Literature Review & Key Findings",
-      body: buildLiteratureFindingsBlock(result, topic),
+      id: "problem_definition",
+      title: "2. Problem Definition",
+      body: contract?.problem_definition || problemDefinition(result),
     },
     {
-      id: "architecture",
-      title: "6. Methodology & Technical Architecture",
-      body: [str(result.plan, 8000), str(result.hypotheses, 5000)].filter(Boolean).join("\n\n"),
-    },
-    { id: "benchmark", title: "7. Benchmark Governance", body: benchmarkGovernance(result) },
-    { id: "stress", title: "8. Stress Testing", body: stressBlock(result) },
-    { id: "deployment", title: "9. Deployment Realism", body: deploymentRealism(result) },
-    { id: "risk", title: "10. Risk Governance", body: riskGovernance(result) },
-    { id: "repro", title: "11. Reproducibility", body: reproducibility(result) },
-    {
-      id: "verdict",
-      title: "12. Scientific Verdict",
-      body: (() => {
-        const verdict = evalScoresBlock(result);
-        const readiness = str(result.publication_readiness, 1500);
-        const scoreDump =
-          readiness && /novelty_score|feasibility_score|overall_score|score_breakdown/i.test(readiness);
-        return [verdict, scoreDump ? "" : readiness].filter(Boolean).join("\n\n");
-      })(),
+      id: "domain_analysis",
+      title: "3. Domain Analysis",
+      body: domainAnalysisBlock(result, topic),
     },
     {
-      id: "references",
-      title: "13. References",
-      body: buildReferencesBlock(result),
+      id: "existing_research_landscape",
+      title: "4. Existing Research Landscape",
+      body: contract?.existing_research_landscape || existingResearchLandscapeBlock(result),
+    },
+    {
+      id: "literature_intelligence",
+      title: "5. Literature Intelligence",
+      body: literatureIntelligenceBlock(result, topic),
+    },
+    {
+      id: "research_gap",
+      title: "6. Research Gap",
+      body: contract?.research_gap || str(result.gap_dossier || result.gap, 10000),
+    },
+    {
+      id: "proposed_methodology",
+      title: "7. Proposed Methodology",
+      body: proposedMethodologyBlock(result),
+    },
+    {
+      id: "benchmark_governance",
+      title: "8. Benchmark Governance",
+      body: contract?.benchmark_governance || benchmarkGovernance(result),
+    },
+    {
+      id: "deployment_realism",
+      title: "9. Deployment Realism",
+      body: contract?.deployment_realism || deploymentRealism(result),
+    },
+    {
+      id: "risk_assessment",
+      title: "10. Risk Assessment",
+      body: contract?.risk_assessment || riskGovernance(result),
+    },
+    {
+      id: "scientific_contribution",
+      title: "11. Scientific Contribution",
+      body: contract?.scientific_contribution || buildNoveltyBlock(result),
+    },
+    {
+      id: "future_scope",
+      title: "12. Future Scope",
+      body: contract?.future_scope || futureScopeBlock(result),
+    },
+    {
+      id: "final_summary",
+      title: "13. Final Summary",
+      body: contract?.final_summary || finalSummaryBlock(result),
+    },
+    {
+      id: "reviewer_verdict",
+      title: "14. Reviewer Verdict",
+      body: contract?.reviewer_verdict || reviewerVerdictBlock(result) || evalScoresBlock(result),
     },
   ];
 
-  return defs.filter((s) => s.body.trim().length > 0);
+  const seen = new Set<string>();
+  return defs.filter((s) => {
+    const body = s.body.trim();
+    if (!body) return false;
+    const key = body.slice(0, 200);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /** Outputs tab: sections 7–11 only. */
@@ -200,7 +330,7 @@ export function buildEnterpriseOutputSections(result: OrionResult): EnterpriseOu
   if (sections.length > 0) return sections;
 
   const synth = str(result.structured_synthesis || result.executive_summary, 4000);
-  if (synth) return [{ id: "verdict", title: "11. Scientific Verdict", body: synth }];
+  if (synth) return [{ id: "reviewer_verdict", title: "14. Reviewer Verdict", body: synth }];
   return [];
 }
 
