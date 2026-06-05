@@ -6,6 +6,12 @@ cd "$ROOT"
 
 export PYTHONPATH="${ROOT}${PYTHONPATH:+:$PYTHONPATH}"
 
+if [[ -x "$ROOT/.venv/bin/python3" ]]; then
+  PYTHON="$ROOT/.venv/bin/python3"
+else
+  PYTHON="$(command -v python3)"
+fi
+
 if [[ -f "$ROOT/.env" ]]; then
   set -a
   # shellcheck source=/dev/null
@@ -21,16 +27,16 @@ if [[ "${ORION_LOCAL_DEV_FAST:-}" == "1" ]]; then
 else
   echo "Full stack: ORION_DISTRIBUTED_ENABLED=${ORION_DISTRIBUTED_ENABLED:-false} ORION_KAFKA_ENABLED=${ORION_KAFKA_ENABLED:-false}"
   if [[ "${ORION_KAFKA_ENABLED:-false}" == "true" ]]; then
-    if [[ -x "$ROOT/scripts/start_kafka.sh" ]]; then
-      if ! bash "$ROOT/scripts/start_kafka.sh"; then
+    if [[ -x "$ROOT/scripts/kafka/start_kafka.sh" ]]; then
+      if ! bash "$ROOT/scripts/kafka/start_kafka.sh"; then
         echo "ERROR: Kafka stack not ready."
-        echo "  Fix: sudo systemctl start docker && bash scripts/start_kafka.sh"
+        echo "  Fix: sudo systemctl start docker && bash scripts/kafka/start_kafka.sh"
         echo "  Or:  bash scripts/install-docker-compose-plugin.sh"
         if [[ "${ORION_REQUIRE_KAFKA:-true}" == "true" ]]; then
           exit 1
         fi
       else
-        if python3 "$ROOT/scripts/init_kafka_topics.py" 2>/dev/null; then
+        if "$PYTHON" "$ROOT/scripts/kafka/init_kafka_topics.py" 2>/dev/null; then
           echo "Kafka topics initialized."
         else
           echo "WARN: init_kafka_topics.py failed (topics may auto-create)."
@@ -48,9 +54,9 @@ if [[ -s "$NVM_DIR/nvm.sh" ]]; then
   nvm use 20 2>/dev/null || nvm use default 2>/dev/null || true
 fi
 
-if ! python3 -c "import fastapi" 2>/dev/null; then
+if ! "$PYTHON" -c "import fastapi" 2>/dev/null; then
   echo "Installing API deps (fastapi, uvicorn)..."
-  pip install -q 'fastapi>=0.115.0' 'uvicorn[standard]>=0.32.0' 'pydantic>=2.0.0'
+  "$PYTHON" -m pip install -q 'fastapi>=0.115.0' 'uvicorn[standard]>=0.32.0' 'pydantic>=2.0.0'
 fi
 
 API_PORT="${ORION_API_PORT:-8000}"
@@ -78,7 +84,7 @@ fi
 UI_MODE="${ORION_UI_MODE:-dev}"
 if [[ -d frontend/dist && "$UI_MODE" == "production" ]]; then
   echo "Production mode: API + built UI on port ${API_PORT}"
-  ORION_API_PORT="$API_PORT" python3 -m api.main
+  ORION_API_PORT="$API_PORT" "$PYTHON" -m api.main
   exit 0
 fi
 
@@ -87,7 +93,7 @@ if ! command -v npm >/dev/null 2>&1; then
   echo "  cd frontend && npm install && npm run build"
   echo "Or run dev UI: cd frontend && npm install && npm run dev"
   echo "Starting API only on port ${API_PORT}..."
-  ORION_API_PORT="$API_PORT" python3 -m api.main
+  ORION_API_PORT="$API_PORT" "$PYTHON" -m api.main
   exit 0
 fi
 
@@ -111,7 +117,7 @@ _wait_for_api() {
 }
 
 trap 'kill 0' EXIT INT TERM
-ORION_API_PORT="$API_PORT" python3 -m api.main &
+ORION_API_PORT="$API_PORT" "$PYTHON" -m api.main &
 if ! _wait_for_api; then
   echo "ERROR: API did not become ready on port ${API_PORT} (check logs above)."
   exit 1

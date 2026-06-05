@@ -2,7 +2,7 @@ from pathlib import Path
 import textwrap
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 BASE = ROOT / "agents" / "powerful"
 BASE.mkdir(parents=True, exist_ok=True)
 (BASE / "__init__.py").write_text("", encoding="utf-8")

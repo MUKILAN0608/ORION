@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import numpy as np
 
-OUT_DIR = Path(__file__).resolve().parents[1] / "docs" / "figures"
+OUT_DIR = Path(__file__).resolve().parents[2] / "docs" / "figures" / "paper"
 
 # ORION palette (aligned with docs/ORION_ARCHITECTURE.svg)
 BG = "#FFFFFF"

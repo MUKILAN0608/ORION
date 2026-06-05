@@ -17,7 +17,7 @@ For IEEE / Springer / ACM / Elsevier / Nature submissions, use the **vertical pi
 
 **[ORION_ARCHITECTURE_PORTRAIT.svg](./ORION_ARCHITECTURE_PORTRAIT.svg)** — 680×2980 px portrait with full per-layer detail (optional supplement).
 
-Regenerate both: `python3 scripts/build_architecture_svg.py`
+Regenerate both: `python3 scripts/tools/build_architecture_svg.py`
 
 ---
 

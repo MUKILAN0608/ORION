@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fix docker-compose 1.29 KeyError: 'ContainerConfig' (ghost *orion-frontend* containers)
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
 unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH

@@ -365,7 +365,7 @@ def build_global_groups() -> Dict[str, Tuple[str, ...]]:
 
 
 def _load_extended_from_json() -> Dict[str, Tuple[str, ...]]:
-    path = Path(__file__).resolve().parents[1] / "config" / "specific_domain_names.json"
+    path = Path(__file__).resolve().parents[2] / "config" / "specific_domain_names.json"
     if not path.exists():
         return {}
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -431,7 +431,7 @@ def main() -> None:
         if k not in groups:
             groups[k] = v
     expansion_added = _merge_expansion_catalog(groups)
-    out = Path(__file__).resolve().parents[1] / "config" / "orion_x_global_domain_taxonomy.py"
+    out = Path(__file__).resolve().parents[2] / "config" / "orion_x_global_domain_taxonomy.py"
     write_module(out, groups)
     print(f"Wrote {len(groups)} global families to {out} (+{expansion_added} expansion)")
 

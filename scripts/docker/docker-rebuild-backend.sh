@@ -2,7 +2,7 @@
 # Rebuild and restart ORION backend (SaaS routes, API changes).
 # Fixes: docker-compose 1.29 + ~/.local urllib3 → "http+docker" URLSchemeUnknown
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
 unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH

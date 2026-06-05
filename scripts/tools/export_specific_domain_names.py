@@ -46,7 +46,7 @@ def main() -> None:
         "total_routing_surfaces": len(_EXACT_DOMAIN_LOOKUP),
         "families": families,
     }
-    out = Path(__file__).resolve().parents[1] / "config" / "specific_domain_names.json"
+    out = Path(__file__).resolve().parents[2] / "config" / "specific_domain_names.json"
     out.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote {out} ({payload['canonical_family_count']} families, {payload['total_routing_surfaces']} surfaces)")
 

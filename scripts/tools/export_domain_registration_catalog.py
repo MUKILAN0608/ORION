@@ -51,7 +51,7 @@ def main() -> None:
         "families": families,
         "surfaces": surfaces,
     }
-    out = Path(__file__).resolve().parents[1] / "config" / "domain_registration_catalog.json"
+    out = Path(__file__).resolve().parents[2] / "config" / "domain_registration_catalog.json"
     out.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(
         f"Wrote {out} ({summary['canonical_families']} families, "

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fix 404 on /assets/index-*.js — stale index.html vs rebuilt assets
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
 export DOCKER_HOST="${DOCKER_HOST:-unix:///var/run/docker.sock}"

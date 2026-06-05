@@ -17,7 +17,7 @@ if [ "${ORION_KAFKA_ENABLED:-false}" = "true" ]; then
       echo "Kafka not reachable — starting API anyway."
     fi
   done
-  python3 scripts/init_kafka_topics.py || true
+  python3 scripts/kafka/init_kafka_topics.py || true
 fi
 
 # Redis — required for HGFC quarantine + ADSM episodic memory in Docker

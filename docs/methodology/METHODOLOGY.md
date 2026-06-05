@@ -45,7 +45,7 @@ ORION is engineered to satisfy six hard goals:
 
 ## 2. Conceptual Architecture
 
-> **Publication figure (landscape SVG):** [ORION_ARCHITECTURE.svg](./ORION_ARCHITECTURE.svg). Full-detail portrait: [ORION_ARCHITECTURE_PORTRAIT.svg](./ORION_ARCHITECTURE_PORTRAIT.svg). **Mermaid diagrams:** [ORION_SYSTEM_DIAGRAM.md](./ORION_SYSTEM_DIAGRAM.md).
+> **Publication figure (landscape SVG):** [ORION_ARCHITECTURE.svg](../architecture/ORION_ARCHITECTURE.svg). Full-detail portrait: [ORION_ARCHITECTURE_PORTRAIT.svg](../architecture/ORION_ARCHITECTURE_PORTRAIT.svg). **Mermaid diagrams:** [ORION_SYSTEM_DIAGRAM.md](../architecture/ORION_SYSTEM_DIAGRAM.md).
 
 ORION is organized as a **layered scientific stack** rather than a single monolithic model call.
 
