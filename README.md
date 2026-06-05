@@ -1,533 +1,548 @@
+<div align="center">
+
 # ORION
 
 **Ontology-native Research Intelligence Orchestration Network**
 
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
-[![React 19](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+*Validator-first autonomous scientific orchestration for evidence-grounded research intelligence*
 
-ORION is a validator-first autonomous scientific orchestration platform. It produces mission-aligned research intelligence across a world-scale domain taxonomy: multi-source literature synthesis, evidence-grounded gap analysis, problem-native methodology blueprints, benchmark-aligned evaluation design, and publication-oriented scientific reports.
+<br/>
 
-Unlike general-purpose LLM research assistants that optimize for semantic fluency and template completion, ORION enforces **operational-ecosystem fidelity** before retrieval, generation, or synthesis. The governing invariant is explicit: **validator authority overrides generation**. When ontology, contamination, or phase-ordering checks fail, the pipeline halts rather than emitting cross-domain content.
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
+[![LangGraph](https://img.shields.io/badge/LangGraph-Orchestration-1f6feb?style=flat-square)](https://langchain-ai.github.io/langgraph/)
+[![Kafka](https://img.shields.io/badge/Kafka-Events-231F20?style=flat-square&logo=apachekafka&logoColor=white)](https://kafka.apache.org/)
+[![Pinecone](https://img.shields.io/badge/Pinecone-Vectors-000000?style=flat-square)](https://www.pinecone.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 
----
+<br/>
 
-## Table of contents
+[Overview](#overview) ·
+[Capabilities](#capabilities) ·
+[Architecture](#architecture) ·
+[Pipeline](#research-pipeline) ·
+[Quick Start](#quick-start) ·
+[API](#api-reference) ·
+[Docs](#documentation)
 
-- [Overview](#overview)
-- [Design principles](#design-principles)
-- [System architecture](#system-architecture)
-- [Research pipeline](#research-pipeline)
-- [Memory model](#memory-model)
-- [Technology stack](#technology-stack)
-- [Prerequisites](#prerequisites)
-- [Installation](#installation)
-- [Configuration](#configuration)
-- [Running the application](#running-the-application)
-- [API reference](#api-reference)
-- [Pipeline outputs](#pipeline-outputs)
-- [Project structure](#project-structure)
-- [Documentation](#documentation)
-- [Testing](#testing)
-- [Deployment](#deployment)
-- [Troubleshooting](#troubleshooting)
-- [Contributing](#contributing)
-- [License](#license)
+</div>
 
 ---
 
 ## Overview
 
-ORION addresses a class of failures common in automated research planning that are invisible to casual readers but critical to expert reviewers:
+**ORION** is a production-grade research orchestration platform that transforms a scientific topic and mission constraints into auditable, publication-oriented outputs: ranked literature, gap dossiers, problem-native methodology blueprints, benchmark protocols, and governed scientific reports.
 
-| Failure mode | ORION response |
-|--------------|----------------|
-| Ontology collapse (wrong domain inheritance) | Immutable mission ontology lock and scientific domain registry |
-| Literature contamination (AI-stack similarity only) | Ontology-native ranking; operational alignment weighted above embedding overlap |
-| Shallow literature summaries | Structured per-paper intelligence extraction (15+ fields per reference) |
-| Benchmark cross-contamination | Mission-native benchmark firewall and lineage cards |
-| Unsupported novelty inflation | HGFC collision detection and evidence-linked gap dossiers |
-| Non-reproducible orchestration | 18-phase execution ledger and publication-safe execution lineage |
+Where general-purpose LLM assistants optimize for **fluent prose**, ORION optimizes for **operational-ecosystem fidelity** — ensuring that retrieval, methodology, benchmarks, and synthesis belong to the same real-world scientific domain as the stated mission.
 
-The platform combines:
+> **Governing invariant:** *Validator authority overrides generation.*  
+> When ontology locks, contamination firewalls, or phase-ordering checks fail, synthesis **halts** rather than emitting cross-domain content.
 
-- A **12-stage vNext operational pipeline** (user-visible orchestration)
-- An **18-phase scientific execution contract** (validator-visible, non-bypassable before literature retrieval)
-- **QIPSR** (quantum-inspired probabilistic semantic reasoning) for uncertainty-aware semantic analysis
-- **HGFC** (hybrid graph-centric federated semantic cognition) for graph-native retrieval and novelty governance
-- A **tiered research memory model** (L0–L4) with validated long-term storage and episodic workflow memory
-- Optional **distributed orchestration** via Apache Kafka, MCP JSON-RPC tools, and hierarchical swarm agents
+### The problem ORION solves
+
+Automated research systems routinely fail in ways invisible to casual readers but fatal to expert reviewers:
+
+| Failure mode | Consequence | ORION mitigation |
+|:-------------|:------------|:-----------------|
+| Ontology collapse | Maritime topics inherit NLP benchmarks or drone-vision metrics | Immutable mission ontology lock + 2000-family domain registry |
+| Literature contamination | Papers match on transformer/RL vocabulary, not operational ecosystem | Ontology-native ranking; semantic similarity explicitly **last** |
+| Shallow summaries | Title aggregation without architecture or deployment insight | 15+ structured fields per paper (deep literature intelligence) |
+| Benchmark leakage | BLEU/BM25/WeatherBench appear in non-native missions | Mission-native benchmark firewall + lineage cards |
+| Novelty inflation | Unsupported originality claims | HGFC collision detection + evidence-linked gap dossiers |
+| Opaque orchestration | Skipped or reordered pipeline steps | 18-phase ledger + publication-safe execution lineage |
+
+### What a completed run delivers
+
+| Output | Description |
+|--------|-------------|
+| Scientific report | Publication-oriented markdown with validator-first governance |
+| Gap dossier | Evidence-grounded research gap linked to ranked references |
+| Methodology blueprint | Problem-native steps, evaluation checks, deployment touchpoints |
+| Ranked references | Multi-provider literature with ontology-native scores |
+| Benchmark protocol | Mission-aligned metrics and datasets (firewall-approved) |
+| Phase ledger | Auditable record of all 18 execution phases |
+| Execution lineage | Stage timing and publication-safe pipeline summary |
 
 ---
 
-## Design principles
+## Capabilities
 
-1. **Operational ecosystem over AI-stack similarity** — Routing asks whether a mission belongs to the same real-world scientific ecosystem, not whether it shares transformer or RL vocabulary.
-2. **Semantic similarity is explicitly last** — Literature ranking places operational and ontology alignment above bare embedding overlap.
-3. **Problem-native methodology** — Methodology is derived from locked problem statements, scientific gaps, and domain execution profiles—not from a universal ML lifecycle template.
-4. **Evidence before claim** — Gap dossiers, novelty assessments, and benchmark recommendations are grounded in ranked references and structured extractions.
-5. **Composable engines** — QIPSR, HGFC, distributed core, and expansion layer extend the pipeline without replacing validator-first governance.
-6. **Extend, do not replace** — Distributed events and MCP contracts wrap existing LangGraph and vNext logic; core scientific modules remain auditable.
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### Governance and domains
+
+- **18-phase immutable execution contract** — phases 0–11 must complete before literature retrieval
+- **World-scale domain taxonomy** — 2,000+ canonical scientific families
+- **Domain immutability core** — operational ecosystem lock after mission routing
+- **Contamination firewalls** — forbidden cross-domain terms stripped pre-synthesis
+- **Trust / execution gate** — fail-closed checklist before report emission
+- **Zero-contamination audits** — non-bypassable validator authority
+
+### Literature intelligence
+
+- **Multi-provider orchestration** — arXiv, Semantic Scholar, OpenAlex, CORE, Springer, Serp, tier-3 aggregators
+- **Ontology-native filter** — pre- and post-rank against locked mission graph
+- **Deep per-paper extraction** — objective, architecture, benchmarks, deployment, failure modes, limitations
+- **Evidence ledger** — canonical structured store linking refs to gap and novelty artifacts
+- **Recency and authority scoring** — composite rank with operational alignment dominant
+
+</td>
+<td width="50%" valign="top">
+
+### Cognition and memory
+
+- **QIPSR** — quantum-inspired probabilistic semantic reasoning; methodology clustering; uncertainty-aware routing
+- **HGFC** — hybrid graph-vector retrieval; novelty fingerprints; tiered governance verdicts
+- **L0–L4 memory** — Pinecone (validated), Redis/FAISS (episodic), NetworkX/Neo4j (graph), quarantine, swarm TTL
+- **ADSM** — advanced distributed semantic memory with replay snapshots
+- **Session analysis** — LangGraph-integrated semantic transition events
+
+### Orchestration and interface
+
+- **12-stage vNext pipeline** — mission routing through memory store
+- **40+ domain specialist agents** — routed by scientific family registry
+- **Kafka event bus** — replayable workflow, semantic, and swarm events
+- **MCP JSON-RPC server** — standardized scientific tool invocation
+- **Orion X workspace** — literature galaxy, methodology pipeline, analytics, PDF export
+- **Async jobs + WebSocket streams** — live orchestration telemetry
+
+</td>
+</tr>
+</table>
 
 ---
 
-## System architecture
+## Architecture
+
+### Layered scientific stack
 
 ```mermaid
 flowchart TB
-    subgraph input [Input]
-        T[Research topic and constraints]
+    subgraph client [Client Layer]
+        UI[Orion X React Workspace]
     end
 
-    subgraph governance [Governance Layer]
-        OL[Mission ontology lock]
-        DI[Domain immutability]
-        PL[18-phase execution ledger]
+    subgraph api [API Layer — FastAPI :8000]
+        R1[vNext routes]
+        R2[Memory / Cognition]
+        R3[Distributed / MCP / Swarm]
     end
 
-    subgraph evidence [Evidence Layer]
-        LO[Literature orchestrator]
-        ONF[Ontology-native filter]
-        EL[Evidence ledger]
-        QIPSR[QIPSR semantic analysis]
+    subgraph core [Scientific Core]
+        VN[orion_vnext_system — 12 stages]
+        GOV[ORION X Governance — 18 phases]
+        AGT[Research Agents]
+        LIT[Literature Orchestrator]
     end
 
-    subgraph cognition [Cognition Layer]
-        HGFC[HGFC hybrid retrieval and novelty governance]
-        SI[Scientific intelligence agents]
-        GAP[Gap and novelty intelligence]
+    subgraph intel [Intelligence Engines]
+        QIPSR[QIPSR Semantic Engine]
+        HGFC[HGFC Graph Cognition]
+        MEM[Unified Memory L0–L4]
     end
 
-    subgraph synthesis [Synthesis Layer]
-        PLAN[Mission-native methodology blueprint]
-        EVAL[Evaluation and reflection]
-        REP[Scientific report generation]
+    subgraph infra [Infrastructure]
+        PC[Pinecone]
+        RD[Redis]
+        KF[Kafka]
+        GM[Gemini LLM]
     end
 
-    subgraph audit [Audit Layer]
-        SEC[Scientific execution core audit]
-        TG[Trust and execution gate]
-    end
-
-    subgraph client [Client and API]
-        UI[React Orion X workspace]
-        API[FastAPI application]
-    end
-
-    T --> OL --> DI --> PL
-    UI --> API --> PL
-    PL --> LO --> ONF --> EL
-    EL --> QIPSR --> HGFC --> SI --> GAP
-    GAP --> PLAN --> EVAL --> REP
-    REP --> SEC --> TG
-    TG --> UI
+    UI --> api --> VN
+    VN --> GOV & AGT & LIT
+    VN --> QIPSR & HGFC & MEM
+    MEM --> PC & RD
+    VN -.-> KF
+    VN --> GM
 ```
 
-### Subsystem responsibilities
+### End-to-end request flow
 
-| Subsystem | Package | Responsibility |
-|-----------|---------|----------------|
-| API server | `api/` | HTTP routes, job store, payload sanitization, static UI in production |
-| vNext pipeline | `orion_vnext_system.py` | 12-stage orchestration, agent coordination, report emission |
-| Research agents | `agents/` | Goal, gap, literature, planner, evaluation, reflection, 40+ domain specialists |
-| Literature | `integrations/literature/` | Multi-provider retrieval, caching, deep intelligence, ranking |
-| QIPSR | `semantic_engine/` | Probabilistic semantic encoding, methodology clustering, session analysis |
-| HGFC | `orion_semantic_cognition/` | Graph topology, hybrid retrieval, novelty tiers, temporal evolution |
-| ADSM | `orion_semantic_memory/` | Distributed semantic memory, episodic index, replay |
-| Unified memory | `orion_memory/` | Professional L0–L4 facade for retrieve/store/health |
-| Governance | `config/orion_x_*` | Domain registry, firewalls, execution core, report quality |
-| Distributed core | `orion_distributed_core/` | Kafka event bus, MCP server, swarm, WebSocket streams |
-| Expansion | `orion_expansion/` | Optional RL orchestration, multimodal indexing, OTEL, analytics |
-| Frontend | `frontend/` | Orion X research workspace, exports, literature visualizations |
+```mermaid
+sequenceDiagram
+    participant U as Researcher
+    participant UI as Orion X UI
+    participant API as FastAPI
+    participant VN as vNext Pipeline
+    participant Gov as Governance
+    participant Lit as Literature APIs
+    participant Mem as Memory L0–L4
+    participant LLM as Gemini
 
-Architecture diagrams: [landscape SVG](docs/architecture/ORION_ARCHITECTURE.svg) · [portrait SVG](docs/architecture/ORION_ARCHITECTURE_PORTRAIT.svg) · [workflow PNG](docs/architecture/orion-full-workflow-diagram.png) · [methodology PNG](docs/methodology/orion-methodology-diagram.png)
+    U->>UI: Topic + constraints
+    UI->>API: POST /api/vnext/run
+    API->>VN: execute_vnext_run()
+    VN->>Gov: Phases 0–11 locks
+    VN->>Mem: Retrieve prior context
+    VN->>Lit: Multi-provider fetch
+    VN->>VN: Gap, methodology, agents
+    VN->>LLM: Governed report synthesis
+    VN->>Mem: Store validated cycle
+    VN-->>API: Report + refs + ledger
+    API-->>UI: Sanitized JSON payload
+```
+
+<p align="center">
+  <img src="docs/architecture/orion-full-workflow-diagram.png" alt="ORION full workflow — 12 stages and 18 phases" width="780" />
+  <br/>
+  <sub>Full workflow: 12-stage vNext pipeline embedded in 18-phase validator contract</sub>
+</p>
+
+### Subsystem map
+
+| Layer | Package | Role |
+|:------|:--------|:-----|
+| API server | `api/` | HTTP routes, async job store, payload sanitization, OpenAPI |
+| vNext pipeline | `orion_vnext_system.py` | Central 12-stage orchestrator |
+| Agents | `agents/` | Goal, gap, literature, planner, eval, reflection, domain experts |
+| Literature | `integrations/literature/` | Provider clients, ranking, cache, deep intelligence |
+| QIPSR | `semantic_engine/` | Probabilistic embeddings, methodology clusters |
+| HGFC | `orion_semantic_cognition/` | Graph retrieval, novelty governance, temporal evolution |
+| ADSM | `orion_semantic_memory/` | Episodic memory, replay, Kafka sync |
+| Unified memory | `orion_memory/` | Professional L0–L4 retrieve/store facade |
+| Governance | `config/orion_x_*` | Domain registry, firewalls, execution core |
+| Distributed | `orion_distributed_core/` | Kafka bus, MCP server, swarm, WebSockets |
+| Expansion | `orion_expansion/` | RL orchestration, multimodal, OTEL (optional) |
+| Frontend | `frontend/` | Orion X research workspace |
+
+**Diagram assets:** [Architecture SVG](docs/architecture/ORION_ARCHITECTURE.svg) · [Portrait SVG](docs/architecture/ORION_ARCHITECTURE_PORTRAIT.svg) · [Methodology PNG](docs/methodology/orion-methodology-diagram.png) · [Mermaid source](docs/architecture/ORION_SYSTEM_DIAGRAM.md)
 
 ---
 
 ## Research pipeline
 
+ORION executes a **12-stage operational pipeline** embedded inside an **18-phase immutable execution contract**. Stages are logged via `orion_stage_logging.py`; phases are recorded in an auditable **phase ledger**.
+
 ### Twelve-stage vNext pipeline
 
-Each stage is logged via `orion_stage_logging.py` and mirrored in execution lineage (`orion_execution_lineage.py`).
+| # | Stage key | Title | Primary function |
+|:-:|:----------|:------|:-----------------|
+| 1 | `mission_and_routing` | Mission & ontology routing | Ontology lock, domain registry, immutable execution graph |
+| 2 | `memory_web_quantum` | Memory, literature & QIPSR | Retrieve, multi-provider fetch, corpus stabilize, semantic session |
+| 3 | `core_semantic_graph_agents` | Semantic / graph intelligence | Citation trends, web signals, specialist agents |
+| 4 | `goal_and_literature` | Goal & literature synthesis | Research objectives, literature digest |
+| 5 | `gap_and_novelty` | Gap analysis & novelty | Gap dossier, novelty assessment, HGFC governance |
+| 6 | `domain_experts` | Domain expert briefs | Routed specialists (`agents/powerful/*`) |
+| 7 | `fusion_and_hypotheses` | Fusion & hypotheses | Interdisciplinary fusion, testable hypotheses |
+| 8 | `plan_evaluate_reflect` | Plan, evaluate & reflect | Methodology blueprint, metrics, reflection |
+| 9 | `integrity_and_hallucination` | Integrity checks | Hallucination prevention, scientific council |
+| 10 | `report_and_governor` | Report & governor | Final report, benchmark governor, validator audit |
+| 11 | `publication_agents` | Publication readiness | Impact estimation (optional, power mode) |
+| 12 | `memory_store` | Memory store & finalize | Persist cycle to L0/L1; attach profiling |
 
-| Stage | Key | Purpose |
-|-------|-----|---------|
-| 1 | `mission_and_routing` | Mission ontology lock, benchmark lineage, domain agents, immutable execution graph |
-| 2 | `memory_web_quantum` | Memory retrieve, literature fetch, corpus stabilization, QIPSR session analysis |
-| 3 | `core_semantic_graph_agents` | Web signals, citation trends, semantic and graph specialist intelligence |
-| 4 | `goal_and_literature` | Research goal understanding; literature digest for gap and novelty |
-| 5 | `gap_and_novelty` | Scientific gap dossier, novelty assessment, methodology context |
-| 6 | `domain_experts` | Routed domain specialists produce mission-aligned briefs |
-| 7 | `fusion_and_hypotheses` | Interdisciplinary fusion and testable hypotheses |
-| 8 | `plan_evaluate_reflect` | Mission-native plan, evaluation metrics, reflection; methodology blueprint |
-| 9 | `integrity_and_hallucination` | Integrity checks, hallucination prevention, scientific council |
-| 10 | `report_and_governor` | Final report, benchmark-native governor, validator-first gates |
-| 11 | `publication_agents` | Publication readiness and impact estimation (optional in power mode) |
-| 12 | `memory_store` | Persist research cycle; attach profiling and API payload |
+### Eighteen-phase validator contract
 
-### Eighteen-phase scientific execution contract
+Phases **0–11 are mandatory before Phase 12** (literature retrieval). Out-of-order execution is rejected when the scientific execution core is enabled.
 
-Phases 0–11 must complete before literature retrieval (phase 12). Phase transitions are recorded in a phase ledger; out-of-order execution is rejected when the scientific execution core is enabled.
+<details>
+<summary><b>View all 18 phases</b></summary>
 
-| Phase | Name |
-|-------|------|
-| 0 | Previous-failure memory validation |
-| 1 | Mission ontology lock |
-| 2 | Scientific domain lock |
-| 3 | Problem statement extraction |
-| 4 | Scientific gap extraction |
-| 5 | Methodology family lock |
-| 6 | Benchmark family lock |
-| 7 | Deployment family lock |
-| 8 | Operational environment lock |
-| 9 | Universal template purge |
-| 10 | Forbidden contamination elimination |
-| 11 | Ontology-compatible retrieval whitelist |
-| 12 | Literature retrieval |
-| 13 | Literature intelligence extraction |
-| 14 | Problem-native methodology generation |
-| 15 | Benchmark generation |
-| 16 | Scientific writing |
-| 17 | Ontology-native cluster generation |
-| 18 | Validator audit |
+| Phase | Name | Scientific function |
+|:-----:|:-----|:--------------------|
+| 0 | Previous-failure memory validation | Block repeated contaminated signatures from prior runs |
+| 1 | Mission ontology lock | Seal registry key, mission ontology, immutable graph |
+| 2 | Scientific domain lock | Resolve canonical family from world-scale taxonomy |
+| 3 | Problem statement extraction | Lock explicit problem tokens and statement text |
+| 4 | Scientific gap extraction | Lock gap summary and gap tokens from evidence |
+| 5 | Methodology family lock | Bind methodology lineage to domain profile |
+| 6 | Benchmark family lock | Classify mission-native benchmark family |
+| 7 | Deployment family lock | Bind deployment environment and hardware assumptions |
+| 8 | Operational environment lock | Seal latency, safety, and human-role constraints |
+| 9 | Universal template purge | Remove generic ML lifecycle scaffolds |
+| 10 | Forbidden contamination elimination | Strip cross-domain terms per execution profile |
+| 11 | Ontology-compatible retrieval whitelist | Activate filter before any paper fetch |
+| 12 | Literature retrieval | Multi-provider orchestrated fetch and rank |
+| 13 | Literature intelligence extraction | Deep per-paper structured schema |
+| 14 | Problem-native methodology generation | Domain-conditioned methodology blueprint |
+| 15 | Benchmark generation | Firewall-approved metrics and datasets |
+| 16 | Scientific writing | Governed report sections |
+| 17 | Ontology-native cluster generation | Human-readable literature cluster labels |
+| 18 | Validator audit | Master + execution + zero-contamination audits |
 
-Full methods specification: [docs/methodology/METHODOLOGY.md](docs/methodology/METHODOLOGY.md)
+</details>
+
+Full specification: [docs/methodology/METHODOLOGY.md](docs/methodology/METHODOLOGY.md)
 
 ---
 
 ## Memory model
 
-ORION uses a five-tier professional memory architecture (documented in [orion_memory/README.md](orion_memory/README.md)):
+ORION implements a **five-tier professional memory architecture**. Generated novelty is quarantined at L3 and never auto-promoted to L0.
 
-| Tier | ID | Technology | Purpose |
-|------|-----|------------|---------|
-| L0 | Validated scientific | Pinecone | Shared long-term validated research vectors |
-| L1 | Episodic distributed | Redis, FAISS, Chroma (optional) | Per-workflow episodes, replay, swarm shared state |
-| L2 | Graph cognition | NetworkX, Neo4j (optional) | Scientific graph, hybrid retrieval, GraphRAG |
-| L3 | Novelty quarantine | Redis, FAISS | Generated novelty held until explicit validation |
-| L4 | Swarm ephemeral | Redis TTL | Short-lived swarm coordination state |
+| Tier | Identifier | Backends | Purpose |
+|:----:|:-----------|:---------|:--------|
+| **L0** | Validated scientific | Pinecone | Shared long-term validated research vectors |
+| **L1** | Episodic distributed | Redis, FAISS, Chroma | Per-workflow episodes, replay, swarm shared state |
+| **L2** | Graph cognition | NetworkX, Neo4j (optional) | Scientific graph, hybrid retrieval, GraphRAG |
+| **L3** | Novelty quarantine | Redis, FAISS | Generated content held until HGFC validation |
+| **L4** | Swarm ephemeral | Redis TTL | Short-lived swarm coordination |
 
-Generated novelty is never promoted to L0 without passing HGFC governance. Storage mapping: [docker/DATABASES.md](docker/DATABASES.md).
+### HGFC novelty governance tiers
+
+| Tier | Meaning |
+|:-----|:--------|
+| `accept` | Novelty within originality thresholds |
+| `monitor` | Accepted with elevated collision — watch subsequent passes |
+| `diverge` | Force semantic divergence before synthesis |
+| `explore_sparse` | Reject + sparse topology / bridge exploration |
+| `reject` | Recursive collapse or critical collision |
+
+Storage reference: [docker/DATABASES.md](docker/DATABASES.md) · API: `GET /api/memory/architecture`
 
 ---
 
 ## Technology stack
 
-| Layer | Technologies |
-|-------|--------------|
-| Runtime | Python 3.10+, FastAPI, Uvicorn, Pydantic v2 |
-| Orchestration | LangGraph, custom phase ledger, execution lineage |
-| Embeddings / ML | PyTorch, sentence-transformers, FlagEmbedding, FAISS |
-| Semantic / quantum NLP | PennyLane (variational encoding), Qiskit (optional) |
-| LLM | Google Gemini (`google-generativeai`) |
-| Frontend | React 19, TypeScript, Vite, React Router, Cytoscape, Recharts |
-| Vector store | Pinecone (required for L0) |
-| Cache / episodic | Redis, diskcache |
-| Graph | NetworkX (default), Neo4j Aura (optional) |
-| Events | Apache Kafka (aiokafka / kafka-python), optional Redis Streams |
-| Workers | Celery, Ray (optional swarm offload) |
-| Auth / sync | Firebase (frontend) |
-| Observability | OpenTelemetry, Prometheus (expansion layer) |
-| Containers | Docker, Compose; Helm/K8s under `deploy/` |
+| Layer | Components |
+|:------|:-----------|
+| **Runtime** | Python 3.10+, FastAPI, Uvicorn, Pydantic v2 |
+| **Orchestration** | LangGraph, phase ledger, execution lineage |
+| **Embeddings / ML** | PyTorch, sentence-transformers, FlagEmbedding, FAISS |
+| **Semantic NLP** | PennyLane (variational encoding), Qiskit (optional) |
+| **LLM** | Google Gemini (`google-generativeai`) |
+| **Frontend** | React 19, TypeScript, Vite, Cytoscape, Recharts, Firebase |
+| **Vector store** | Pinecone (L0, required) |
+| **Cache / episodic** | Redis, diskcache |
+| **Graph** | NetworkX (default), Neo4j Aura (optional) |
+| **Events** | Apache Kafka (aiokafka), Redis Streams (optional) |
+| **Workers** | Celery, Ray (optional swarm offload) |
+| **Observability** | OpenTelemetry, Prometheus (expansion layer) |
+| **Containers** | Docker Compose; Helm/K8s under `deploy/` |
 
 ---
 
-## Prerequisites
+## Quick start
+
+### Prerequisites
 
 | Requirement | Notes |
-|-------------|-------|
-| Python 3.10 or newer | Virtual environment recommended |
-| Node.js 20 or newer | Required for frontend development server |
-| pip / venv | Backend dependency installation |
-| Pinecone API key | Required for long-term research memory (L0) |
-| Google Gemini API key | Required for report generation and deep literature review |
-| Redis | Strongly recommended for episodic memory and HGFC quarantine |
-| Docker | Required for Kafka stack; optional for full containerized deployment |
-| Semantic Scholar API key | Optional; improves rate limits |
+|:------------|:------|
+| Python 3.10+ | Virtual environment strongly recommended |
+| Node.js 20+ | Frontend dev server (Vite) |
+| Pinecone API key | Required for L0 long-term memory |
+| Gemini API key | Required for report generation |
+| Redis | Recommended for episodic memory and HGFC quarantine |
+| Docker | Required for Kafka; optional for full container deploy |
 
----
-
-## Installation
-
-### 1. Obtain the source
+### Installation
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/orion.git
+# Clone
+git clone https://github.com/MUKILAN0608/orion.git
 cd orion
-```
 
-### 2. Configure environment
-
-```bash
+# Environment
 cp .env.example .env
-```
+# Set PINECONE_API_KEY and GEMINI_API_KEY in .env
 
-Edit `.env` and set at minimum:
-
-```env
-PINECONE_API_KEY=your_pinecone_api_key
-GEMINI_API_KEY=your_gemini_api_key
-```
-
-### 3. Install Python dependencies
-
-```bash
+# Python
 python3 -m venv .venv
-source .venv/bin/activate    # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 pip install -r requirements.txt
-```
 
-Optional expansion layer (RL, multimodal, advanced analytics):
+# Frontend
+cd frontend && npm install && cd ..
 
-```bash
-bash scripts/install-expansion-deps.sh
-```
-
-### 4. Install frontend dependencies
-
-```bash
-cd frontend
-npm install
-cd ..
-```
-
-### 5. Verify installation
-
-```bash
+# Verify
 export PYTHONPATH="$(pwd)"
-python3 -c "import fastapi; from orion_vnext_system import run_orion_vnext; print('OK')"
+python3 -c "import fastapi; from orion_vnext_system import run_orion_vnext; print('ORION ready')"
 ```
 
----
-
-## Configuration
-
-All environment variables are documented in [`.env.example`](.env.example). The following groups govern typical deployments.
-
-### Memory and storage
-
-| Variable | Purpose |
-|----------|---------|
-| `PINECONE_API_KEY`, `PINECONE_INDEX_NAME`, `PINECONE_NAMESPACE` | L0 validated vector memory |
-| `ORION_REDIS_URL` | Episodic memory, HGFC quarantine, swarm state |
-| `ORION_SEMMEM_REDIS`, `ORION_SEMMEM_PINECONE`, `ORION_SEMMEM_FAISS` | ADSM layer toggles |
-| `ORION_NEO4J_URI`, `ORION_NEO4J_USER`, `ORION_NEO4J_PASSWORD` | Optional durable graph (Aura or local) |
-
-### Governance
-
-| Variable | Purpose |
-|----------|---------|
-| `ORION_X_STRICT` | Enable validator-first ORION X report and execution contracts |
-| `ORION_DOMAIN_IMMUTABILITY` | Fail-closed domain lock after mission routing |
-| `ORION_CRITICAL_DOMAIN_FIREWALL` | Block cross-domain literature and narrative leakage |
-| `ORION_STRICT_DOMAIN_ENFORCEMENT` | Enforce full domain firewall set |
-
-### Cognition
-
-| Variable | Purpose |
-|----------|---------|
-| `ORION_HGFC_ENABLED` | Hybrid graph-centric cognition layer |
-| `ORION_HGFC_COLLISION_THRESHOLD` | Novelty collision sensitivity (default 0.72) |
-| `ORION_HGFC_FAISS_COLLISION` | In-process FAISS collision index |
-
-### Distributed orchestration
-
-| Variable | Purpose |
-|----------|---------|
-| `ORION_DISTRIBUTED_ENABLED` | MCP coordination and semantic event emission |
-| `ORION_KAFKA_ENABLED` | Use Kafka producer and consumer (requires broker) |
-| `ORION_KAFKA_BOOTSTRAP` | Broker address (`127.0.0.1:9092` on host; `kafka:9092` in Docker) |
-| `ORION_SWARM_ENABLED` | Hierarchical multi-agent swarm layer |
-
-### Execution profiles
-
-| Variable | Purpose |
-|----------|---------|
-| `ORION_LOCAL_DEV_FAST=1` | Disable Kafka and distributed layer for rapid UI development |
-| `ORION_REPORT_FAST_PATH=true` | Reduce report refinement loops while retaining governance |
-| `ORION_MAX_POWER_MODE=true` | Deep agents, extended literature, longer runs |
-
-### Frontend authentication
-
-| Variable | Purpose |
-|----------|---------|
-| `VITE_FIREBASE_*` | Firebase web app credentials for Orion X login and cloud sync |
-| `VITE_REQUIRE_AUTH` | Require authentication before accessing `/app` routes |
-
----
-
-## Running the application
-
-### Standard development (API + UI)
+### Launch
 
 ```bash
 bash scripts/start_orion_web.sh
 ```
 
-| Service | Default URL |
-|---------|-------------|
+| Service | URL |
+|:--------|:----|
 | Research UI | http://127.0.0.1:5173 |
 | API health | http://127.0.0.1:8000/health |
-| API OpenAPI | http://127.0.0.1:8000/docs |
-| Kafka UI | http://127.0.0.1:8080 (when Kafka enabled) |
+| OpenAPI docs | http://127.0.0.1:8000/docs |
+| Kafka UI | http://127.0.0.1:8080 *(when Kafka enabled)* |
 
-### Fast local mode (no Kafka)
+<details>
+<summary><b>Alternative run modes</b></summary>
+
+**Fast local** — skip Kafka and distributed layer:
 
 ```bash
 ORION_LOCAL_DEV_FAST=1 bash scripts/start_orion_web.sh
 ```
 
-### Production mode (API serves built frontend)
+**Production** — API serves built frontend:
 
 ```bash
 cd frontend && npm run build && cd ..
-ORION_UI_MODE=production ORION_API_PORT=8000 bash scripts/start_orion_web.sh
+ORION_UI_MODE=production bash scripts/start_orion_web.sh
 ```
 
-### API only
+**API only:**
 
 ```bash
-source .venv/bin/activate
-export PYTHONPATH="$(pwd)"
+source .venv/bin/activate && export PYTHONPATH="$(pwd)"
 ORION_API_PORT=8000 python3 -m api.main
 ```
 
-### CLI pipeline execution
+**CLI pipeline:**
 
 ```bash
-source .venv/bin/activate
-export PYTHONPATH="$(pwd)"
+source .venv/bin/activate && export PYTHONPATH="$(pwd)"
 python3 -c "
 import asyncio
 from orion_vnext_system import run_orion_vnext
-result = asyncio.run(run_orion_vnext(
-    'Your research topic',
-    strict_domain_lock=True,
-    constraints='Optional mission constraints',
-))
-print(result.get('final_report', '')[:3000])
+r = asyncio.run(run_orion_vnext('Your research topic', strict_domain_lock=True))
+print(r.get('final_report','')[:2500])
 "
 ```
+
+</details>
+
+---
+
+## Configuration
+
+Minimum `.env` variables:
+
+```env
+PINECONE_API_KEY=your_pinecone_key
+GEMINI_API_KEY=your_gemini_key
+ORION_REDIS_URL=redis://localhost:6379/0
+```
+
+<details>
+<summary><b>Full configuration reference</b></summary>
+
+#### Memory and storage
+
+| Variable | Purpose |
+|:---------|:--------|
+| `PINECONE_API_KEY`, `PINECONE_INDEX_NAME`, `PINECONE_NAMESPACE` | L0 validated vectors (dimension 1024) |
+| `ORION_REDIS_URL` | L1 episodic, L3 quarantine, L4 swarm |
+| `ORION_SEMMEM_REDIS`, `ORION_SEMMEM_PINECONE`, `ORION_SEMMEM_FAISS` | ADSM layer toggles |
+| `ORION_NEO4J_URI`, `ORION_NEO4J_USER`, `ORION_NEO4J_PASSWORD` | Optional L2 durable graph |
+
+#### Governance
+
+| Variable | Purpose |
+|:---------|:--------|
+| `ORION_X_STRICT` | Validator-first ORION X contracts |
+| `ORION_DOMAIN_IMMUTABILITY` | Fail-closed domain lock |
+| `ORION_CRITICAL_DOMAIN_FIREWALL` | Cross-domain literature block |
+| `ORION_STRICT_DOMAIN_ENFORCEMENT` | Full firewall enforcement |
+
+#### Distributed orchestration
+
+| Variable | Purpose |
+|:---------|:--------|
+| `ORION_DISTRIBUTED_ENABLED` | MCP + semantic events |
+| `ORION_KAFKA_ENABLED` | Real Kafka bus (`127.0.0.1:9092` host / `kafka:9092` Docker) |
+| `ORION_SWARM_ENABLED` | Hierarchical swarm agents |
+| `ORION_KAFKA_PAUSE_DURING_VNEXT` | Pause consumers during long pipeline runs |
+
+#### Execution profiles
+
+| Variable | Purpose |
+|:---------|:--------|
+| `ORION_LOCAL_DEV_FAST=1` | UI-only dev without Kafka |
+| `ORION_REPORT_FAST_PATH=true` | Faster reports, governance retained |
+| `ORION_MAX_POWER_MODE=true` | Deep agents, extended literature |
+
+Complete list: [`.env.example`](.env.example)
+
+</details>
 
 ---
 
 ## API reference
 
-Base URL: `http://127.0.0.1:8000` (default).
+**Base URL:** `http://127.0.0.1:8000`
 
-### Core research endpoints
+### Core research
 
-#### `POST /api/vnext/run`
+| Method | Endpoint | Description |
+|:-------|:---------|:------------|
+| `POST` | `/api/vnext/run` | Synchronous full pipeline |
+| `POST` | `/api/vnext/run/async` | Background job (returns `job_id`) |
+| `GET` | `/api/vnext/run/status/{job_id}` | Poll async job |
+| `POST` | `/api/vnext/briefing` | Interactive briefing chat |
 
-Execute the full vNext pipeline synchronously.
-
-Request body:
-
-```json
-{
-  "topic": "Real-time maritime autonomous navigation in congested fairways",
-  "constraints": "COLREG-compliant; sub-second helm latency",
-  "strict_domain_lock": true,
-  "agent_mode": "hybrid",
-  "selected_domains": []
-}
-```
-
-#### `POST /api/vnext/run/async`
-
-Start a background pipeline job. Returns `job_id` for polling.
-
-#### `GET /api/vnext/run/status/{job_id}`
-
-Poll async job status and result.
-
-#### `POST /api/vnext/briefing`
-
-Interactive briefing chat over an existing or in-progress research session.
-
-### Memory endpoints (`/api/memory`)
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/memory/architecture` | Tier diagram and governance rules |
-| GET | `/api/memory/health` | Full-stack memory health report |
-| POST | `/api/memory/retrieve` | Professional retrieve across L0–L4 |
-| POST | `/api/memory/store` | Store validated research cycle |
-| GET | `/api/memory/replay/{snapshot_id}` | ADSM replay snapshot |
-
-### Cognition endpoints (`/api/cognition`)
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/cognition/health` | HGFC readiness |
-| POST | `/api/cognition/retrieve` | Hybrid graph-vector retrieval |
-| POST | `/api/cognition/govern-novelty` | Full novelty governance pipeline |
-| GET | `/api/cognition/graph/topology` | Graph analytics and bridge discovery |
-
-### Semantic endpoints (`/semantic`)
-
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/semantic/analyze` | QIPSR semantic analysis |
-| POST | `/semantic/analyze/stream` | Streaming QIPSR analysis |
-| POST | `/semantic/retrieve` | Semantic neighborhood retrieval |
-| POST | `/semantic/topology` | Topology and dependency analysis |
-
-### Distributed endpoints (`/api/distributed`)
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/distributed/health` | Bus backend, DLQ, MCP tool count |
-| POST | `/api/distributed/workflows/start` | Start MCP-coordinated workflow |
-| POST | `/api/distributed/agents/invoke` | Invoke registered MCP agent |
-| WS | `/api/distributed/ws/{workflow_id}` | Live orchestration event stream |
-
-### MCP server (`/api/mcp`)
-
-JSON-RPC 2.0 interface supporting `initialize`, `tools/list`, `tools/call`, and registered ORION scientific tools (`orion.gap_discovery`, `orion.vnext_pipeline`, `orion.memory_retrieve`, and others).
-
-### Example: synchronous run
+**Example request:**
 
 ```bash
 curl -s -X POST http://127.0.0.1:8000/api/vnext/run \
   -H "Content-Type: application/json" \
   -d '{
     "topic": "Federated learning for privacy-preserving medical imaging",
-    "strict_domain_lock": true
+    "constraints": "DICOM integration; reader workflow latency under 30s",
+    "strict_domain_lock": true,
+    "agent_mode": "hybrid"
   }' | python3 -m json.tool
 ```
+
+### Module endpoints
+
+| Prefix | Capabilities |
+|:-------|:-------------|
+| `/api/memory/*` | L0–L4 retrieve, store, health, replay |
+| `/api/cognition/*` | HGFC hybrid retrieve, novelty govern, graph topology |
+| `/semantic/*` | QIPSR analyze, retrieve, topology, uncertainty |
+| `/api/distributed/*` | Workflows, agent invoke, WebSocket streams, DLQ |
+| `/api/mcp` | JSON-RPC 2.0 — `tools/list`, `tools/call` |
+| `/api/swarm/*` | Cluster coordination, agent spawn, workflow start |
+| `/api/expansion/*` | RL orchestration, multimodal index, telemetry replay |
+| `/api/saas/*` | Governance benchmarks and firewall probes |
+
+### MCP scientific tools (selection)
+
+`orion.gap_discovery` · `orion.research_planner` · `orion.literature_retrieval` · `orion.qipsr_analysis` · `orion.vnext_pipeline` · `orion.memory_retrieve` · `orion.hgfc.govern_novelty` · `orion.swarm.execute`
 
 ### Health checks
 
 ```bash
-curl -s http://127.0.0.1:8000/health
-curl -s http://127.0.0.1:8000/api/memory/health
-curl -s http://127.0.0.1:8000/api/cognition/health
-curl -s http://127.0.0.1:8000/api/distributed/health
-curl -s http://127.0.0.1:8000/api/expansion/health
+curl -s http://127.0.0.1:8000/health | python3 -m json.tool
+curl -s http://127.0.0.1:8000/api/memory/health | python3 -m json.tool
+curl -s http://127.0.0.1:8000/api/cognition/health | python3 -m json.tool
+curl -s http://127.0.0.1:8000/api/distributed/health | python3 -m json.tool
 ```
 
 ---
 
 ## Pipeline outputs
 
-A successful vNext run returns a JSON payload including:
-
 | Field | Description |
-|-------|-------------|
-| `final_report` / `research_proposal_markdown` | Primary scientific report |
-| `gap_dossier` | Evidence-grounded research gap analysis |
+|:------|:------------|
+| `final_report` | Primary governed scientific report (markdown) |
+| `gap_dossier` | Evidence-grounded gap analysis |
 | `plan` | Technical methodology and experimental design |
-| `methodology_blueprint` | Structured steps, evaluation checks, deployment touchpoints, anchor papers |
+| `methodology_blueprint` | Structured steps, evaluation checks, deployment touchpoints |
 | `ranked_references` | Literature with metadata and relevance scores |
 | `research_gap_contract` | Locked gap statement and tokens |
-| `ontology_lock` | Domain family, registry key, forbidden terms, immutable graph flag |
-| `phase_ledger` | Per-phase completion status for audit |
+| `ontology_lock` | Domain family, registry key, forbidden terms |
+| `phase_ledger` | Per-phase completion audit trail |
 | `execution_lineage` | Publication-safe stage summary |
 | `profiling.stage_seconds` | Per-stage timing telemetry |
-| `distributed.workflow_id` | Workflow identifier when distributed mode is active |
-| `research_pipeline_warnings` | Non-fatal degradation and recovery notices |
+| `distributed.workflow_id` | Workflow ID when distributed mode active |
+
+---
+
+## Orion X workspace
+
+The React frontend (`frontend/src/orion-x/`) provides a full research environment:
+
+| Module | Function |
+|:-------|:---------|
+| Research composer | Topic, constraints, domain lock, agent mode selection |
+| Literature galaxy | Interactive paper map with cluster visualization |
+| Methodology pipeline | Problem-native workflow stages with anchor evidence |
+| Gap & novelty panels | Structured gap contract and novelty intelligence |
+| Knowledge graph | Cytoscape-based scientific graph exploration |
+| Analytics dashboard | Pipeline metrics, stage timing, KPI strips |
+| Export | PDF publication export, report section views |
+| Auth (optional) | Firebase login and cloud research session sync |
 
 ---
 
@@ -535,51 +550,44 @@ A successful vNext run returns a JSON payload including:
 
 ```
 orion/
-├── api/                         FastAPI application and route modules
-├── frontend/                    React + Vite Orion X research workspace
-├── agents/                      Core and domain-specialist research agents
+├── api/                         FastAPI routes and job runner
+├── frontend/                    Orion X React workspace (Vite + TypeScript)
+├── agents/                      Core agents + agents/powerful/ domain specialists
 ├── config/                      ORION X governance, domain registry, pipeline tuning
-├── integrations/                Literature provider clients and orchestration
+├── integrations/                Literature providers and Semantic Scholar client
 ├── semantic_engine/             QIPSR probabilistic semantic engine
 ├── orion_vnext_system.py        Main 12-stage pipeline entry point
-├── orion_distributed_core/      Kafka event bus, MCP server, swarm intelligence
+├── orion_distributed_core/      Kafka, MCP, swarm, WebSocket hub
 ├── orion_semantic_memory/       ADSM distributed semantic memory
-├── orion_semantic_cognition/    HGFC graph-centric cognition and novelty governance
+├── orion_semantic_cognition/    HGFC graph cognition and novelty governance
 ├── orion_memory/                Unified professional memory facade (L0–L4)
 ├── orion_expansion/             Advanced expansion layer (optional)
 ├── orion_saas_governance/       SaaS validation envelope
-├── memmory/                     Vector store integration helpers
-├── docker/                      Container images, compose files, storage documentation
-├── deploy/                      Kubernetes and Helm assets (expansion)
-├── scripts/                     Startup, Kafka, Docker, and build tooling
-├── tests/                       Unit and integration test suites
-│   └── e2e/                     End-to-end and release-gate tests
-└── docs/                        Architecture, methodology, and operational guides
-    ├── architecture/            System and workflow diagrams
-    ├── methodology/             Scientific methods and paper-ready text
+├── docker/                      Images, compose, DATABASES.md
+├── scripts/                       start_orion_web.sh, kafka/, docker/, tools/
+├── tests/                         Unit tests + tests/e2e/ integration gates
+└── docs/
+    ├── architecture/            SVG diagrams, workflow PNGs, Mermaid source
+    ├── methodology/             Full methods spec, paper-ready text
     └── guides/                  Operational runbooks
 ```
 
-Core Python modules (`gemini_client.py`, governance modules, and related files) reside at the repository root to preserve `PYTHONPATH` import compatibility across the existing codebase.
+> Core Python modules at the repository root (`gemini_client.py`, governance modules, etc.) preserve `PYTHONPATH` import compatibility.
 
 ---
 
 ## Documentation
 
 | Document | Description |
-|----------|-------------|
-| [docs/README.md](docs/README.md) | Documentation index |
-| [docs/guides/FULL_WORKFLOW.md](docs/guides/FULL_WORKFLOW.md) | End-to-end operational guide |
-| [docs/methodology/METHODOLOGY.md](docs/methodology/METHODOLOGY.md) | Full scientific methods specification |
-| [docs/methodology/PAPER_METHODOLOGY.md](docs/methodology/PAPER_METHODOLOGY.md) | Paper-ready methodology section and figure captions |
-| [docs/architecture/ORION_SYSTEM_DIAGRAM.md](docs/architecture/ORION_SYSTEM_DIAGRAM.md) | Mermaid architecture source |
-| [docker/DATABASES.md](docker/DATABASES.md) | Storage layer mapping |
+|:---------|:------------|
+| [docs/README.md](docs/README.md) | Documentation hub |
+| [FULL_WORKFLOW.md](docs/guides/FULL_WORKFLOW.md) | End-to-end operational guide |
+| [METHODOLOGY.md](docs/methodology/METHODOLOGY.md) | Journal-grade methods specification |
+| [PAPER_METHODOLOGY.md](docs/methodology/PAPER_METHODOLOGY.md) | Paper-ready Section 3 and figure captions |
+| [DATABASES.md](docker/DATABASES.md) | Storage layer mapping |
 | [scripts/README.md](scripts/README.md) | Script reference |
-| [orion_distributed_core/README.md](orion_distributed_core/README.md) | Kafka, MCP, and swarm |
-| [orion_memory/README.md](orion_memory/README.md) | Memory tier model |
-| [orion_semantic_cognition/README.md](orion_semantic_cognition/README.md) | HGFC cognition layer |
-| [orion_expansion/README.md](orion_expansion/README.md) | Expansion layer capabilities |
-| [semantic_engine/README.md](semantic_engine/README.md) | QIPSR semantic engine |
+
+**Package documentation:** [Distributed Core](orion_distributed_core/README.md) · [Memory](orion_memory/README.md) · [HGFC](orion_semantic_cognition/README.md) · [Expansion](orion_expansion/README.md) · [QIPSR](semantic_engine/README.md)
 
 ---
 
@@ -589,13 +597,8 @@ Core Python modules (`gemini_client.py`, governance modules, and related files) 
 source .venv/bin/activate
 export PYTHONPATH="$(pwd)"
 
-# Unit and integration tests
 python3 -m unittest discover -s tests -p "test_*.py" -q
-
-# Expansion layer (requires optional dependencies)
 python3 -m unittest tests.test_expansion tests.test_expansion_capabilities -q
-
-# End-to-end and release gates
 python3 -m unittest discover -s tests/e2e -q
 ```
 
@@ -603,64 +606,73 @@ python3 -m unittest discover -s tests/e2e -q
 
 ## Deployment
 
-### Kafka infrastructure
-
 ```bash
+# Kafka + Kafka UI
 bash scripts/kafka/start_kafka.sh
 python3 scripts/kafka/init_kafka_topics.py
-```
 
-Compose file: `docker/compose/docker-compose.kafka.yml` (symlinked at repository root).
-
-### Full Docker stack
-
-```bash
+# Full Docker stack
 bash scripts/docker/docker-up.sh
+
+# Optional expansion dependencies
+bash scripts/install-expansion-deps.sh
 ```
 
-See [docker/DATABASES.md](docker/DATABASES.md) for service hostnames inside and outside containers.
-
-### Environment-specific notes
-
-- **Host development:** `ORION_KAFKA_BOOTSTRAP=127.0.0.1:9092`, `ORION_REDIS_URL=redis://localhost:6379/0`
-- **Docker network:** `ORION_KAFKA_BOOTSTRAP=kafka:9092`, `ORION_REDIS_URL=redis://redis:6379/0`
-- **Neo4j:** Neo4j Aura (cloud) recommended; local profile available via Docker compose
+| Environment | Kafka bootstrap | Redis URL |
+|:------------|:----------------|:----------|
+| Host dev | `127.0.0.1:9092` | `redis://localhost:6379/0` |
+| Docker network | `kafka:9092` | `redis://redis:6379/0` |
 
 ---
 
 ## Troubleshooting
 
-| Symptom | Likely cause | Resolution |
-|---------|--------------|------------|
-| API fails on startup with Kafka errors | Broker not running | Run `bash scripts/kafka/start_kafka.sh` or set `ORION_LOCAL_DEV_FAST=1` |
-| `GEMINI_API_KEY` errors | Missing or leaked key | Create a new key in Google AI Studio; update `.env`; restart API |
-| Empty literature results | Provider rate limits or missing SS key | Set `SEMANTIC_SCHOLAR_API_KEY`; increase `ORION_POWER_ARXIV_DELAY_SECONDS` |
-| Pinecone errors on memory store | Missing API key or index | Verify `PINECONE_*` variables and index dimension (1024) |
-| Frontend cannot reach API | Port conflict or CORS | Check `ORION_API_PORT`; verify `ORION_CORS_ORIGINS` includes UI origin |
-| Long pipeline consumer timeouts | Kafka rebalance during vNext | Enable `ORION_KAFKA_PAUSE_DURING_VNEXT=true`; extend session timeouts in `.env` |
-| Stuck Kafka consumer groups | Rebalance or join timeout | Run `bash scripts/kafka/reset_kafka_consumer_groups.sh` |
+| Symptom | Cause | Fix |
+|:--------|:------|:----|
+| Kafka startup errors | Broker not running | `bash scripts/kafka/start_kafka.sh` or `ORION_LOCAL_DEV_FAST=1` |
+| Gemini API failures | Missing/leaked key | New key from Google AI Studio; update `.env` |
+| Empty literature | Rate limits | Set `SEMANTIC_SCHOLAR_API_KEY`; tune `ORION_POWER_ARXIV_DELAY_SECONDS` |
+| Pinecone errors | Missing index/key | Verify `PINECONE_*`; dimension must be 1024 |
+| Consumer rebalance | Long vNext run | `ORION_KAFKA_PAUSE_DURING_VNEXT=true`; extend session timeouts |
+| Stuck consumer groups | Join timeout | `bash scripts/kafka/reset_kafka_consumer_groups.sh` |
 
-Structured stage logs (when `ORION_VNEXT_DETAILED_STAGE_LOGS=true`):
-
-```bash
-# Filter pipeline stage output
-docker logs -f orion-backend 2>&1 | grep -E 'ORION STAGE|ORION SUB'
-```
+Stage logs: `docker logs -f orion-backend 2>&1 | grep -E 'ORION STAGE|ORION SUB'`
 
 ---
 
 ## Contributing
 
-1. Fork the repository and create a feature branch from `main`.
-2. Maintain validator-first semantics; do not bypass governance gates in production paths.
-3. Run the test suite before submitting a pull request.
-4. For changes to domain registry, execution phases, or governance contracts, open an issue before implementation.
-5. Follow existing naming and module conventions; match the documentation level of surrounding code.
+1. Fork the repository and branch from `main`.
+2. Preserve validator-first semantics — do not bypass governance gates in production paths.
+3. Never commit `.venv/`, `node_modules/`, or `.env` (see `.gitignore`).
+4. Run `python3 -m unittest discover -s tests -q` before opening a PR.
+5. For domain registry or execution-phase changes, open an issue first.
+
+---
+
+## Citation
+
+If you use ORION in academic work, please cite:
+
+```bibtex
+@software{orion2026,
+  title   = {ORION: Ontology-native Research Intelligence Orchestration Network},
+  author  = {Mukilan A. M},
+  year    = {2026},
+  url     = {https://github.com/MUKILAN0608/orion}
+}
+```
 
 ---
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+[MIT License](LICENSE) — Copyright (c) 2026 Mukilan A.M
 
-Copyright (c) 2026 Mukilan A.M
+---
+
+<div align="center">
+
+<sub><strong>ORION</strong> — operational ecosystem fidelity over template fluency</sub>
+
+</div>
